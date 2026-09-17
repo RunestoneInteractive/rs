@@ -6,7 +6,7 @@ import { baseQuery } from "@store/baseQuery";
 import { chooseExercisesActions } from "@store/chooseExercises/chooseExercises.logic";
 
 import { RootState } from "@/store/rootReducer";
-import { DetailResponse } from "@/types/api";
+import { DetailResponse, HttpStatusCode } from "@/types/api";
 import { CreateAssignmentExercisePayload } from "@/types/assignment";
 import {
   Exercise,
@@ -23,6 +23,22 @@ export const ASSIGNMENT_EXERCISE_TOAST_COPY = {
   createError: "Couldn't create exercise. Try again.",
   copyError: "Couldn't copy exercise. Try again."
 } as const;
+
+/**
+ * A 409 is the server refusing on purpose, and its detail says why: for one,
+ * an exercise the book's editors retired after this page loaded. That text is
+ * written for the instructor, so show it instead of "Try again", which would
+ * not help.
+ */
+export const conflictMessage = (errorResponse: unknown): string | undefined => {
+  const error = (errorResponse as { error?: { status?: unknown; data?: { detail?: unknown } } })
+    ?.error;
+
+  if (error?.status === HttpStatusCode.CONFLICT && typeof error.data?.detail === "string") {
+    return error.data.detail;
+  }
+  return undefined;
+};
 
 export const assignmentExerciseApi = createApi({
   reducerPath: "assignmentExerciseAPI",
@@ -136,8 +152,10 @@ export const assignmentExerciseApi = createApi({
         return [];
       },
       onQueryStarted: (_, { queryFulfilled }) => {
-        queryFulfilled.catch(() => {
-          notify.error(ASSIGNMENT_EXERCISE_TOAST_COPY.createError);
+        queryFulfilled.catch((errorResponse) => {
+          notify.error(
+            conflictMessage(errorResponse) ?? ASSIGNMENT_EXERCISE_TOAST_COPY.createError
+          );
         });
       }
     }),
@@ -164,8 +182,10 @@ export const assignmentExerciseApi = createApi({
               assignmentApi.endpoints.getAssignment.initiate(state.assignment.selectedAssignmentId!)
             );
           })
-          .catch(() => {
-            notify.error(ASSIGNMENT_EXERCISE_TOAST_COPY.updateExercisesError);
+          .catch((errorResponse) => {
+            notify.error(
+              conflictMessage(errorResponse) ?? ASSIGNMENT_EXERCISE_TOAST_COPY.updateExercisesError
+            );
           });
       }
     }),

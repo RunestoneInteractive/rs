@@ -407,7 +407,9 @@ from rsptx.db.crud import (  # noqa: E402
     create_assignment_question,
     create_question,
     create_useinfo_entry,
+    fetch_assigned_question_ids,
     fetch_course,
+    retire_question_by_name,
 )
 from rsptx.db.models import (  # noqa: E402
     AssignmentQuestionValidator,
@@ -1036,6 +1038,7 @@ async def test_import_of_a_shared_assignment_succeeds(
     # The client tells the instructor what was left behind, so the count is
     # part of the response even when nothing was.
     assert detail["skipped_readings"] == 0
+    assert detail["retired_exercises"] == 0
 
 
 async def test_import_of_a_private_foreign_assignment_is_refused(
@@ -1285,3 +1288,132 @@ async def test_chooser_data_builds_the_chapter_tree(
     assert data["chapter_num"] == 90 and data["sub_chapter_num"] == 3
     assert data["optional"] is None and data["from_source"] is True
     assert "question" not in data and "timestamp" not in data
+
+
+# ---------------------------------------------------------------------------
+# Adding a retired exercise to an assignment
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+async def exercise_target(non_enforced_assignment):
+    """An assignment in the instructor's course for these tests to add to.
+
+    Borrowed, not created. test_assignment_sharing.py looks for its rows among
+    every assignment the whole suite has made, 100 to a page, so each new
+    assignment here pushes the ones it wants towards a page it never reads.
+    """
+    return non_enforced_assignment
+
+
+async def test_new_assignment_q_attaches_a_live_question(
+    auth_instructor_client, exercise_target
+):
+    question = await _add_question("new_aq_live_q")
+    assignment = exercise_target
+
+    resp = await auth_instructor_client.post(
+        "/instructor/new_assignment_q",
+        json={"assignment_id": assignment.id, "question_id": question.id, "points": 1},
+    )
+
+    assert resp.status_code == 201
+    assert question.id in await fetch_assigned_question_ids([question.id])
+
+
+async def test_new_assignment_q_refuses_a_retired_question(
+    auth_instructor_client, exercise_target
+):
+    """Search hides a retired exercise; posting its id directly must not get
+    round that. Nothing is attached."""
+    question = await _add_question("new_aq_retired_q")
+    assignment = exercise_target
+    await retire_question_by_name(question.name, LATE_COURSE, "test_editor")
+
+    resp = await auth_instructor_client.post(
+        "/instructor/new_assignment_q",
+        json={"assignment_id": assignment.id, "question_id": question.id, "points": 1},
+    )
+
+    assert resp.status_code == 409
+    assert resp.json()["detail"].startswith("This exercise has been retired")
+    assert question.id not in await fetch_assigned_question_ids([question.id])
+
+
+async def test_assignment_exercises_adds_live_questions(
+    auth_instructor_client, exercise_target
+):
+    """The assignment builder adds exercises through this route."""
+    question = await _add_question("put_exercises_live_q")
+    assignment = exercise_target
+
+    resp = await auth_instructor_client.put(
+        "/instructor/assignment_exercises",
+        json={
+            "isReading": False,
+            "assignmentId": assignment.id,
+            "idsToAdd": [question.id],
+        },
+    )
+
+    assert resp.status_code == 200
+    assert question.id in await fetch_assigned_question_ids([question.id])
+
+
+async def test_assignment_exercises_refuses_a_batch_with_a_retired_question(
+    auth_instructor_client, exercise_target
+):
+    """One retired exercise refuses the whole batch: the live one picked
+    alongside it is not added either, and the message says so."""
+    live = await _add_question("put_exercises_batch_live_q")
+    retired = await _add_question("put_exercises_batch_retired_q")
+    assignment = exercise_target
+    await retire_question_by_name(retired.name, LATE_COURSE, "test_editor")
+
+    resp = await auth_instructor_client.put(
+        "/instructor/assignment_exercises",
+        json={
+            "isReading": False,
+            "assignmentId": assignment.id,
+            "idsToAdd": [live.id, retired.id],
+        },
+    )
+
+    assert resp.status_code == 409
+    detail = resp.json()["detail"]
+    assert detail.startswith("1 of these exercises has been retired")
+    assert "nothing was added" in detail
+    assert await fetch_assigned_question_ids([live.id, retired.id]) == set()
+
+
+async def test_assignment_exercises_can_remove_a_retired_question(
+    auth_instructor_client, exercise_target
+):
+    """An instructor can always take a retired exercise out of an assignment."""
+    question = await _add_question("put_exercises_remove_retired_q")
+    assignment = exercise_target
+    link = await create_assignment_question(
+        AssignmentQuestionValidator(
+            assignment_id=assignment.id,
+            question_id=question.id,
+            points=10,
+            activities_required=0,
+            reading_assignment=False,
+            sorting_priority=0,
+            which_to_grade="best_answer",
+            autograde="pct_correct",
+        )
+    )
+    await retire_question_by_name(question.name, LATE_COURSE, "test_editor")
+
+    resp = await auth_instructor_client.put(
+        "/instructor/assignment_exercises",
+        json={
+            "isReading": False,
+            "assignmentId": assignment.id,
+            "idsToRemove": [link.id],
+        },
+    )
+
+    assert resp.status_code == 200
+    assert question.id not in await fetch_assigned_question_ids([question.id])

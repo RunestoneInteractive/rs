@@ -27,6 +27,7 @@ from typing import List, Optional, Annotated
 # -------------------------
 
 from rsptx.db.crud import (
+    count_retired_exercises,
     create_invoice_request,
     delete_lti_course,
     duplicate_assignment,
@@ -62,6 +63,7 @@ from rsptx.db.crud import (
     update_assignment,
     update_question,
     fetch_question_by_id,
+    fetch_retired_question_ids,
     fetch_one_assignment,
     fetch_late_students_for_assignment,
     fetch_student_assignment_scores,
@@ -660,6 +662,46 @@ async def do_update_question(
     )
 
 
+async def _retired_question_refusal(question_ids: List[int]):
+    """Decide whether ``question_ids`` may be newly attached to an assignment.
+
+    Return an error response to refuse, or ``None`` to let them through. One
+    retired exercise refuses the whole request, so the page and the assignment
+    cannot end up disagreeing about what was added.
+
+    Exercise search already hides retired exercises, so the assignment builder
+    never offers one. This is for the request that does not come from a fresh
+    search: a tab left open since before the exercise was retired, or a client
+    posting an id it already knew. The message is shown to the instructor as
+    is, which is why it says what to do next.
+
+    Importing or duplicating an assignment is a different road and stays open
+    on purpose: those bring retired exercises along and tell the instructor
+    how many (see ``count_retired_exercises``). So does copying an exercise,
+    which is how an instructor makes a repaired version of a retired one.
+    """
+    retired = await fetch_retired_question_ids(question_ids)
+    if not retired:
+        return None
+
+    if len(question_ids) == 1:
+        problem = (
+            "This exercise has been retired by the book's editors, "
+            "so it can't be added to an assignment."
+        )
+    else:
+        count = len(retired)
+        problem = (
+            f"{count} of these exercises {'has' if count == 1 else 'have'} been "
+            "retired by the book's editors and can't be added to an assignment, "
+            "so nothing was added."
+        )
+    return make_json_response(
+        status=status.HTTP_409_CONFLICT,
+        detail=f"{problem} Refresh the page to see the current exercises.",
+    )
+
+
 @router.post("/new_assignment_q")
 @instructor_role_required()
 @with_course()
@@ -678,6 +720,10 @@ async def new_assignment_question(
         return make_json_response(
             status=status.HTTP_404_NOT_FOUND, detail="Assignment not found"
         )
+
+    refusal = await _retired_question_refusal([request_data.question_id])
+    if refusal:
+        return refusal
 
     new_aq = AssignmentQuestionValidator(
         **request_data.model_dump(),
@@ -781,6 +827,10 @@ async def get_assignment_questions(
         aq["author"] = q["author"]
         aq["difficulty"] = q["difficulty"]
         aq["is_private"] = q["is_private"]
+        # Set when the book's editors have retired the exercise. It keeps
+        # working in this assignment; the builder marks the row so the
+        # instructor knows it is no longer offered for new ones.
+        aq["retired_on"] = q["retired_on"]
         qlist.append(aq)
 
     rslogger.debug(f"qlist: {qlist}")
@@ -844,6 +894,10 @@ async def put_assignment_exercises(
     request_data: UpdateAssignmentExercisesPayload,
 ):
     rslogger.debug(f"Received payload: {request_data.dict()}")
+    refusal = await _retired_question_refusal(request_data.idsToAdd or [])
+    if refusal:
+        return refusal
+
     try:
         exercises = await update_assignment_exercises(request_data)
         return make_json_response(
@@ -1960,7 +2014,13 @@ async def duplicate_assignment_endpoint(
 
         return make_json_response(
             status=status.HTTP_201_CREATED,
-            detail={"status": "success", "id": new_assignment.id, "name": new_name},
+            detail={
+                "status": "success",
+                "id": new_assignment.id,
+                "name": new_name,
+                # The copy links the same exercises, retired ones included.
+                "retired_exercises": await count_retired_exercises(new_assignment.id),
+            },
         )
 
     except Exception as e:
@@ -2065,7 +2125,9 @@ async def import_assignment_endpoint(
     The exercises are linked, not copied -- the same thing adding an exercise
     from another course already does. Readings are left behind when the books
     differ, since they name a subchapter of a book the caller's students are
-    not reading; ``skipped_readings`` says how many.
+    not reading; ``skipped_readings`` says how many. ``retired_exercises`` says
+    how many of the exercises that did come across the book's editors have
+    retired, which the caller may want to replace.
     """
     try:
         result = await import_assignment(
@@ -2090,6 +2152,7 @@ async def import_assignment_endpoint(
             "name": result.name,
             "skipped_readings": result.skipped_readings,
             "duedate_warning": result.duedate_warning,
+            "retired_exercises": result.retired_exercises,
         },
     )
 
@@ -2230,6 +2293,7 @@ async def import_course_assignments_endpoint(
             "skipped_readings": result.skipped_readings,
             "failed": result.failed,
             "duedate_not_shifted": result.duedate_not_shifted,
+            "retired_exercises": result.retired_exercises,
         },
     )
 

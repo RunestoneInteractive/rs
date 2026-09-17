@@ -1,6 +1,12 @@
 /* Editorial page (admin/editor/manage_exercises.html).
-   Edit or delete a flagged question, or clear its flag and leave it in the book.
-   showAlert/postJSON come from admin/common.js. */
+   Edit, delete or retire a flagged question, or clear its flag and leave it in
+   the book.
+   showAlert/postJSON come from admin/common.js.
+
+   The action buttons carry the question in data attributes and are wired up by
+   one listener on the list (see the end of this file). Don't go back to inline
+   onclick="...('{{ q.name }}')" handlers: a name with a quote in it ends the
+   string, because the browser decodes &#39; before it runs the attribute. */
 
 function removeCard(cardId) {
     const card = document.getElementById(cardId);
@@ -47,6 +53,25 @@ function deleteQuestion(qname, baseCourse, cardId) {
         baseCourse,
         cardId,
         `Deleted ${qname}.`
+    );
+}
+
+function retireQuestion(qname, baseCourse, cardId) {
+    if (
+        !confirm(
+            `Retire ${qname} from ${baseCourse}?\n\n` +
+                "It will no longer show up when instructors search for exercises, " +
+                "but courses that already assign it keep working."
+        )
+    ) {
+        return;
+    }
+    postQuestionAction(
+        "/admin/editor/retire_question",
+        qname,
+        baseCourse,
+        cardId,
+        `Retired ${qname}.`
     );
 }
 
@@ -115,7 +140,31 @@ async function saveQuestionEdit(event) {
     }
 }
 
+const QUESTION_ACTIONS = {
+    delete: deleteQuestion,
+    retire: retireQuestion,
+    "clear-flag": clearFlag,
+};
+
+function handleQuestionAction(event) {
+    // Only the card's own buttons count. The question's HTML is rendered in the
+    // card too, and may contain buttons of its own.
+    const button = event.target.closest(".question-actions button[data-action]");
+    const card = button && button.closest(".flagged-question");
+    const action = button && QUESTION_ACTIONS[button.dataset.action];
+
+    if (card && action) {
+        action(button.dataset.questionName, button.dataset.baseCourse, card.id);
+    }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+    const questionList = document.getElementById("questions");
+
+    if (questionList) {
+        questionList.addEventListener("click", handleQuestionAction);
+    }
+
     const editForm = document.getElementById("editorial-edit-form");
 
     if (editForm) {

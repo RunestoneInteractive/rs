@@ -1,6 +1,7 @@
 import asyncio
 import re
 import inspect
+from datetime import datetime
 from typing import Dict, Iterable, List, Literal, Optional, Set, Tuple
 from sqlalchemy import select, and_, or_, func, asc, desc, not_, update, delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -153,10 +154,93 @@ async def fetch_assigned_question_ids(question_ids: Iterable[int]) -> Set[int]:
         return set(res.scalars().all())
 
 
+# Every instructor-facing exercise search hangs this on its where clause.
+# Retired exercises stay readable by name/id -- the courses that already assign
+# them keep working -- they simply stop being discoverable in new assignments.
+NOT_RETIRED = Question.retired_on.is_(None)
+
+
+async def fetch_retired_question_ids(question_ids: Iterable[int]) -> Set[int]:
+    """Return the question ids that an editor has retired."""
+    ids = set(question_ids)
+    if not ids:
+        return set()
+
+    query = select(Question.id).where(
+        Question.id.in_(ids) & Question.retired_on.isnot(None)
+    )
+    async with async_session() as session:
+        res = await session.execute(query)
+        return set(res.scalars().all())
+
+
+async def retire_question_by_name(
+    name: str, base_course: str, retired_by: Optional[str] = None
+) -> int:
+    """
+    Retire a question: take it out of the searchable exercise pool without
+    removing the row. ``(base_course, name)`` is unique, so at most one row is
+    touched.
+
+    Retiring is idempotent -- a question already retired keeps its original
+    ``retired_on`` and ``retired_by``, so the record shows the first editorial
+    decision rather than being reset by a second click.
+
+    The review flag is cleared in the same statement, and on every call: an
+    instructor whose course still assigns a retired question can flag it
+    again, and retiring it a second time has to take it back off the review
+    list. Doing it here rather than through ``update_question`` keeps it
+    atomic, and ``update_question`` deliberately leaves the retirement columns
+    alone.
+
+    :param name: str, the name (div_id) of the question
+    :param base_course: str, the base course the question belongs to
+    :param retired_by: Optional[str], username of the editor making the call
+    :return: int, the number of rows matched (0 if there is no such question)
+    """
+    stmt = (
+        update(Question)
+        .where((Question.name == name) & (Question.base_course == base_course))
+        .values(
+            retired_on=func.coalesce(Question.retired_on, canonical_utcnow()),
+            retired_by=func.coalesce(Question.retired_by, retired_by),
+            review_flag=False,
+        )
+    )
+
+    async with async_session.begin() as session:
+        res = await session.execute(stmt)
+        return res.rowcount
+
+
+async def unretire_question_by_name(name: str, base_course: str) -> int:
+    """
+    Put a retired question back into circulation.
+
+    :param name: str, the name (div_id) of the question
+    :param base_course: str, the base course the question belongs to
+    :return: int, the number of rows restored
+    """
+    stmt = (
+        update(Question)
+        .where((Question.name == name) & (Question.base_course == base_course))
+        .values(retired_on=None, retired_by=None)
+    )
+
+    async with async_session.begin() as session:
+        res = await session.execute(stmt)
+        return res.rowcount
+
+
 async def delete_question_by_name(name: str, base_course: str) -> int:
     """
     Delete an unassigned question identified by its name (div_id) within a base
     course. ``(base_course, name)`` is unique, so at most one row is removed.
+
+    A question that any assignment references is left alone (0 is returned):
+    ``assignment_questions`` references ``questions.id`` with ``ON DELETE
+    CASCADE``, so deleting it would pull the exercise out of every course that
+    assigns it. Use :func:`retire_question_by_name` for those.
 
     :param name: str, the name (div_id) of the question
     :param base_course: str, the base course the question belongs to
@@ -174,6 +258,35 @@ async def delete_question_by_name(name: str, base_course: str) -> int:
     async with async_session.begin() as session:
         res = await session.execute(stmt)
         return res.rowcount
+
+
+async def fetch_retired_questions(
+    retired_before: datetime, base_course: Optional[str] = None
+) -> List[QuestionValidator]:
+    """
+    Fetch every question retired on or before ``retired_before``.
+
+    ``rsmanage questions listretired`` passes the current time to list them
+    all. An earlier cutoff picks out the ones that have been out of
+    circulation for at least that long.
+
+    :param retired_before: datetime, the newest ``retired_on`` to include
+    :param base_course: Optional[str], restrict to a single base course
+    :return: List[QuestionValidator], oldest retirement first
+    """
+    query = (
+        select(Question)
+        .where(
+            Question.retired_on.isnot(None) & (Question.retired_on <= retired_before)
+        )
+        .order_by(Question.retired_on, Question.base_course, Question.name)
+    )
+    if base_course:
+        query = query.where(Question.base_course == base_course)
+
+    async with async_session() as session:
+        res = await session.execute(query)
+        return [QuestionValidator.from_orm(q) for q in res.scalars().fetchall()]
 
 
 async def count_matching_questions(name: str) -> int:
@@ -281,7 +394,7 @@ async def fetch_questions_by_search_criteria(
         raise ValueError("No search criteria provided")
 
     # todo: add support for tags
-    query = select(Question).where(and_(*where_criteria))
+    query = select(Question).where(and_(NOT_RETIRED, *where_criteria))
     rslogger.debug(f"{query=}")
     async with async_session() as session:
         res = await session.execute(query)
@@ -300,7 +413,7 @@ async def search_exercises(
     :return: Dictionary with search results and pagination metadata
     """
     # Base query
-    query = select(Question).where(Question.question_type != "page")
+    query = select(Question).where((Question.question_type != "page") & NOT_RETIRED)
 
     # If base_course is provided, filter by base_course
     if criteria.base_course:
@@ -882,15 +995,20 @@ async def create_question(question: QuestionValidator) -> QuestionValidator:
 async def update_question(question: QuestionValidator) -> QuestionValidator:
     """Update a row in the ``question`` table.
 
+    Every column is written from ``question`` except ``retired_on`` and
+    ``retired_by``. Callers build the validator from a request or from a row
+    they read a moment ago, so writing those two would let an ordinary edit
+    put a retired exercise back into search. Retirement changes only through
+    :func:`retire_question_by_name` and :func:`unretire_question_by_name`.
+
     :param question: A question object
     :type question: QuestionValidator
     :return: A representation of the row updated.
     :rtype: QuestionValidator
     """
+    values = question.dict(exclude={"retired_on", "retired_by"})
     async with async_session.begin() as session:
-        stmt = (
-            update(Question).where(Question.id == question.id).values(**question.dict())
-        )
+        stmt = update(Question).where(Question.id == question.id).values(**values)
         await session.execute(stmt)
     return question
 
@@ -974,6 +1092,7 @@ async def fetch_questions_for_chapter_subchapter(
                         Question.owner == None,  # noqa: E711
                     )
                 ),  # noqa: E712
+                NOT_RETIRED,
                 skipr_clause,
                 froms_clause,
                 page_clause,

@@ -1,6 +1,6 @@
 import type { Exercise } from "@/types/exercises";
 
-import { assignmentExerciseApi } from "./assignmentExercise.logic.api";
+import { assignmentExerciseApi, conflictMessage } from "./assignmentExercise.logic.api";
 
 const makeExercise = (overrides: Partial<Exercise> = {}): Exercise => ({
   id: 1,
@@ -35,6 +35,29 @@ const makeExercise = (overrides: Partial<Exercise> = {}): Exercise => ({
   is_private: false,
   from_source: true,
   ...overrides
+});
+
+describe("conflictMessage", () => {
+  const retired =
+    "This exercise has been retired by the book's editors, so it can't be added to an " +
+    "assignment. Refresh the page to see the current exercises.";
+
+  it("returns the server's explanation for a 409", () => {
+    expect(conflictMessage({ error: { status: 409, data: { detail: retired } } })).toBe(retired);
+  });
+
+  it("leaves other failures to the generic message", () => {
+    expect(conflictMessage({ error: { status: 400, data: { detail: "boom" } } })).toBeUndefined();
+    expect(conflictMessage({ error: { status: "FETCH_ERROR" } })).toBeUndefined();
+    expect(conflictMessage(new Error("network"))).toBeUndefined();
+    expect(conflictMessage(undefined)).toBeUndefined();
+  });
+
+  it("ignores a 409 whose detail is not text", () => {
+    expect(
+      conflictMessage({ error: { status: 409, data: { detail: { status: "Error" } } } })
+    ).toBeUndefined();
+  });
 });
 
 describe("assignmentExerciseApi", () => {
