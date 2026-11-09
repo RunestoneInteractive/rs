@@ -45,13 +45,13 @@ beforeEach(() => {
 });
 
 describe("construction", () => {
-    it("creates a CodeMirror editor holding the starter code", () => {
+    it("creates a CodeMirror 6 editor holding the starter code", () => {
         const ac = makeActiveCode({ code: "x = 40 + 2\nprint(x)" });
         expect(ac.divid).toBe("test_ac_1");
         expect(ac.language).toBe("python");
         expect(ac.editor.getValue()).toBe("x = 40 + 2\nprint(x)");
         // The editor lives inside the component's outer div.
-        expect(ac.outerDiv.querySelector(".CodeMirror")).toBeTruthy();
+        expect(ac.outerDiv.querySelector(".cm-editor")).toBeTruthy();
         expect(ac.codeDiv.classList.contains("ac_code_div")).toBe(true);
     });
 
@@ -143,7 +143,36 @@ describe("prefix/suffix handling", () => {
             "print('editable')\nprint('locked')\n",
         );
         expect(ac.visibleSuffix).toBe("print('locked')\n");
-        expect(ac.lockTextMarkers.length).toBeGreaterThan(0);
+        // typing at the end of the suffix is refused...
+        const end = ac.editor.getValue().length;
+        ac.editor.view.dispatch({
+            changes: { from: end, insert: "x" },
+            userEvent: "input.type",
+        });
+        expect(ac.editor.getValue()).toBe(
+            "print('editable')\nprint('locked')\n",
+        );
+        // ...but the student's code above it is editable
+        ac.editor.view.dispatch({
+            changes: { from: 0, insert: "# " },
+            userEvent: "input.type",
+        });
+        expect(ac.editor.getValue()).toBe(
+            "# print('editable')\nprint('locked')\n",
+        );
+    });
+
+    it("keeps a visible prefix (^^^!) in the editor, marked read-only", () => {
+        const ac = makeActiveCode({
+            code: "import turtle\n^^^!\nt = turtle.Turtle()\n",
+        });
+        ac.editor.view.dispatch({
+            changes: { from: 0, insert: "x" },
+            userEvent: "input.type",
+        });
+        expect(ac.editor.getValue()).toBe(
+            "import turtle\nt = turtle.Turtle()\n",
+        );
     });
 
     it("assembles prefix + editor + suffix in buildProg", async () => {
@@ -196,7 +225,7 @@ describe("controls", () => {
             cancelable: true,
         });
         const source =
-            target === "editor" ? ac.editor.getInputField() : ac.runButton;
+            target === "editor" ? ac.editor.view.contentDOM : ac.runButton;
         source.dispatchEvent(event);
 
         expect(event.defaultPrevented).toBe(true);
@@ -935,6 +964,74 @@ describe("history scrubber", () => {
         expect(ac.computeEditDistance()).toBe(0);
         await ac.manage_scrubber("False");
         expect(ac.history).toHaveLength(2);
+    });
+});
+
+describe("editing", () => {
+    function typeInto(ac, text) {
+        ac.editor.view.dispatch({
+            changes: { from: 0, insert: text },
+            userEvent: "input.type",
+        });
+    }
+
+    it("logs the first edit since a run, once", () => {
+        const ac = makeActiveCode();
+        const logSpy = vi
+            .spyOn(ac, "logBookEvent")
+            .mockImplementation(() => {});
+        typeInto(ac, "a");
+        typeInto(ac, "b");
+        const edits = logSpy.mock.calls.filter(([e]) => e.act === "edit");
+        expect(edits).toHaveLength(1);
+        expect(ac.isAnswered).toBe(true);
+    });
+
+    it("does not log code put in the editor with setValue", () => {
+        // e.g. the grader preview, which clears acEditEvent first
+        const ac = makeActiveCode();
+        const logSpy = vi
+            .spyOn(ac, "logBookEvent")
+            .mockImplementation(() => {});
+        ac.editor.acEditEvent = false;
+        ac.editor.setValue("print('from the grader')");
+        expect(logSpy).not.toHaveBeenCalled();
+    });
+
+    it("marks the editor unsaved until the next run", async () => {
+        const ac = makeActiveCode();
+        ac.logCurrentAnswer = vi.fn();
+        typeInto(ac, "x = 1\n");
+        expect(ac.editor.dom.classList.contains("ac-unsaved")).toBe(true);
+        await ac.runButtonHandler();
+        expect(ac.editor.dom.classList.contains("ac-unsaved")).toBe(false);
+    });
+
+    it.each([
+        ["in the editor", (ac) => ac.editor.view.contentDOM],
+        ["on a control", (ac) => ac.runButton],
+    ])("toggles a comment once with Ctrl-/ %s", (_, target) => {
+        const ac = makeActiveCode({ code: "print(1)" });
+        target(ac).dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: "/",
+                code: "Slash",
+                keyCode: 191,
+                ctrlKey: true,
+                bubbles: true,
+                cancelable: true,
+            }),
+        );
+        expect(ac.editor.getValue()).toBe("# print(1)");
+    });
+
+    it("reformats curly-brace code", () => {
+        const ac = makeActiveCode({
+            lang: "javascript",
+            code: "function f() {\nreturn 1;\n}",
+        });
+        ac.reformatButton.click();
+        expect(ac.editor.getValue()).toBe("function f() {\n    return 1;\n}");
     });
 });
 

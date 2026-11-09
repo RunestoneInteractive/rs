@@ -124,22 +124,6 @@ describe("tab switching", () => {
         expect(panes[1].classList.contains("active")).toBe(false);
     });
 
-    it("refreshes CodeMirror instances in the shown tab", async () => {
-        await makeTabs();
-        const container = document.getElementById("test_tabs_1");
-        const pane = container.querySelector("#test_tabs_1-1");
-        const cmHost = document.createElement("div");
-        cmHost.classList.add("CodeMirror");
-        cmHost.CodeMirror = { refresh: vi.fn() };
-        pane.appendChild(cmHost);
-        container
-            .querySelectorAll("li a")[1]
-            .dispatchEvent(
-                new MouseEvent("click", { bubbles: true, cancelable: true }),
-            );
-        expect(cmHost.CodeMirror.refresh).toHaveBeenCalled();
-    });
-
     it("clicks deferred Disqus links in the shown tab", async () => {
         await makeTabs();
         const container = document.getElementById("test_tabs_1");

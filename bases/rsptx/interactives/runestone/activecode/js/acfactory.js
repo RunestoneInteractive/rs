@@ -1,11 +1,9 @@
-import { ActiveCode, isInViewport } from "./activecode.js";
+import { ActiveCode } from "./activecode.js";
 import JSActiveCode from "./activecode_js.js";
 import HTMLActiveCode from "./activecode_html.js";
 import SQLActiveCode from "./activecode_sql.js";
 import LiveCode from "./livecode.js";
 import GodotActiveCode from "./activecode_gdscript";
-import CodeMirror from "codemirror";
-import { registerGDScriptMode } from "./codemirror_gdscript-mode.js";
 
 import {
     TimedActiveCode,
@@ -52,12 +50,6 @@ export default class ACFactory {
             } else if (lang === "sql") {
                 return new TimedSQLActiveCode(opts);
             } else if (lang === "gdscript") {
-                // for gdscript mode in codemirror (register once)
-                // may want to register this mode in a different spot
-                // where it wouldn't be called multiple times.
-                if (!CodeMirror.modes || !CodeMirror.modes.gdscript) {
-                    registerGDScriptMode(CodeMirror);
-                }
                 return new TimedGodotActiveCode(opts);
             } else {
                 return new TimedActiveCode(opts);
@@ -70,12 +62,6 @@ export default class ACFactory {
             } else if (lang === "sql") {
                 return new SQLActiveCode(opts);
             } else if (lang === "gdscript") {
-                // for gdscript mode in codemirror (register once)
-                // may want to register this mode in a different spot
-                // where it wouldn't be called multiple times.
-                if (!CodeMirror.modes || !CodeMirror.modes.gdscript) {
-                    registerGDScriptMode(CodeMirror);
-                }
                 return new GodotActiveCode(opts);
             } else if (
                 [
@@ -116,9 +102,6 @@ export default class ACFactory {
         var savediv = newac.divid;
         newac.divid = savediv;
         newac.editor.setSize(500, 300);
-        setTimeout(function () {
-            newac.editor.refresh();
-        }, 500);
     }
     static createActiveCodeFromOpts(opts) {
         return ACFactory.createActiveCode(opts.orig, opts.lang, opts);
@@ -185,32 +168,6 @@ export default class ACFactory {
         var el = document.createElement("div");
         el.innerHTML = html;
         document.body.appendChild(el);
-        let observable = document.getElementById("ac_modal_" + divid);
-        // when the modal becomes visible we want to refresh the CodeMirror editor to ensure
-        // that it is properly displayed.
-        const observer = new MutationObserver((mutations) => {
-            mutations.forEach((mutation) => {
-                if (
-                    mutation.attributeName === "style" ||
-                    mutation.attributeName === "class"
-                ) {
-                    if (isInViewport(observable)) {
-                        observable
-                            .querySelectorAll(".CodeMirror")
-                            .forEach(function (e) {
-                                e.CodeMirror.refresh();
-                            });
-                    }
-                }
-            });
-        });
-
-        // Start observing the element for style changes
-        observer.observe(observable, {
-            attributes: true,
-            attributeFilter: ["style", "class"],
-        });
-
         //todo intercept the close event and return focus to the pencil icon
         let closeBtn = document.querySelector(".ac-modal-header button.close");
         closeBtn.addEventListener("click", function () {

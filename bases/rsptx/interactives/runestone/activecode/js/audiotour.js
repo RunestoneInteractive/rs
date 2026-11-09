@@ -186,7 +186,7 @@ export default class AudioTour extends RunestoneBase {
         );
         let acContainer = document.getElementById(divid);
         let codeDiv = acContainer.querySelector(".ac_code_div");
-        let editorEl = acContainer.querySelector(".CodeMirror.ac-resizable");
+        let editorEl = acContainer.querySelector(".cm-editor.ac-resizable");
         let lastOptButton = acContainer.querySelector(
             ".ac_opt.btn.btn-default:last-child",
         );

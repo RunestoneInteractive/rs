@@ -15,24 +15,10 @@ import AudioTour from "./audiotour.js";
 import "./activecode-i18n.en.js";
 import "./activecode-i18n.pt-br.js";
 import "./activecode-i18n.sr-Cyrl.js";
-import CodeMirror from "codemirror";
-import "codemirror/mode/python/python.js";
-import "codemirror/mode/css/css.js";
-import "codemirror/mode/htmlmixed/htmlmixed.js";
-import "codemirror/mode/xml/xml.js";
-import "codemirror/mode/javascript/javascript.js";
-import "codemirror/mode/sql/sql.js";
-import "codemirror/mode/clike/clike.js";
-import "codemirror/mode/octave/octave.js";
+import { ACEditor } from "./ac_editor.js";
+import { languageExtension } from "./ac_languages.js";
 import "./../css/activecode.less";
-import "codemirror/lib/codemirror.css";
 import "./../css/codemirror-dark.less";
-import "codemirror/addon/comment/comment.js";
-import "codemirror/addon/hint/show-hint.js";
-import "codemirror/addon/hint/show-hint.css";
-import "codemirror/addon/hint/sql-hint.js";
-import "codemirror/addon/hint/anyword-hint.js";
-import "codemirror/addon/edit/matchbrackets.js";
 
 // for CodeTailor
 import { renderRunestoneComponent } from "../../common/js/renderComponent.js";
@@ -59,10 +45,6 @@ window.componentMap = {};
 
 var socket, connection, doc;
 var chatcodesServer = "chat.codes";
-
-CodeMirror.commands.autocomplete = function (cm) {
-    cm.showHint({ hint: CodeMirror.hint.anyword });
-};
 
 // Expand tabs, drop blank leading/trailing lines and remove the indentation
 // shared by every line, so the text starts at column 0 with relative indents intact.
@@ -283,10 +265,6 @@ export class ActiveCode extends RunestoneBase {
         }
         let baseCode = this.trimLockedCode(this.code);
         this.history = [baseCode];
-        this.highlightedLines = [];
-        this.lockedLines = [];
-        this.lockTextMarkers = [];
-        this.lockGutterLines = [];
 
         this.createEditor();
         this.createOutput();
@@ -306,13 +284,6 @@ export class ActiveCode extends RunestoneBase {
             this.codeCoachList.push(new PyflakesCoach());
         }
 
-        // Why is this necessary???
-        setTimeout(
-            function () {
-                this.editor.refresh();
-            }.bind(this),
-            1000,
-        );
         this.decorateStatus();
         if (this.autorun) {
             // Run the same path as the button, but do not announce output while
@@ -479,121 +450,28 @@ export class ActiveCode extends RunestoneBase {
             this.outerDiv.appendChild(linkdiv);
         }
         this.outerDiv.appendChild(codeDiv);
-        var edmode = this.language;
-        if (edmode === "sql") {
-            edmode = "text/x-sql";
-        } else if (edmode === "java") {
-            edmode = "text/x-java";
-        } else if (edmode === "kotlin") {
-            edmode = "text/x-java";
-        } else if (edmode === "cpp") {
-            edmode = "text/x-c++src";
-        } else if (edmode === "c") {
-            edmode = "text/x-csrc";
-        } else if (edmode === "python3") {
-            edmode = "python";
-        } else if (edmode === "octave" || edmode === "MATLAB") {
-            edmode = "text/x-octave";
-        } else if (edmode === "html" || edmode === "htmlmixed") {
-            edmode = "htmlmixed";
-        } else if (edmode === "gdscript") {
-            edmode = "text/x-gdscript";
-        }
-        // Conditionally add a gutter to the editor to show the locked prefix and suffix
-        let gutterList = [];
-        if (this.visiblePrefixEnd || this.visibleSuffixLength) {
-            gutterList = [
-                { className: "CodeMirror-lock-markers", style: "width: 16px" },
-            ];
-        }
-        var editor = CodeMirror(codeDiv, {
+        const editor = new ACEditor(codeDiv, {
             value: this.code,
-            lineNumbers: true,
-            mode: edmode,
-            indentUnit: codeIndent(),
-            matchBrackets: true,
-            autoMatchParens: true,
-            gutters: gutterList,
-            screenReaderLabel: "ActiveCode Editor",
-            extraKeys: {
-                Tab: "indentMore",
-                "Shift-Tab": "indentLess",
-                "Ctrl-Space": "autocomplete",
+            indent: codeIndent(),
+            label: "ActiveCode Editor",
+            language: languageExtension(this.language),
+            // disable copy/paste for timed exams
+            blockPaste: this.isTimed,
+            onKeydown: (event) => {
+                if (this.handleRunShortcut(event)) {
+                    // The container's handler below would run it again.
+                    event.stopPropagation();
+                    return true;
+                }
+                return false;
             },
+            onUserEdit: () => this.handleUserEdit(),
         });
+        // Users can resize the editor with the CSS resize handle (see
+        // activecode.css); CodeMirror remeasures itself.
+        editor.dom.classList.add("ac-resizable");
 
-        // Handle hidden codemirror (in tab) coming into view
-        CodeMirror.on(editor, "refresh", (cm) => {
-            window.requestAnimationFrame(() => {
-                // make sure vscrollbar does not overlap the resize handle
-                editor.display.scrollbars.vert.style.bottom = "16px";
-            });
-        });
-
-        // Make the editor resizable via the CSS resize property (see
-        // activecode.less); CodeMirror just needs a refresh when its
-        // wrapper changes size.
-        let wrapper = editor.getWrapperElement();
-        wrapper.classList.add("ac-resizable");
-        if (typeof ResizeObserver !== "undefined") {
-            new ResizeObserver(() => {
-                editor.refresh();
-            }).observe(wrapper);
-        }
-        editor.on("keydown", (cm, event) => {
-            if (this.handleRunShortcut(event)) {
-                event.stopPropagation();
-                return;
-            }
-            // give the user a visual cue that they have changed but not saved
-            editor.getWrapperElement().style.borderTopColor = "#b43232";
-            editor.getWrapperElement().style.borderBottomColor = "#b43232";
-        });
-        editor.on(
-            "change",
-            function (ev) {
-                if (
-                    editor.acEditEvent == false ||
-                    editor.acEditEvent === undefined
-                ) {
-                    // change events can come before any real changes for various reasons, some unknown
-                    // this avoids unneccsary log events and updates to the activity counter
-                    // offsetParent === null means that the element is not on the screen and so can't change
-                    // this.controlDiv.offsetParent
-                    if (
-                        this.origText === editor.getValue() ||
-                        this.addingScrubber
-                    ) {
-                        console.log("Fake change event, skipping the log");
-                        return;
-                    }
-                    this.isAnswered = true;
-                    // the first time the student types in the write-code box
-                    this.logBookEvent({
-                        event: "activecode",
-                        act: "edit",
-                        div_id: this.divid,
-                    });
-                    editor.acEditEvent = true; // this is set to false when we programmatically change the editor value, so we can ignore those changes in the log and not mark the activity as answered.
-                }
-                if (this.firstAfterRun) {
-                    this.firstAfterRun = false;
-                    this.startEditTimeStamp = new Date();
-                }
-                // try to make sure vscrollbar does not overlap the resize handle
-                // need to delay request to happen after codemirror has adjusted the same style
-                window.requestAnimationFrame(() => {
-                    this.editor.display.scrollbars.vert.style.bottom = "16px";
-                });
-            }.bind(this),
-        ); // use bind to preserve *this* inside the on handler.
-
-        // disable copy/paste for timed exams
         if (this.isTimed) {
-            editor.on("paste", function (cm, e) {
-                e.preventDefault();
-            });
-
             document.addEventListener("copy", function (e) {
                 e.preventDefault();
             });
@@ -607,87 +485,18 @@ export class ActiveCode extends RunestoneBase {
             });
         }
 
-        // When the student pastes the CodeTailor answer copied with "Copy Answer
-        // to Clipboard", CodeMirror inserts it verbatim: the first line lands at the
-        // cursor's column and the rest start at column 0, which scrambles nested
-        // code (very visible in Java). Shift every line to the cursor's indentation.
-        const acElement = this;
-        editor.on("beforeChange", function (cm, change) {
-            if (change.origin !== "paste" || !change.update) return;
-            if (!acElement.copiedAnswer || change.text.length < 2) return;
-            if (
-                normalizeIndentation(change.text.join("\n")) !==
-                acElement.copiedAnswer
-            ) {
-                return; // only adjust our own copied answer
-            }
-            const lineText = cm.getLine(change.from.line);
-            const before = lineText.slice(0, change.from.ch);
-            if (/\S/.test(before)) return; // pasting mid-line: leave it alone
-            let indent = before;
-            if (before === "" && change.from.line > 0) {
-                // Pasting at column 0: use the mode's indentation for this line,
-                // e.g. inside main() for Java.
-                const mode = cm.getMode();
-                if (mode.indent) {
-                    const state = cm.getStateAfter(change.from.line - 1, true);
-                    const col = mode.indent(state, "", lineText);
-                    if (typeof col === "number" && col > 0) {
-                        indent = " ".repeat(col);
-                    }
-                }
-            }
-            const lines = acElement.copiedAnswer.split("\n");
-            let newLines = reindentPastedLines(lines, indent);
-            if (indent !== before)
-                newLines[0] = indent.slice(before.length) + newLines[0];
-            change.update(change.from, change.to, newLines);
-        });
-
-        // document level event handler for tab key to handle context switching
-        // detect if tab key was used to get into the editor
-        document.addEventListener("keydown", function (e) {
-            if (e.key === "Tab") {
-                editor.tabDown = true;
-            }
-        });
-        document.addEventListener("keyup", function (e) {
-            if (e.key === "Tab") {
-                editor.tabDown = false;
-            }
-        });
-        editor.getInputField().addEventListener("focus", function (e) {
-            // Solving Keyboard Trap of ActiveCode: If user uses Tab to navigate to the
-            // activecode, let Tab get them out
-            if (editor.tabDown) {
-                editor.setOption("extraKeys", {
-                    Tab: false,
-                    "Shift-Tab": false,
-                });
-            } else {
-                editor.setOption("extraKeys", {
-                    Tab: "indentMore",
-                    "Shift-Tab": "indentLess",
-                });
-            }
-        });
         // keyboard shortcuts for run (ctrl/cmd + s) and comment (ctrl/cmd + /)
+        // while focus is elsewhere in the component, e.g. on a button
         this.containerDiv.addEventListener("keydown", (e) => {
             if (this.handleRunShortcut(e)) return;
             if (e.code === "Slash" && (e.ctrlKey || e.metaKey)) {
-                if (typeof editor.toggleComment === "function") {
-                    editor.toggleComment();
-                }
+                // Inside the editor, CodeMirror's own Mod-/ binding does it.
+                if (editor.dom.contains(e.target)) return;
+                editor.toggleComment();
                 e.preventDefault();
             }
         });
         this.editor = editor;
-
-        // try to make sure vscrollbar does not overlap the resize handle
-        // need to delay request to happen after codemirror has adjusted the same style
-        window.requestAnimationFrame(() => {
-            this.editor.display.scrollbars.vert.style.bottom = "16px";
-        });
 
         // lock down code prefix/suffix
         this.setLockedRegions();
@@ -698,152 +507,38 @@ export class ActiveCode extends RunestoneBase {
         }
     }
 
-    async setHighlightLines() {
-        this.editor.operation(() => {
-            this.highlightedLines.forEach((lineNumber) => {
-                this.editor.removeLineClass(
-                    lineNumber,
-                    "wrap",
-                    "CodeMirror__highlight-line",
-                );
-            });
-            this.highlightedLines = [];
-
-            if (this.highlightLines) {
-                if (typeof this.highlightLines === "number")
-                    this.highlightLines = this.highlightLines.toString();
-
-                let highlightList = this.highlightLines.split(",");
-                highlightList.forEach((line) => {
-                    line = line.trim();
-                    let lineNum = line.split("-");
-                    if (lineNum.length > 1) {
-                        let startLine = parseInt(lineNum[0]) - 1;
-                        let endLine = parseInt(lineNum[1]) - 1;
-                        for (let i = startLine; i <= endLine; i++) {
-                            if (i >= 0 && i <= this.editor.doc.lastLine()) {
-                                this.editor.addLineClass(
-                                    i,
-                                    "wrap",
-                                    "CodeMirror__highlight-line",
-                                );
-                                this.highlightedLines.push(i);
-                            }
-                        }
-                    } else {
-                        let highlightLine = parseInt(lineNum[0]) - 1;
-                        if (
-                            highlightLine >= 0 &&
-                            highlightLine <= this.editor.doc.lastLine()
-                        ) {
-                            this.editor.addLineClass(
-                                highlightLine,
-                                "wrap",
-                                "CodeMirror__highlight-line",
-                            );
-                            this.highlightedLines.push(highlightLine);
-                        }
-                    }
-                });
+    // The student changed the code (CodeMirror doesn't report setValue).
+    handleUserEdit() {
+        // give the user a visual cue that they have changed but not saved
+        this.editor.dom.classList.add("ac-unsaved");
+        if (!this.editor.acEditEvent) {
+            // Typing back to the starter code isn't worth logging.
+            if (this.origText === this.editor.getValue()) {
+                return;
             }
-        });
+            this.isAnswered = true;
+            // the first time the student types in the write-code box
+            this.logBookEvent({
+                event: "activecode",
+                act: "edit",
+                div_id: this.divid,
+            });
+            this.editor.acEditEvent = true; // cleared after a run, so the next edit is logged too
+        }
+        if (this.firstAfterRun) {
+            this.firstAfterRun = false;
+            this.startEditTimeStamp = new Date();
+        }
+    }
+
+    async setHighlightLines() {
+        this.editor.setHighlightedLines(this.highlightLines || []);
     }
 
     async setLockedRegions() {
-        this.editor.operation(() => {
-            this.lockedLines.forEach((lineNumber) => {
-                this.editor.removeLineClass(
-                    lineNumber,
-                    "wrap",
-                    "CodeMirror__locked-line",
-                );
-            });
-            this.lockedLines = [];
-
-            this.lockGutterLines.forEach((lineNumber) => {
-                this.editor.setGutterMarker(
-                    lineNumber,
-                    "CodeMirror-lock-markers",
-                    null,
-                );
-            });
-            this.lockGutterLines = [];
-
-            this.lockTextMarkers.forEach((marker) => marker.clear());
-            this.lockTextMarkers = [];
-
-            function placeLock(lineNumber) {
-                var marker = document.createElement("div");
-                marker.className = "CodeMirror__gutter-locked-marker";
-                this.editor.setGutterMarker(
-                    lineNumber,
-                    "CodeMirror-lock-markers",
-                    marker,
-                );
-                this.lockGutterLines.push(lineNumber);
-            }
-
-            if (this.visiblePrefixEnd) {
-                let lastLine = this.editor.posFromIndex(
-                    this.visiblePrefixEnd - 1,
-                ).line;
-                placeLock.call(this, Math.floor((0 + lastLine) / 2));
-                for (let lineNumber = 0; lineNumber <= lastLine; lineNumber++) {
-                    this.editor.addLineClass(
-                        lineNumber,
-                        "wrap",
-                        "CodeMirror__locked-line",
-                    );
-                    this.lockedLines.push(lineNumber);
-                }
-                let endPos = this.editor.posFromIndex(this.visiblePrefixEnd);
-                this.lockTextMarkers.push(
-                    this.editor.markText(
-                        { line: 0, ch: 0 },
-                        { line: endPos.line, ch: endPos.ch },
-                        {
-                            readOnly: true,
-                            atomic: false,
-                            inclusiveLeft: true,
-                            inclusiveRight: false,
-                        },
-                    ),
-                );
-            }
-            if (this.visibleSuffixLength) {
-                let endIndex =
-                    this.editor.doc.getValue().length -
-                    this.visibleSuffixLength;
-                let endPos = this.editor.posFromIndex(endIndex);
-                let lastLine = this.editor.doc.lastLine();
-                placeLock.call(this, Math.floor((endPos.line + lastLine) / 2));
-                for (
-                    let lineNumber = endPos.line;
-                    lineNumber <= lastLine;
-                    lineNumber++
-                ) {
-                    this.editor.addLineClass(
-                        lineNumber,
-                        "wrap",
-                        "CodeMirror__locked-line",
-                    );
-                    this.lockedLines.push(lineNumber);
-                }
-                // include preceeding newline
-                let endPos2 = this.editor.posFromIndex(endIndex - 1);
-                this.lockTextMarkers.push(
-                    this.editor.markText(
-                        { line: endPos2.line, ch: endPos2.ch },
-                        { line: this.editor.doc.lastLine() + 1 },
-                        {
-                            readOnly: true,
-                            atomic: false,
-                            inclusiveLeft: false,
-                            inclusiveRight: true,
-                        },
-                    ),
-                );
-            }
+        this.editor.setLockedRegions({
+            prefix: this.visiblePrefixEnd || 0,
+            suffix: this.visibleSuffixLength || 0,
         });
     }
 
@@ -890,8 +585,7 @@ export class ActiveCode extends RunestoneBase {
 
         try {
             // Reset the CSS that indicates the editor needs saving.
-            this.editor.getWrapperElement().style.borderTopColor = null;
-            this.editor.getWrapperElement().style.borderBottomColor = null;
+            this.editor.dom.classList.remove("ac-unsaved");
 
             try {
                 await this.runProg();
@@ -2134,7 +1828,6 @@ export class ActiveCode extends RunestoneBase {
     // add an initial load history button
     // if there is no edit then there is no append   to_save (True/False)
     async addHistoryScrubber(pos_last) {
-        this.addingScrubber = true;
         let response;
         var reqData = {
             acid: this.divid,
@@ -2181,7 +1874,6 @@ export class ActiveCode extends RunestoneBase {
             }
             this.renderScrubber(pos_last);
         }
-        this.addingScrubber = false;
         return "success";
     }
 
@@ -2579,11 +2271,7 @@ export class ActiveCode extends RunestoneBase {
     }
 
     reformat() {
-        const first = this.editor.firstLine();
-        const last = this.editor.lastLine();
-        for (let i = first; i <= last; i++) {
-            this.editor.indentLine(i);
-        }
+        this.editor.reformat();
         this.reformatButton.blur();
     }
 
@@ -3264,18 +2952,6 @@ var languageExtensions = {
     octave: "m",
     kotlin: "kt",
 };
-
-export function isInViewport(element) {
-    const rect = element.getBoundingClientRect();
-    return (
-        rect.top >= 0 &&
-        rect.left >= 0 &&
-        rect.bottom <=
-            (window.innerHeight || document.documentElement.clientHeight) &&
-        rect.right <=
-            (window.innerWidth || document.documentElement.clientWidth)
-    );
-}
 
 // Languages that get a "Reformat" button. Probably works fine for any curly
 // brace language but better not to add them until someone actually checks a

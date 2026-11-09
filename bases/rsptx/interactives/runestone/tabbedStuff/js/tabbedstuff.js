@@ -25,7 +25,7 @@ export class TabbedStuff extends RunestoneBase {
         this.origElem = orig; // entire original <div> element that will be replaced by new HTML
         this.divid = orig.id;
         this.inactive = orig.hasAttribute("data-inactive");
-        this.togglesList = []; // For use in Codemirror/Disqus
+        this.togglesList = []; // For use in Disqus
         this.childTabs = [];
         this.populateChildTabs();
         this.activeTab = 0; // default value--activeTab is the index of the tab that starts open
@@ -137,9 +137,6 @@ export class TabbedStuff extends RunestoneBase {
         // nudge now that it is visible (was the shown.bs.tab handler).
         for (const link of pane.querySelectorAll(".disqus_thread_link")) {
             link.click();
-        }
-        for (const el of pane.querySelectorAll(".CodeMirror")) {
-            el.CodeMirror.refresh();
         }
     }
 }
