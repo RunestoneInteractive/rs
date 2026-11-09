@@ -18,7 +18,6 @@ import "./activecode-i18n.sr-Cyrl.js";
 import { ACEditor } from "./ac_editor.js";
 import { languageExtension } from "./ac_languages.js";
 import "./../css/activecode.less";
-import "./../css/codemirror-dark.less";
 
 // for CodeTailor
 import { renderRunestoneComponent } from "../../common/js/renderComponent.js";

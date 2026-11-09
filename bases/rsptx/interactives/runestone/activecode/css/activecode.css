@@ -256,15 +256,6 @@
     background-color: #888;
 }
 
-.ac-locked-line {
-    background-color: var(--ac-locked-line-bg);
-}
-
-/* keep after locked-line so this has higher priority */
-.ac-highlight-line {
-    background-color: var(--ac-highlight-line-bg);
-}
-
 .ac_sql_result {
     background-color: var(--ac-out-background);
     padding: 10px;

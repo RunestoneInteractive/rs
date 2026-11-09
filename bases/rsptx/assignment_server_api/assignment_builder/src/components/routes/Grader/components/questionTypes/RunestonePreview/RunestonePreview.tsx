@@ -31,10 +31,10 @@ export const RunestonePreview: React.FC<{ htmlsrc?: string; divId: string }> = (
       <MathJax>
         <style>
           {`
-            .ptx-runestone-container .CodeMirror-scroll {
+            .ptx-runestone-container .cm-scroller {
               max-height: none !important;
             }
-            .ptx-runestone-container .CodeMirror {
+            .ptx-runestone-container .cm-editor {
               height: auto !important;
             }
             .ptx-runestone-container table {
