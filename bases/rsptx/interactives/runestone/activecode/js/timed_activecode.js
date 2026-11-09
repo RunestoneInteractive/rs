@@ -75,7 +75,6 @@ var TimedActiveCodeMixin = {
         this.codeDiv.style.display = "";
         this.runButton.disabled = false;
         this.codeDiv.classList.remove("ac-disabled");
-        this.editor.refresh();
         if (this.historyScrubber !== null) {
             // the scrubber is a range input; reset its bounds and position
             this.historyScrubber.max = this.history.length;
