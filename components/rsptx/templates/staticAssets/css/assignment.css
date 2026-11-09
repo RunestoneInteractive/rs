@@ -175,36 +175,17 @@ div.section {
 
 /* end navbar and menu related styles */
 
-.CodeMirror {
+.cm-editor {
     margin: 0 0 1em 0;
-    background-color: var(--rs-color-white);
     clear: both;
 }
 
-.CodeMirror-scroll {
+.cm-scroller {
     /* this allows CM elements to be resized to (almost) any
      * height while still relying on max-height (which keeps
      * the CM editors to no more than the size needed
      * unless resized) */
     max-height: 30em;
-    min-width: 5em;
-}
-
-.ac_section .CodeMirror pre {
-    -moz-border-radius: 0;
-    -webkit-border-radius: 0;
-    -o-border-radius: 0;
-    border-radius: 0;
-    border-width: 0;
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    font-family: Monaco, Courier New, monospace;
-    font-size: inherit;
-    padding: 0;
-    margin: 0;
-    white-space: pre;
-    word-wrap: normal;
 }
 
 button.btn,

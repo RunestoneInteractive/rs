@@ -193,9 +193,30 @@ const highlightField = StateField.define({
     provide: (field) => EditorView.decorations.from(field),
 });
 
+// Fills for locked and highlighted lines under any theme: ``&light`` and
+// ``&dark`` follow the active theme's ``dark`` flag. Translucent, so the
+// selection (drawn behind the text) shows through, and specific enough to
+// win over a theme's active-line fill, so a highlighted line keeps its color
+// under the cursor. A highlighted locked line shows the highlight.
+const regionColors = EditorView.baseTheme({
+    "&light .cm-line.ac-locked-line": {
+        backgroundColor: "rgba(0, 0, 0, 0.03)",
+    },
+    "&dark .cm-line.ac-locked-line": {
+        backgroundColor: "rgba(255, 255, 255, 0.06)",
+    },
+    "&light .cm-line.ac-highlight-line": {
+        backgroundColor: "rgba(255, 255, 0, 0.1)",
+    },
+    "&dark .cm-line.ac-highlight-line": {
+        backgroundColor: "rgba(255, 255, 43, 0.085)",
+    },
+});
+
 /** The extension that supports locked regions and highlighted lines. */
 export function regions() {
     return [
+        regionColors,
         locksField,
         clipToEditable,
         lockedLines,

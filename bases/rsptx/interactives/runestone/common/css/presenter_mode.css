@@ -159,7 +159,7 @@ div.ExecutionVisualizer table.visualizer {
   min-height: 60px;
 }
 
-.CodeMirror{
+.cm-editor{
   margin: 0;
   max-width: 100%;
   border-radius: 3px;

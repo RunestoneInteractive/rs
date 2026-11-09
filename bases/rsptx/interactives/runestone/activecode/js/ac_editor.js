@@ -53,6 +53,7 @@ import {
     programmatic,
     regions,
 } from "./ac_regions.js";
+import { editorLayout, pageTheme } from "./ac_theme.js";
 
 // Keyboard trap: an editor that Tab moved focus into lets Tab move focus
 // out again; one focused by pointer keeps Tab for indenting. Track whether
@@ -79,6 +80,9 @@ export class ACEditor {
      * @param {string} [options.label] - accessible name of the editing area
      * @param {import("@codemirror/state").Extension} [options.language] - a
      *     CodeMirror language extension; plain text if omitted
+     * @param {string} [options.theme] - a name registered with
+     *     ``registerTheme`` in ac_theme.js; the light or dark half is used
+     *     to match the page
      * @param {boolean} [options.blockPaste=false] - refuse paste and drop
      *     (timed exams)
      * @param {function(import("@codemirror/view").ViewUpdate)} [options.onUserEdit]
@@ -110,6 +114,9 @@ export class ACEditor {
                     dropCursor(),
                     EditorState.allowMultipleSelections.of(true),
                     indentOnInput(),
+                    editorLayout,
+                    pageTheme(options.theme),
+                    // For a theme that brings no highlight style of its own.
                     syntaxHighlighting(defaultHighlightStyle, {
                         fallback: true,
                     }),
