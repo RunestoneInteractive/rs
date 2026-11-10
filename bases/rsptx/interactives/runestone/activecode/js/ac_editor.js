@@ -71,6 +71,44 @@ function trackTabKey() {
     });
 }
 
+/** The values of the ``ac_autocomplete`` course attribute. */
+export const AUTOCOMPLETE_MODES = ["off", "on_request", "as_you_type"];
+
+// Words already in the code, for a language with no completions of its own
+// (an ActiveCode language the editor doesn't know).
+function wordsIfNothingElse(context) {
+    const others = context.state
+        .languageDataAt("autocomplete", context.pos)
+        .filter((source) => source !== wordsIfNothingElse);
+    return others.length ? null : completeAnyWord(context);
+}
+
+/**
+ * The completion extension for an autocomplete mode:
+ *
+ * - ``off``: none.
+ * - ``on_request`` (the default, and for unknown values): Ctrl-Space
+ *   completes words already in the code.
+ * - ``as_you_type``: the language's own suggestions (see ac_languages.js)
+ *   pop up while typing. Nothing is selected until the student arrows into
+ *   the list, so Enter still starts a new line.
+ */
+function completion(mode) {
+    if (mode === "off") return [];
+    if (mode === "as_you_type") {
+        return [
+            autocompletion({ selectOnOpen: false }),
+            EditorState.languageData.of(() => [
+                { autocomplete: wordsIfNothingElse },
+            ]),
+        ];
+    }
+    return autocompletion({
+        activateOnTyping: false,
+        override: [completeAnyWord],
+    });
+}
+
 export class ACEditor {
     /**
      * @param {HTMLElement} parent - element the editor is appended to
@@ -83,6 +121,8 @@ export class ACEditor {
      * @param {string} [options.theme] - a name registered with
      *     ``registerTheme`` in ac_theme.js; the light or dark half is used
      *     to match the page
+     * @param {string} [options.autocomplete="on_request"] - one of
+     *     ``AUTOCOMPLETE_MODES``
      * @param {boolean} [options.blockPaste=false] - refuse paste and drop
      *     (timed exams)
      * @param {function(import("@codemirror/view").ViewUpdate)} [options.onUserEdit]
@@ -129,11 +169,7 @@ export class ACEditor {
                     indentUnit.of(" ".repeat(indent)),
                     EditorState.tabSize.of(indent),
                     this.completionCompartment.of(
-                        // Ctrl-Space completes words already in the code.
-                        autocompletion({
-                            activateOnTyping: false,
-                            override: [completeAnyWord],
-                        }),
+                        completion(options.autocomplete),
                     ),
                     this.languageCompartment.of(options.language || []),
                     regions(),
@@ -293,6 +329,13 @@ export class ACEditor {
     setLanguage(language) {
         this.view.dispatch({
             effects: this.languageCompartment.reconfigure(language || []),
+        });
+    }
+
+    /** Switch to another of ``AUTOCOMPLETE_MODES``. */
+    setAutocomplete(mode) {
+        this.view.dispatch({
+            effects: this.completionCompartment.reconfigure(completion(mode)),
         });
     }
 

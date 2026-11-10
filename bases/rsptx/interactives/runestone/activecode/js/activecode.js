@@ -454,6 +454,7 @@ export class ActiveCode extends RunestoneBase {
             indent: codeIndent(),
             label: "ActiveCode Editor",
             language: languageExtension(this.language),
+            autocomplete: this.autocompleteMode(),
             // disable copy/paste for timed exams
             blockPaste: this.isTimed,
             onKeydown: (event) => {
@@ -504,6 +505,15 @@ export class ActiveCode extends RunestoneBase {
         if (this.hidecode) {
             this.codeDiv.style.display = "none";
         }
+    }
+
+    // The course's ``ac_autocomplete`` setting (see ACEditor). Language
+    // suggestions are a step beyond the word completion students have always
+    // had, so timed exams get at most word completion.
+    autocompleteMode() {
+        const mode = eBookConfig.course_attrs?.ac_autocomplete;
+        if (this.isTimed && mode === "as_you_type") return "on_request";
+        return mode;
     }
 
     // The student changed the code (CodeMirror doesn't report setValue).

@@ -580,6 +580,7 @@ async def get_course_settings(
             else "false"
         ),
         "enable_compare_me": course_attrs.get("enable_compare_me", "false"),
+        "ac_autocomplete": course_attrs.get("ac_autocomplete", "on_request"),
         "show_points": course_attrs.get("show_points") == "true",
         "groupsize": course_attrs.get("groupsize", "3"),
         "enable_async_llm_modes": course_attrs.get("enable_async_llm_modes", "false"),
