@@ -37,6 +37,20 @@ Course Settings
             </div>
 
             <div class="settingsbox">
+                <label for="ac_autocomplete">ActiveCode Autocomplete</label>
+                <select id="ac_autocomplete" onchange="updateCourse(this,'ac_autocomplete')">
+                    <option value="off" {% if ac_autocomplete=="off" %}selected{% endif %}>Off</option>
+                    <option value="on_request" {% if ac_autocomplete not in ["off", "as_you_type"] %}selected{% endif %}>On request (Ctrl-Space)</option>
+                    <option value="as_you_type" {% if ac_autocomplete=="as_you_type" %}selected{% endif %}>As you type</option>
+                </select>
+                <div class="setting-description">
+                    <em>On request</em> completes words already in the student's code when they press Ctrl-Space.
+                    <em>As you type</em> also suggests the language's keywords and built-in names while students type.
+                    Timed exams never go beyond <em>On request</em>.
+                </div>
+            </div>
+
+            <div class="settingsbox">
                 <div class="checkbox-container">
                     <input type="checkbox" id="pairs" {% if allow_pairs=="true" %}checked{% endif %}
                         onchange="updateCourse(this,'allow_pairs')">

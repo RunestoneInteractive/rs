@@ -6,8 +6,14 @@
 // names, so the active theme colors them like any other language.
 import { StreamLanguage } from "@codemirror/language";
 
-const keywords =
-    /^(extends|class_name|class|const|var|func|return|if|elif|else|for|while|match|break|continue|pass|signal|await|breakpoint|rpc|super|self|static|enum|assert|preload|load)\b/;
+const keywordList = (
+    "extends class_name class const var func return if elif else for while " +
+    "match break continue pass signal await breakpoint rpc super self " +
+    "static enum assert preload load"
+).split(" ");
+const keywords = new RegExp(`^(${keywordList.join("|")})\\b`);
+const atomList = ["true", "false", "null", "PI", "TAU", "INF", "NAN"];
+const atoms = new RegExp(`^(${atomList.join("|")})\\b`);
 
 export const gdscriptLanguage = StreamLanguage.define({
     name: "gdscript",
@@ -43,7 +49,7 @@ export const gdscriptLanguage = StreamLanguage.define({
         if (stream.match(keywords)) return "keyword";
 
         // Before the class names, which would otherwise claim PI, TAU, ...
-        if (stream.match(/^(true|false|null|PI|TAU|INF|NAN)\b/)) return "atom";
+        if (stream.match(atoms)) return "atom";
 
         // Engine and user classes (Sprite2D, Vector2, ...) and the
         // lowercase primitive types
@@ -59,5 +65,7 @@ export const gdscriptLanguage = StreamLanguage.define({
     },
     languageData: {
         commentTokens: { line: "#" },
+        // for autocomplete "as you type"
+        autocomplete: [...keywordList, ...atomList, "int", "float", "bool"],
     },
 });

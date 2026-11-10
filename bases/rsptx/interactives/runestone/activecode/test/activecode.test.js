@@ -1,7 +1,8 @@
 // Characterization tests for the ActiveCode component. These describe the
 // behavior of the component as observed on a book page. Note: deliberately
 // NO jquery-globals import here -- activecode must work without jQuery.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { startCompletion } from "@codemirror/autocomplete";
 import { ActiveCode } from "../js/activecode.js";
 
 // Build the same DOM a book page provides: a div.runestone wrapper around the
@@ -1041,6 +1042,38 @@ describe("resizable editor", () => {
         expect(
             ac.editor.getWrapperElement().classList.contains("ac-resizable"),
         ).toBe(true);
+    });
+});
+
+describe("autocomplete course setting", () => {
+    afterEach(() => {
+        delete eBookConfig.course_attrs;
+    });
+
+    it("defaults to on request without course attributes", () => {
+        const ac = makeActiveCode();
+        expect(ac.autocompleteMode()).toBe(undefined);
+        expect(startCompletion(ac.editor.view)).toBe(true);
+    });
+
+    it("follows the course's ac_autocomplete", () => {
+        eBookConfig.course_attrs = { ac_autocomplete: "off" };
+        const ac = makeActiveCode();
+        expect(startCompletion(ac.editor.view)).toBe(false);
+    });
+
+    it("keeps timed exams to word completion", () => {
+        eBookConfig.course_attrs = { ac_autocomplete: "as_you_type" };
+        expect(makeActiveCode().autocompleteMode()).toBe("as_you_type");
+        expect(makeActiveCode({}, { timed: true }).autocompleteMode()).toBe(
+            "on_request",
+        );
+    });
+
+    it("lets a timed exam turn it off", () => {
+        eBookConfig.course_attrs = { ac_autocomplete: "off" };
+        const ac = makeActiveCode({}, { timed: true });
+        expect(startCompletion(ac.editor.view)).toBe(false);
     });
 });
 
