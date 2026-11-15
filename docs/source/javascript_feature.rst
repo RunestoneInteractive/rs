@@ -93,3 +93,63 @@ before asserting on the output element.
 
 If you add a feature or a new component, please include tests that verify it
 works.  ``runestone/activecode/test/`` is a good model to copy.
+
+The ActiveCode editor
+~~~~~~~~~~~~~~~~~~~~~
+
+ActiveCode's editor is `CodeMirror 6 <https://codemirror.net/>`_. The code
+that knows about CodeMirror lives in four modules in
+``runestone/activecode/js/``; keep CodeMirror imports there rather than in the
+ActiveCode classes.
+
+*   ``ac_editor.js`` — ``ACEditor``, which owns the CodeMirror
+    ``EditorView``.  The grader preview, LiveCode and book authors' own
+    scripts reach ``window.componentMap[id].editor``, so ``ACEditor`` keeps
+    the CodeMirror 5 names they use: ``getValue``, ``setValue``,
+    ``refresh``, ``getWrapperElement`` and the ``acEditEvent`` flag.
+    ``setValue`` is not reported as a student edit.
+*   ``ac_languages.js`` — the CodeMirror language for each ``data-lang``
+    value.  See :doc:`new_language`.
+*   ``ac_regions.js`` — the read-only visible prefix (``^^^!``) and suffix
+    (``===!``), and the lines named by ``data-highlight-lines``.
+*   ``ac_theme.js`` — the light and dark themes.
+
+RST books get their JavaScript from the ``legacy_support`` branch, which
+still uses CodeMirror 5.
+
+Themes
+......
+
+Unlike the rest of the components, the editor's colors are not CSS
+variables in ``variables.less``.  They are ordinary CodeMirror themes, so
+that other CodeMirror themes can be offered later.  ``registerTheme(name,
+{light, dark})`` in ``ac_theme.js`` registers a pair; each half is an
+``EditorView.theme(..., {dark})`` plus its ``syntaxHighlighting`` style.
+
+An editor shows the half that matches the page and switches when the page
+does.  The page is dark when ``<html>`` has PreTeXt's ``dark-mode`` class or
+Runestone's ``data-theme="dark"``.  The editor never reads
+``prefers-color-scheme``: PreTeXt has already folded it into the class.
+
+The only theme today is ``runestone``, the colors ActiveCode had under
+CodeMirror 5.  ``ACEditor``'s ``theme`` option picks a theme by name, but
+nothing lets readers choose one yet.  Font and size are in
+``editorLayout``, shared by every theme, and the fills for locked and
+highlighted lines are in ``ac_regions.js`` with a light and a dark value.
+
+Autocomplete
+............
+
+Instructors choose how much completion the editor offers with the
+*ActiveCode Autocomplete* setting on the Course Settings page.  It is stored
+as the ``ac_autocomplete`` course attribute and reaches the page as
+``eBookConfig.course_attrs.ac_autocomplete``:
+
+*   ``off`` — no completion.
+*   ``on_request`` — Ctrl-Space completes words already in the code.  This
+    is the default, and what a page with no Runestone server behind it gets.
+*   ``as_you_type`` — suggestions pop up while typing: the language's own
+    where its CodeMirror package has them, otherwise words in the code plus
+    a keyword list from ``ac_languages.js``.
+
+Timed exams never go beyond ``on_request``.

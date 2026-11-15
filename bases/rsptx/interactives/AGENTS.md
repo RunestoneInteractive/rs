@@ -46,6 +46,11 @@ assignment server's pages. Repo-wide setup and traps are in the root `AGENTS.md`
   value. `--content-background` exists only in PreTeXt books.
 - **Don't hard-code colors in JS** (e.g. inline `backgroundColor = "#fff"` during an
   animation). It breaks dark mode; read a CSS variable or toggle a class.
+- **The ActiveCode editor is the exception to both.** Its colors are CodeMirror 6
+  themes in `activecode/js/ac_theme.js`, which follow the page's dark mode on their
+  own. Change the theme there rather than styling `.cm-*` colors from CSS. Code
+  that imports CodeMirror belongs in the four `activecode/js/ac_*.js` modules; see
+  "The ActiveCode editor" in `docs/source/javascript_feature.rst`.
 - **Codelens CSS lives in two places.** `pytutor-embed.bundle.js` embeds its own copy
   of `codelens/css/pytutor.css` as a string; editing the `.css` file alone changes
   nothing.

@@ -112,7 +112,15 @@ Here is `an example pull request <https://github.com/RunestoneInteractive/rs/pul
 
 * This is where you will finally store the script modifications for installing your language. It's the same code that you added to JobeInABox, when you were testing the Jobe updates. Those will land in ``projects/jobe/Dockerfile``.
 
-* When updating ``bases/rsptx/interactives/runestone/activecode/js/activecode.js``, you will need to add a MIME type for the language that you are adding (to enable CodeMirror correctly). Look at the `CodeMirror documentation <https://codemirror.net/5/mode/index.html>`_ to look up your language. At the bottom of each language page, it also lists what MIME types are supported.
+* The ActiveCode editor is `CodeMirror 6 <https://codemirror.net/>`_. (The Kotlin pull request added a CodeMirror 5 MIME type to ``activecode.js``; that step no longer exists.) To get highlighting, indentation and comment toggling for your language, add it to the ``languages`` map in ``bases/rsptx/interactives/runestone/activecode/js/ac_languages.js``, keyed by the ``data-lang`` value ActiveCode uses:
+
+  * If CodeMirror has a ``@codemirror/lang-*`` package for the language, run ``npm install @codemirror/lang-<name>`` in ``bases/rsptx/interactives`` and use it, as Java and C++ do.
+  * Otherwise, look for a mode in ``@codemirror/legacy-modes`` (already installed; see the `list of legacy modes <https://github.com/codemirror/legacy-modes/tree/main/mode>`_) and wrap it with ``StreamLanguage.define``, as Kotlin and Octave do.
+  * If neither exists, write a stream parser, using ``gdscript_language.js`` as the model.
+
+  A language with no completions of its own should also get ``withWords(...)`` with a keyword list. Without it, courses that set ActiveCode autocomplete to "as you type" get no suggestions in that language.
+
+  Add the language to the tables in ``runestone/activecode/test/ac_languages.test.js``, and run ``npm test`` in ``bases/rsptx/interactives``.
 
 Verify that the updates worked, and submit them
 +++++++++++++++++++++++++++++++++++++++++++++++
