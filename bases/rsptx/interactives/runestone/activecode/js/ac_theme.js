@@ -19,8 +19,15 @@ import { Compartment } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
+import { createTheme } from "@uiw/codemirror-themes";
+import {
+    defaultSettingsVscodeDark,
+    defaultSettingsVscodeLight,
+    vscodeDarkStyle,
+    vscodeLightStyle,
+} from "@uiw/codemirror-theme-vscode";
 
-export const DEFAULT_THEME = "runestone";
+export const DEFAULT_THEME = "vscode";
 
 const themes = new Map();
 
@@ -111,12 +118,70 @@ export const editorLayout = EditorView.theme({
 });
 
 // ---------------------------------------------------------------------------
-// The "runestone" theme: the colors ActiveCode had under CodeMirror 5.
+// The default "vscode" theme: VS Code's Light+ and Dark+ colors, as packaged
+// by @uiw/codemirror-theme-vscode, with two changes:
 //
-// Light is CodeMirror 5's default theme with the comment, keyword and
-// variable colors PreTeXt uses for static code. Line fills (active line,
-// and the locked and highlighted lines in ac_regions.js) are translucent so
-// the selection, which is drawn behind the text, shows through them.
+// - The package's font is dropped; it would override ``editorLayout`` and
+//   PreTeXt's monospace font.
+// - Colors under 4.5:1 (WCAG AA) on the background or the locked and
+//   highlighted line fills in ac_regions.js are darkened (light) or
+//   lightened (dark) just enough to pass, keeping their hue.
+//   ac_theme.test.js rechecks every color.
+//
+// The editor has no active-line highlight, so the theme's ``lineHighlight``
+// is never drawn.
+export const vscodeLightFixes = {
+    "#267f99": "#247891", // types, classes, self
+    "#098658": "#097f53", // numbers
+    "#4078f2": "#2665f0", // links
+    "#e45649": "#d52f20", // invalid
+};
+export const vscodeDarkFixes = {
+    "#569cd6": "#5a9ed7", // keywords, True/False/None
+    "#6a9955": "#75a65f", // comments
+    "#d16969": "#d88080", // regular expressions
+    "#ff0000": "#ff6666", // invalid
+    "#808080": "#9a9a9a", // HTML angle brackets
+    "#838383": "#878787", // gutter
+};
+
+function recolor(styles, fixes) {
+    return styles.map((style) =>
+        style.color in fixes ? { ...style, color: fixes[style.color] } : style,
+    );
+}
+
+function vscodeTheme(theme, settings, styles, fixes) {
+    return createTheme({
+        theme,
+        settings: {
+            ...settings,
+            fontFamily: undefined,
+            gutterForeground:
+                fixes[settings.gutterForeground] ?? settings.gutterForeground,
+        },
+        styles: recolor(styles, fixes),
+    });
+}
+
+registerTheme("vscode", {
+    light: vscodeTheme(
+        "light",
+        defaultSettingsVscodeLight,
+        vscodeLightStyle,
+        vscodeLightFixes,
+    ),
+    dark: vscodeTheme(
+        "dark",
+        defaultSettingsVscodeDark,
+        vscodeDarkStyle,
+        vscodeDarkFixes,
+    ),
+});
+
+// ---------------------------------------------------------------------------
+// The "runestone" theme: the colors ActiveCode had under CodeMirror 5. Not
+// the default; kept in case we want to revert to match old colors.
 const runestoneLight = [
     EditorView.theme({
         "&": { color: "#000000", backgroundColor: "#ffffff" },
@@ -245,4 +310,4 @@ const runestoneDark = [
     ),
 ];
 
-registerTheme(DEFAULT_THEME, { light: runestoneLight, dark: runestoneDark });
+registerTheme("runestone", { light: runestoneLight, dark: runestoneDark });

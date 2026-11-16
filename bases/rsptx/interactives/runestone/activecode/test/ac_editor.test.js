@@ -222,3 +222,12 @@ describe("language features", () => {
         expect(ed.getValue()).toBe("()");
     });
 });
+
+describe("display", () => {
+    it("does not highlight the cursor's line", () => {
+        const ed = makeEditor({ value: "a\nb" });
+        ed.view.dispatch({ selection: { anchor: 2 } });
+        expect(ed.dom.querySelector(".cm-activeLine")).toBe(null);
+        expect(ed.dom.querySelector(".cm-activeLineGutter")).toBe(null);
+    });
+});
