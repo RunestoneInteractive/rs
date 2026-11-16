@@ -131,9 +131,14 @@ does.  The page is dark when ``<html>`` has PreTeXt's ``dark-mode`` class or
 Runestone's ``data-theme="dark"``.  The editor never reads
 ``prefers-color-scheme``: PreTeXt has already folded it into the class.
 
-The only theme today is ``runestone``, the colors ActiveCode had under
-CodeMirror 5.  ``ACEditor``'s ``theme`` option picks a theme by name, but
-nothing lets readers choose one yet.  Font and size are in
+The default theme is ``vscode``, VS Code's Light+ and Dark+ colors from the
+``@uiw/codemirror-theme-vscode`` package, without the package's font.  The
+few colors that fell below WCAG AA contrast (4.5:1) on the background or a
+line fill are adjusted in ``ac_theme.js``, and ``ac_theme.test.js`` checks
+every color.  ``runestone``, the colors
+ActiveCode had under CodeMirror 5, is also registered.  ``ACEditor``'s
+``theme`` option picks a theme by name, but nothing lets readers or courses
+choose one yet.  Font and size are in
 ``editorLayout``, shared by every theme, and the fills for locked and
 highlighted lines are in ``ac_regions.js`` with a light and a dark value.
 

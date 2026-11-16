@@ -5,7 +5,20 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { ACEditor } from "../js/ac_editor.js";
-import { isDarkPage, registerTheme } from "../js/ac_theme.js";
+import {
+    defaultSettingsVscodeDark,
+    defaultSettingsVscodeLight,
+    vscodeDarkStyle,
+    vscodeLightStyle,
+} from "@uiw/codemirror-theme-vscode";
+import {
+    DEFAULT_THEME,
+    isDarkPage,
+    registerTheme,
+    themeFor,
+    vscodeDarkFixes,
+    vscodeLightFixes,
+} from "../js/ac_theme.js";
 
 const root = document.documentElement;
 
@@ -106,6 +119,29 @@ describe("editors follow the page", () => {
 });
 
 describe("theme registry", () => {
+    it("defaults to the VS Code pair", () => {
+        expect(DEFAULT_THEME).toBe("vscode");
+        expect(themeFor("no-such-theme", true)).toBe(themeFor("vscode", true));
+    });
+
+    it("keeps the runestone theme available", () => {
+        const light = themeFor("runestone", false);
+        const dark = themeFor("runestone", true);
+        expect(light).not.toBe(themeFor("vscode", false));
+        expect(dark).not.toBe(themeFor("vscode", true));
+        expect(light).not.toBe(dark);
+    });
+
+    it("keeps the shared editor font", () => {
+        for (const dark of [false, true]) {
+            if (dark) root.classList.add("dark-mode");
+            const scroller = makeEditor().dom.querySelector(".cm-scroller");
+            expect(getComputedStyle(scroller).fontFamily).toContain(
+                "--font-monospace",
+            );
+        }
+    });
+
     registerTheme("test-pair", {
         light: EditorView.editorAttributes.of({ "data-test-theme": "light" }),
         dark: [
@@ -129,4 +165,78 @@ describe("theme registry", () => {
         expect(isDark(ed)).toBe(true);
         expect(ed.dom.hasAttribute("data-test-theme")).toBe(false);
     });
+});
+
+// WCAG contrast of every text color in the vscode theme, on each fill a line
+// can have, and of the line numbers on the gutter. The locked and
+// highlighted fills are copied from ac_regions.js.
+describe("vscode theme contrast", () => {
+    const parse = (color) => {
+        const rgba = color.match(/rgba\((.*)\)/);
+        if (rgba) return rgba[1].split(",").map(Number);
+        const h = color.slice(1);
+        const full = h.length <= 4 ? [...h].map((c) => c + c).join("") : h;
+        const n = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+        const a = full.length === 8 ? parseInt(full.slice(6), 16) / 255 : 1;
+        return [...n, a];
+    };
+    const over = (top, [R, G, B]) => {
+        const [r, g, b, a] = parse(top);
+        return [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)];
+    };
+    const luminance = (rgb) => {
+        const [r, g, b] = rgb.map((v) => {
+            v /= 255;
+            return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a, b) => {
+        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    };
+
+    const cases = [
+        {
+            mode: "light",
+            settings: defaultSettingsVscodeLight,
+            styles: vscodeLightStyle,
+            fixes: vscodeLightFixes,
+            fills: ["rgba(0, 0, 0, 0.03)", "rgba(255, 255, 0, 0.1)"],
+        },
+        {
+            mode: "dark",
+            settings: defaultSettingsVscodeDark,
+            styles: vscodeDarkStyle,
+            fixes: vscodeDarkFixes,
+            fills: ["rgba(255, 255, 255, 0.06)", "rgba(255, 255, 43, 0.085)"],
+        },
+    ];
+
+    // Each color, after the fixes, that is under 4.5:1 on any background.
+    const failures = (colors, fixes, backgrounds) =>
+        [...new Set(colors.filter(Boolean).map((c) => fixes[c] ?? c))]
+            .map((color) => [
+                color,
+                Math.min(...backgrounds.map((b) => contrast(parse(color), b))),
+            ])
+            .filter(([, worst]) => worst < 4.5)
+            .map(([color, worst]) => `${color} ${worst.toFixed(2)}`);
+
+    for (const { mode, settings, styles, fixes, fills } of cases) {
+        const bg = parse(settings.background).slice(0, 3);
+
+        it(`keeps ${mode} code text at 4.5:1 or better`, () => {
+            const lines = [bg, ...fills.map((fill) => over(fill, bg))];
+            const colors = [settings.foreground, ...styles.map((s) => s.color)];
+            expect(failures(colors, fixes, lines)).toEqual([]);
+        });
+
+        it(`keeps ${mode} line numbers at 4.5:1 or better`, () => {
+            const gutter = parse(settings.gutterBackground).slice(0, 3);
+            expect(
+                failures([settings.gutterForeground], fixes, [gutter]),
+            ).toEqual([]);
+        });
+    }
 });

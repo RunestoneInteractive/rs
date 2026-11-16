@@ -60,6 +60,8 @@
         "@codemirror/view": "^6.43.15",
         "@lezer/highlight": "^1.2.5",
         "@mapbox/node-pre-gyp": "^2.0.0",
+        "@uiw/codemirror-theme-vscode": "^4.25.12",
+        "@uiw/codemirror-themes": "^4.25.12",
         "btm-expressions": "^0.1.12",
         "byte-base64": "^1.1.0",
         "highlight.js": "^11.7.0",
