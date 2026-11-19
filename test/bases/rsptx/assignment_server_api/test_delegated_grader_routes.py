@@ -150,6 +150,64 @@ async def test_student_cannot_claim_blind_grading_capabilities(auth_student_clie
     assert response.status_code == 403
 
 
+async def test_delegated_grader_lists_questions_without_student_identity(
+    auth_delegated_grader_client,
+):
+    assignment = await _make_assignment(blind_grading=True)
+    question = await _add_short_answer_question(assignment.id)
+    _course, student = await _ensure_test_student_is_enrolled()
+
+    response = await auth_delegated_grader_client.get(
+        f"/grader/assignments/{assignment.id}/questions"
+    )
+
+    assert response.status_code == 200
+    detail = response.json()["detail"]
+    assert detail["assignment"]["id"] == assignment.id
+    listed = next(item for item in detail["questions"] if item["id"] == question.id)
+    assert listed["name"] == question.name
+    assert listed["question_type"] == "shortanswer"
+    assert {"sid", "first_name", "last_name", "email"}.isdisjoint(listed)
+    assert student.username not in response.text
+    assert student.first_name not in response.text
+    assert student.last_name not in response.text
+    assert student.email not in response.text
+
+
+async def test_anonymous_question_list_rejects_identified_assignment(
+    auth_delegated_grader_client,
+):
+    assignment = await _make_assignment(blind_grading=False)
+
+    response = await auth_delegated_grader_client.get(
+        f"/grader/assignments/{assignment.id}/questions"
+    )
+
+    assert response.status_code == 403
+
+
+async def test_anonymous_question_list_rejects_student(auth_student_client):
+    assignment = await _make_assignment(blind_grading=True)
+
+    response = await auth_student_client.get(
+        f"/grader/assignments/{assignment.id}/questions"
+    )
+
+    assert response.status_code == 403
+
+
+async def test_delegated_grader_still_cannot_read_instructor_question_list(
+    auth_delegated_grader_client,
+):
+    assignment = await _make_assignment(blind_grading=True)
+
+    response = await auth_delegated_grader_client.get(
+        f"/instructor/grader/assignments/{assignment.id}/questions"
+    )
+
+    assert response.status_code == 401
+
+
 async def test_delegated_grader_still_cannot_read_identity_bearing_answers(
     auth_delegated_grader_client,
 ):
