@@ -21,6 +21,7 @@ from rsptx.db.models import AuthUserValidator
 from .grader import (
     GradeUpdatePayload,
     GraderAnswerHistoryItem,
+    load_assignment_questions,
     load_question_answers,
     load_student_answer_history,
     save_question_grade,
@@ -47,6 +48,47 @@ class AssignmentGraderCapabilitiesEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     detail: AssignmentGraderCapabilitiesResponse
+
+
+class AnonymousAssignmentResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    name: str
+    description: Optional[str] = None
+    duedate: Optional[str] = None
+    points: Optional[float] = None
+
+
+class AnonymousAssignmentQuestionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    name: str
+    question_type: str
+    htmlsrc: Optional[str] = None
+    points: int
+    autograde: Optional[str] = None
+    which_to_grade: Optional[str] = None
+    answered_count: int
+    total_attempts: int
+    correct_count: int
+    graded_count: int
+    average_score: float
+    avg_percent: Optional[float] = None
+
+
+class AnonymousAssignmentQuestionsResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assignment: AnonymousAssignmentResponse
+    questions: list[AnonymousAssignmentQuestionResponse]
+
+
+class AnonymousAssignmentQuestionsEnvelope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    detail: AnonymousAssignmentQuestionsResponse
 
 
 class AnonymousQuestionResponse(BaseModel):
@@ -202,6 +244,22 @@ async def get_assignment_grader_capabilities(
             assignment_blind_grading=capabilities.assignment_blind_grading,
         )
     }
+
+
+@router.get(
+    "/assignments/{assignment_id}/questions",
+    response_model=AnonymousAssignmentQuestionsEnvelope,
+)
+async def get_anonymous_assignment_questions(
+    assignment_id: int,
+    user: AuthUserValidator = Depends(auth_manager),
+    _capabilities: GraderCapabilities = Depends(require_assignment_grader),
+):
+    """Return aggregate question statistics without student identities."""
+
+    course = await fetch_course(user.course_name)
+    detail = await load_assignment_questions(course, assignment_id)
+    return {"detail": detail}
 
 
 @router.get(

@@ -400,6 +400,14 @@ async def _guarded(label, coro):
 async def list_assignment_questions(
     assignment_id: int, request: Request, user=Depends(auth_manager)
 ):
+    """Return assignment question statistics to an instructor."""
+
+    course = await fetch_course(user.course_name)
+    detail = await load_assignment_questions(course, assignment_id)
+    return make_json_response(status=status.HTTP_200_OK, detail=detail)
+
+
+async def load_assignment_questions(course, assignment_id: int):
     """Return the list of questions in the assignment along with aggregate
     student answer statistics. Only non-instructor answers are counted.
 
@@ -409,11 +417,11 @@ async def list_assignment_questions(
     grade an instructor saves, and the per-question loop took minutes on a
     large course's readings.
     """
-    course = await fetch_course(user.course_name)
     assignment = await fetch_one_assignment(assignment_id)
     if not assignment or assignment.course != course.id:
-        return make_json_response(
-            status=status.HTTP_404_NOT_FOUND, detail="Assignment not found"
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Assignment not found",
         )
 
     instructor_ids = {
@@ -501,21 +509,16 @@ async def list_assignment_questions(
             )
         )
 
-    return make_json_response(
-        status=status.HTTP_200_OK,
-        detail={
-            "assignment": {
-                "id": assignment.id,
-                "name": assignment.name,
-                "description": assignment.description,
-                "duedate": (
-                    assignment.duedate.isoformat() if assignment.duedate else None
-                ),
-                "points": assignment.points,
-            },
-            "questions": [q.dict() for q in questions],
+    return {
+        "assignment": {
+            "id": assignment.id,
+            "name": assignment.name,
+            "description": assignment.description,
+            "duedate": assignment.duedate.isoformat() if assignment.duedate else None,
+            "points": assignment.points,
         },
-    )
+        "questions": [q.dict() for q in questions],
+    }
 
 
 async def _latest_with_counts(model, div_col, *conditions) -> list:
