@@ -27,8 +27,8 @@ from rsptx.response_helpers.core import canonical_utcnow
 pytestmark = pytest.mark.asyncio(loop_scope="session")
 
 
-async def _make_assignment(*, blind_grading: bool):
-    course = await fetch_course("test_course_1")
+async def _make_assignment(*, blind_grading: bool, course_name: str = "test_course_1"):
+    course = await fetch_course(course_name)
     assignment = await create_assignment(
         AssignmentValidator(
             course=course.id,
@@ -107,6 +107,54 @@ async def test_instructor_capabilities_keep_student_identities(
         "can_view_student_identities": True,
         "assignment_blind_grading": False,
     }
+
+
+async def test_instructor_lists_identified_and_blind_grading_assignments(
+    auth_instructor_client,
+):
+    identified = await _make_assignment(blind_grading=False)
+    blind = await _make_assignment(blind_grading=True)
+
+    response = await auth_instructor_client.get("/grader/assignments")
+
+    assert response.status_code == 200
+    detail = response.json()["detail"]
+    assert detail["role"] == "instructor"
+    assignments = {assignment["id"]: assignment for assignment in detail["assignments"]}
+    assert assignments[identified.id]["blind_grading"] is False
+    assert assignments[blind.id]["blind_grading"] is True
+
+
+async def test_delegated_grader_lists_only_blind_assignments_in_current_course(
+    auth_delegated_grader_client,
+):
+    identified = await _make_assignment(blind_grading=False)
+    blind = await _make_assignment(blind_grading=True)
+    other_course_blind = await _make_assignment(
+        blind_grading=True,
+        course_name="overview",
+    )
+
+    response = await auth_delegated_grader_client.get("/grader/assignments")
+
+    assert response.status_code == 200
+    detail = response.json()["detail"]
+    assert detail["role"] == "delegated_grader"
+    assignments = {assignment["id"]: assignment for assignment in detail["assignments"]}
+    assert blind.id in assignments
+    assert assignments[blind.id]["blind_grading"] is True
+    assert identified.id not in assignments
+    assert other_course_blind.id not in assignments
+    assert all(
+        {"sid", "first_name", "last_name", "email"}.isdisjoint(assignment)
+        for assignment in assignments.values()
+    )
+
+
+async def test_student_cannot_list_grader_assignments(auth_student_client):
+    response = await auth_student_client.get("/grader/assignments")
+
+    assert response.status_code == 403
 
 
 async def test_delegated_grader_capabilities_are_anonymous_for_blind_assignment(
