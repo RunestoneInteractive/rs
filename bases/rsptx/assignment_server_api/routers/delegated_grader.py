@@ -15,7 +15,12 @@ from rsptx.auth.grader_tokens import (
     student_grading_token,
 )
 from rsptx.auth.session import auth_manager
-from rsptx.db.crud import fetch_course
+from rsptx.db.crud import (
+    fetch_assignments,
+    fetch_course,
+    is_course_grader,
+    is_course_instructor,
+)
 from rsptx.db.models import AuthUserValidator
 
 from .grader import (
@@ -48,6 +53,31 @@ class AssignmentGraderCapabilitiesEnvelope(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     detail: AssignmentGraderCapabilitiesResponse
+
+
+class GraderAssignmentListItemResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    name: str
+    description: Optional[str] = None
+    duedate: Optional[str] = None
+    points: Optional[float] = None
+    released: bool
+    blind_grading: bool
+
+
+class GraderAssignmentListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: GraderRole
+    assignments: list[GraderAssignmentListItemResponse]
+
+
+class GraderAssignmentListEnvelope(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    detail: GraderAssignmentListResponse
 
 
 class AnonymousAssignmentResponse(BaseModel):
@@ -207,6 +237,32 @@ async def require_assignment_grader(
     return capabilities
 
 
+async def require_course_grader(
+    user: AuthUserValidator = Depends(auth_manager),
+) -> GraderRole:
+    """Return the user's effective course-level grading role."""
+
+    if not user.id or not user.course_id or not user.course_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid user or missing course",
+        )
+    course = await fetch_course(user.course_name)
+    if not course or course.id != user.course_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid user or missing course",
+        )
+    if await is_course_instructor(user.id, user.course_id):
+        return GraderRole.INSTRUCTOR
+    if await is_course_grader(user.course_id, user.id):
+        return GraderRole.DELEGATED_GRADER
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Grading access denied",
+    )
+
+
 async def _resolve_anonymous_student(
     *, course, assignment_id: int, question_id: int, student_token: str
 ):
@@ -225,6 +281,43 @@ async def _resolve_anonymous_student(
             detail="Grading target not found",
         )
     return sid, question_answers
+
+
+@router.get(
+    "/assignments",
+    response_model=GraderAssignmentListEnvelope,
+)
+async def get_grader_assignments(
+    user: AuthUserValidator = Depends(auth_manager),
+    role: GraderRole = Depends(require_course_grader),
+):
+    """Return only assignments the effective grading role may discover."""
+
+    assignments = await fetch_assignments(user.course_name, fetch_all=True)
+    if role == GraderRole.DELEGATED_GRADER:
+        assignments = [
+            assignment for assignment in assignments if assignment.blind_grading
+        ]
+
+    return {
+        "detail": GraderAssignmentListResponse(
+            role=role,
+            assignments=[
+                GraderAssignmentListItemResponse(
+                    id=assignment.id,
+                    name=assignment.name,
+                    description=assignment.description,
+                    duedate=(
+                        assignment.duedate.isoformat() if assignment.duedate else None
+                    ),
+                    points=assignment.points,
+                    released=bool(assignment.released),
+                    blind_grading=bool(assignment.blind_grading),
+                )
+                for assignment in assignments
+            ],
+        )
+    }
 
 
 @router.get(
