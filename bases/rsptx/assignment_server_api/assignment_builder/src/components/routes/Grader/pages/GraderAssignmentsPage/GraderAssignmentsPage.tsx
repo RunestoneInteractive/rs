@@ -1,5 +1,5 @@
 import { Center, Loader } from "@mantine/core";
-import { useGetAssignmentsQuery } from "@store/assignment/assignment.logic.api";
+import { useGetScopedGraderAssignmentsQuery } from "@store/grader/grader.logic.api";
 import { ColumnDef, FilterFn } from "@tanstack/react-table";
 import React, { useMemo, useState } from "react";
 import DatePicker from "react-datepicker";
@@ -65,7 +65,9 @@ const matchesDateRange = (
   return true;
 };
 
-type Assignment = NonNullable<ReturnType<typeof useGetAssignmentsQuery>["data"]>[number];
+type Assignment = NonNullable<
+  ReturnType<typeof useGetScopedGraderAssignmentsQuery>["data"]
+>["assignments"][number];
 type AssignmentRow = Assignment & { duedateDate: Date | null; duedateDisplay: string };
 
 const numericEquals: FilterFn<AssignmentRow> = (row, columnId, value) => {
@@ -75,9 +77,9 @@ const numericEquals: FilterFn<AssignmentRow> = (row, columnId, value) => {
 
 export const GraderAssignmentsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { data: realAssignments, isLoading } = useGetAssignmentsQuery();
+  const { data: scopedAssignments, isLoading } = useGetScopedGraderAssignmentsQuery();
   const { isDemo } = useGraderTourContext();
-  const assignments = isDemo ? DEMO_ASSIGNMENTS : realAssignments;
+  const assignments = isDemo ? DEMO_ASSIGNMENTS : scopedAssignments?.assignments;
 
   const [viewMode, setViewMode] = useViewModeStorage<GraderViewMode>(
     VIEW_MODE_STORAGE_KEY,
@@ -210,7 +212,11 @@ export const GraderAssignmentsPage: React.FC = () => {
       <div className={styles.emptyState}>
         <Icon name="inbox" size={30} className={styles.emptyStateIcon} />
         <h3>No assignments yet</h3>
-        <p>Create an assignment in the Assignment Builder to start grading.</p>
+        <p>
+          {scopedAssignments?.role === "delegated_grader"
+            ? "No blind-grading assignments are available."
+            : "Create an assignment in the Assignment Builder to start grading."}
+        </p>
       </div>
     );
   }

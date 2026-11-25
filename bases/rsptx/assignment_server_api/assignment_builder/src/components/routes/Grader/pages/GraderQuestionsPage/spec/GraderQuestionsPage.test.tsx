@@ -5,9 +5,17 @@ import { fireEvent, renderWithMantine, screen, waitFor } from "@/test/renderWith
 
 import { GraderQuestionsPage } from "../GraderQuestionsPage";
 
-const { mockNavigate, mockUseGetGraderQuestionsQuery, mockParams } = vi.hoisted(() => ({
+const {
+  mockNavigate,
+  mockUseGetGraderQuestionsQuery,
+  mockUseGetScopedGraderAssignmentsQuery,
+  mockUseGetScopedGraderQuestionsQuery,
+  mockParams
+} = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
   mockUseGetGraderQuestionsQuery: vi.fn(),
+  mockUseGetScopedGraderAssignmentsQuery: vi.fn(),
+  mockUseGetScopedGraderQuestionsQuery: vi.fn(),
   mockParams: { assignmentId: "1" }
 }));
 
@@ -16,7 +24,9 @@ vi.mock("@store/grader/grader.logic.api", async (importOriginal) => {
 
   return {
     ...original,
-    useGetGraderQuestionsQuery: mockUseGetGraderQuestionsQuery
+    useGetGraderQuestionsQuery: mockUseGetGraderQuestionsQuery,
+    useGetScopedGraderAssignmentsQuery: mockUseGetScopedGraderAssignmentsQuery,
+    useGetScopedGraderQuestionsQuery: mockUseGetScopedGraderQuestionsQuery
   };
 });
 
@@ -56,6 +66,13 @@ describe("GraderQuestionsPage table pagination", () => {
     mockParams.assignmentId = "1";
     // The table view is the one with a pager; cards are the default.
     localStorage.setItem("grader.questionsViewMode", "table");
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments: [] }
+    });
+    mockUseGetScopedGraderQuestionsQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false
+    });
     mockUseGetGraderQuestionsQuery.mockReturnValue({
       data: makeQuestions(30),
       isLoading: false
@@ -138,5 +155,44 @@ describe("GraderQuestionsPage table pagination", () => {
     renderWithMantine(<GraderQuestionsPage />);
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/grader", { replace: true }));
+  });
+
+  it("keeps identity-bearing queries closed while the grader role is loading", () => {
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: undefined,
+      isLoading: true
+    });
+    mockUseGetGraderQuestionsQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false
+    });
+
+    renderWithMantine(<GraderQuestionsPage />);
+
+    expect(screen.getByRole("status", { name: "Loading questions" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mockUseGetGraderQuestionsQuery).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ skip: true })
+    );
+  });
+
+  it("uses anonymous questions and hides instructor-only controls for a delegated grader", () => {
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "delegated_grader", assignments: [] }
+    });
+    mockUseGetScopedGraderQuestionsQuery.mockReturnValue({
+      data: makeQuestions(1),
+      isLoading: false
+    });
+
+    renderWithMantine(<GraderQuestionsPage />);
+
+    expect(screen.getByText("Question 01")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /regrade/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /grade manually/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /deadline accommodations/i })
+    ).not.toBeInTheDocument();
   });
 });
