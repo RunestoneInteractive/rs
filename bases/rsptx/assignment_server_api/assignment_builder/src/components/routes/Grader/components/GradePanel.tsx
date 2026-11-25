@@ -87,10 +87,10 @@ export const GradePanel = forwardRef<GradePanelHandle, Props>(function GradePane
           <div className={styles.gradePaneMeta}>
             {student ? (
               <>
-                <span className="mono">{student.sid}</span>
+                {!student.anonymous && <span className="mono">{student.sid}</span>}
                 <span>
-                  {" "}
-                  · {student.attempts} attempt{student.attempts === 1 ? "" : "s"}
+                  {!student.anonymous && " · "}
+                  {student.attempts} attempt{student.attempts === 1 ? "" : "s"}
                 </span>
                 {positionLabel && <span> · {positionLabel}</span>}
               </>

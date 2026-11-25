@@ -1,11 +1,14 @@
 import { Button, Tooltip } from "@mantine/core";
-import { useGetAssignmentsQuery } from "@store/assignment/assignment.logic.api";
 import {
+  identifyAnonymousGraderAnswers,
+  useGetAnonymousGraderAnswersQuery,
   useGetGraderAnswersQuery,
-  useGetGraderQuestionsQuery
+  useGetGraderQuestionsQuery,
+  useGetScopedGraderAssignmentsQuery,
+  useGetScopedGraderQuestionsQuery
 } from "@store/grader/grader.logic.api";
-import React, { useState } from "react";
-import { Outlet, useLocation, useParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { Icon } from "@/components/ui/Icon";
 
@@ -34,28 +37,48 @@ const GraderShell: React.FC = () => {
   const { startTour } = useGraderTour();
   const params = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const platform = usePlatform();
-  const { data: realAssignments } = useGetAssignmentsQuery();
   const { isDemo } = useGraderTourContext();
-  const assignments = isDemo ? DEMO_ASSIGNMENTS : realAssignments;
+  const { data: scopedAssignments } = useGetScopedGraderAssignmentsQuery(undefined, {
+    skip: isDemo
+  });
+  const anonymous = scopedAssignments?.role === "delegated_grader";
+  const identityAllowed = isDemo || scopedAssignments?.role === "instructor";
+  const assignments = isDemo ? DEMO_ASSIGNMENTS : scopedAssignments?.assignments;
 
   const assignmentId = params.assignmentId ? Number(params.assignmentId) : undefined;
   const assignment = assignments?.find((a) => a.id === assignmentId);
   const questionId = params.questionId ? Number(params.questionId) : undefined;
 
-  const { data: qRealData } = useGetGraderQuestionsQuery(assignmentId ?? 0, {
-    skip: !assignmentId || isDemo
+  const { data: qInstructorData } = useGetGraderQuestionsQuery(assignmentId ?? 0, {
+    skip: !assignmentId || isDemo || scopedAssignments?.role !== "instructor"
   });
-  const { data: aRealData } = useGetGraderAnswersQuery(
+  const { data: qAnonymousData } = useGetScopedGraderQuestionsQuery(assignmentId ?? 0, {
+    skip: !assignmentId || isDemo || !anonymous
+  });
+  const { data: aInstructorData } = useGetGraderAnswersQuery(
     { assignmentId: assignmentId ?? 0, questionId: questionId ?? 0 },
-    { skip: !assignmentId || !questionId || isDemo }
+    {
+      skip: !assignmentId || !questionId || isDemo || scopedAssignments?.role !== "instructor"
+    }
   );
+  const { data: aAnonymousData } = useGetAnonymousGraderAnswersQuery(
+    { assignmentId: assignmentId ?? 0, questionId: questionId ?? 0 },
+    { skip: !assignmentId || !questionId || isDemo || !anonymous }
+  );
+  const qRealData = anonymous ? qAnonymousData : qInstructorData;
+  const aRealData = anonymous ? identifyAnonymousGraderAnswers(aAnonymousData) : aInstructorData;
   const qData = isDemo && assignmentId ? getDemoQuestionsFor(assignmentId) : qRealData;
   const aData =
     isDemo && assignmentId && questionId ? getDemoAnswersFor(assignmentId, questionId) : aRealData;
   const questionMeta = qData?.questions.find((q) => q.id === questionId);
   const progress = aData ? getQuestionProgress(aData.answers, questionMeta) : null;
   const isGradebook = location.pathname.endsWith("/gradebook");
+
+  useEffect(() => {
+    if (anonymous && isGradebook) navigate("/grader", { replace: true });
+  }, [anonymous, isGradebook, navigate]);
   const pageHeading = isGradebook
     ? "Gradebook"
     : questionId
@@ -98,7 +121,7 @@ const GraderShell: React.FC = () => {
         </div>
       </header>
 
-      <GraderSectionNav />
+      <GraderSectionNav anonymous={!identityAllowed} />
 
       <GraderBreadcrumb
         assignment={assignment}
@@ -108,7 +131,7 @@ const GraderShell: React.FC = () => {
       />
 
       <GraderPageSection heading={pageHeading} pathname={location.pathname}>
-        <Outlet />
+        {(!isGradebook || identityAllowed) && <Outlet />}
       </GraderPageSection>
 
       <ShortcutsHelpDialog

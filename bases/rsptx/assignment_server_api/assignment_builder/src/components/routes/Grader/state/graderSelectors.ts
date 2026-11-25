@@ -12,8 +12,8 @@ export type StudentGradingStatus =
 /** The student's name as an instructor knows them, falling back to the username
  * for a roster entry with no name on file. */
 export const studentDisplayName = (
-  s: Pick<GraderStudentAnswer, "first_name" | "last_name" | "sid">
-): string => `${s.first_name || ""} ${s.last_name || ""}`.trim() || s.sid;
+  s: Pick<GraderStudentAnswer, "first_name" | "last_name" | "sid" | "student_label">
+): string => s.student_label || `${s.first_name || ""} ${s.last_name || ""}`.trim() || s.sid;
 
 const isAutogradeManual = (autograde?: string) => !autograde || autograde === "manual";
 
