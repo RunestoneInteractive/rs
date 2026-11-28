@@ -15,5 +15,6 @@ export const defaultAssignment: CreateAssignmentPayload = {
   visible_on: null,
   hidden_on: null,
   released: true,
-  enforce_due: false
+  enforce_due: false,
+  blind_grading: false
 };
