@@ -11,6 +11,7 @@ import {
   NumberInput,
   Paper,
   SegmentedControl,
+  Switch,
   Textarea,
   TextInput,
   Tooltip,
@@ -242,6 +243,26 @@ export const AssignmentEdit = ({
     </Paper>
   );
 
+  const renderGradingAccessSection = () => (
+    <Paper className={styles.section}>
+      <h2 className={styles.sectionTitle}>Grading access</h2>
+      <div className={styles.fields}>
+        <Controller
+          name="blind_grading"
+          control={control}
+          render={({ field }) => (
+            <Switch
+              label="Anonymous delegated grading"
+              description="Course graders can grade this assignment without seeing student names. Instructors retain identity access."
+              checked={Boolean(field.value)}
+              onChange={(event) => field.onChange(event.currentTarget.checked)}
+            />
+          )}
+        />
+      </div>
+    </Paper>
+  );
+
   const renderBehaviorSection = () => (
     <Paper className={styles.section}>
       <h2 className={styles.sectionTitle}>Behavior</h2>
@@ -467,6 +488,7 @@ export const AssignmentEdit = ({
               {renderDetailsSection()}
               {renderScheduleSection()}
               {renderScoringSection()}
+              {renderGradingAccessSection()}
               {kind === "Timed" && renderBehaviorSection()}
               {kind === "Peer" && renderPeerSection()}
               {renderVisibilitySection()}

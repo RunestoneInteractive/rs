@@ -36,6 +36,7 @@ vi.mock(
 
 interface HarnessProps {
   kind?: KindOfAssignment;
+  blindGrading?: boolean;
   isCollapsed?: boolean;
   activeTab?: "basic" | "readings" | "exercises";
   onTabChange?: (tab: "basic" | "readings" | "exercises") => void;
@@ -43,7 +44,7 @@ interface HarnessProps {
   onBack?: () => void;
 }
 
-const makeAssignment = (kind: KindOfAssignment): Assignment =>
+const makeAssignment = (kind: KindOfAssignment, blindGrading = false): Assignment =>
   ({
     id: 7,
     name: "Homework 3",
@@ -58,18 +59,20 @@ const makeAssignment = (kind: KindOfAssignment): Assignment =>
     visible: true,
     visible_on: null,
     hidden_on: null,
-    enforce_due: false
+    enforce_due: false,
+    blind_grading: blindGrading
   }) as Assignment;
 
 const Harness = ({
   kind = "Regular",
+  blindGrading = false,
   isCollapsed = false,
   activeTab = "basic",
   onTabChange = vi.fn(),
   onCollapse = vi.fn(),
   onBack = vi.fn()
 }: HarnessProps) => {
-  const assignment = makeAssignment(kind);
+  const assignment = makeAssignment(kind, blindGrading);
   const { control, watch, setValue } = useForm<Assignment>({ defaultValues: assignment });
 
   return (
@@ -122,6 +125,23 @@ describe("AssignmentEdit", () => {
 
     expect(screen.getByRole("heading", { name: "Peer settings" })).toBeInTheDocument();
     expect(screen.getByText("Show async peer")).toBeInTheDocument();
+  });
+
+  it("lets an instructor enable anonymous delegated grading", () => {
+    renderWithMantine(<Harness />);
+
+    const toggle = screen.getByRole("switch", { name: /^Anonymous delegated grading/ });
+
+    expect(toggle).not.toBeChecked();
+    expect(
+      screen.getByText(
+        "Course graders can grade this assignment without seeing student names. Instructors retain identity access."
+      )
+    ).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toBeChecked();
   });
 
   it("marks the active rail item and calls onTabChange when another item is clicked", () => {

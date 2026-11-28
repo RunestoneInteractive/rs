@@ -1,4 +1,4 @@
-import { Button, Tooltip } from "@mantine/core";
+import { Button, Switch, Tooltip } from "@mantine/core";
 import {
   identifyAnonymousGraderAnswers,
   useGetAnonymousGraderAnswersQuery,
@@ -13,6 +13,7 @@ import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "@/components/ui/Icon";
 
 import styles from "./Grader.module.css";
+import { DelegatedGradersDialog } from "./components/DelegatedGradersDialog";
 import { GraderBreadcrumb } from "./components/GraderBreadcrumb";
 import { GraderPageSection } from "./components/GraderPageSection";
 import { GraderSectionNav } from "./components/GraderSectionNav";
@@ -20,6 +21,7 @@ import { ShortcutsHelpDialog } from "./components/ShortcutsHelpDialog";
 import { useEnsureEbookConfigForGrader } from "./hooks/useEnsureEbookConfigForGrader";
 import { useGraderTour } from "./hooks/useGraderTour";
 import { usePlatform } from "./hooks/usePlatform";
+import { GraderPrivacyProvider, useGraderPrivacy } from "./privacy/GraderPrivacyContext";
 import { getQuestionProgress } from "./state/graderSelectors";
 import { GraderTourProvider, useGraderTourContext } from "./tour/GraderTourContext";
 import { DEMO_ASSIGNMENTS, getDemoAnswersFor, getDemoQuestionsFor } from "./tour/graderDemoData";
@@ -27,7 +29,9 @@ import { DEMO_ASSIGNMENTS, getDemoAnswersFor, getDemoQuestionsFor } from "./tour
 export const Grader: React.FC = () => {
   return (
     <GraderTourProvider>
-      <GraderShell />
+      <GraderPrivacyProvider>
+        <GraderShell />
+      </GraderPrivacyProvider>
     </GraderTourProvider>
   );
 };
@@ -40,6 +44,7 @@ const GraderShell: React.FC = () => {
   const navigate = useNavigate();
   const platform = usePlatform();
   const { isDemo } = useGraderTourContext();
+  const { hideStudentIdentities, setHideStudentIdentities } = useGraderPrivacy();
   const { data: scopedAssignments } = useGetScopedGraderAssignmentsQuery(undefined, {
     skip: isDemo
   });
@@ -77,8 +82,8 @@ const GraderShell: React.FC = () => {
   const isGradebook = location.pathname.endsWith("/gradebook");
 
   useEffect(() => {
-    if (anonymous && isGradebook) navigate("/grader", { replace: true });
-  }, [anonymous, isGradebook, navigate]);
+    if ((anonymous || hideStudentIdentities) && isGradebook) navigate("/grader", { replace: true });
+  }, [anonymous, hideStudentIdentities, isGradebook, navigate]);
   const pageHeading = isGradebook
     ? "Gradebook"
     : questionId
@@ -86,6 +91,7 @@ const GraderShell: React.FC = () => {
       : assignment?.name || "Assignments";
 
   const [helpOpen, setHelpOpen] = useState(false);
+  const [gradersOpen, setGradersOpen] = useState(false);
 
   const shellClassName = questionId
     ? `${styles.graderShell} ${styles.graderShellFill}`
@@ -98,6 +104,26 @@ const GraderShell: React.FC = () => {
           <span className={styles.titleText}>Assignment grader</span>
         </h1>
         <div className={styles.headerActions}>
+          {scopedAssignments?.role === "instructor" && (
+            <>
+              <Switch
+                checked={hideStudentIdentities}
+                onChange={(event) => setHideStudentIdentities(event.currentTarget.checked)}
+                label="Hide student identities"
+                size="sm"
+              />
+              {!hideStudentIdentities && (
+                <Button
+                  leftSection={<Icon name="users" size={14} />}
+                  variant="default"
+                  size="xs"
+                  onClick={() => setGradersOpen(true)}
+                >
+                  Manage graders
+                </Button>
+              )}
+            </>
+          )}
           <Tooltip label="Press ? for shortcuts" position="bottom">
             <Button
               data-tour="grader-shortcuts-btn"
@@ -121,7 +147,7 @@ const GraderShell: React.FC = () => {
         </div>
       </header>
 
-      <GraderSectionNav anonymous={!identityAllowed} />
+      <GraderSectionNav anonymous={!identityAllowed || hideStudentIdentities} />
 
       <GraderBreadcrumb
         assignment={assignment}
@@ -138,6 +164,10 @@ const GraderShell: React.FC = () => {
         visible={helpOpen}
         onHide={() => setHelpOpen(false)}
         platform={platform}
+      />
+      <DelegatedGradersDialog
+        opened={gradersOpen && !hideStudentIdentities}
+        onClose={() => setGradersOpen(false)}
       />
     </div>
   );

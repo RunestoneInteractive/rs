@@ -48,6 +48,53 @@ async def test_temporary_react_gradebook_preview_url_is_removed(
     assert response.status_code == 404
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/instructor/grader",
+        "/instructor/grader/13/questions/24",
+    ],
+)
+async def test_delegated_grader_can_open_grader_react_shell(
+    auth_delegated_grader_client,
+    monkeypatch,
+    path,
+):
+    """Delegated graders can enter both the grader root and deep links."""
+
+    monkeypatch.setattr(
+        "rsptx.assignment_server_api.routers.instructor.get_webpack_static_imports",
+        lambda _course: {"css": [], "js": []},
+    )
+    monkeypatch.setattr(
+        "rsptx.assignment_server_api.routers.instructor.get_react_imports",
+        lambda _reactdir: {"css": [], "js": []},
+    )
+
+    response = await auth_delegated_grader_client.get(path)
+
+    assert response.status_code == 200
+    assert '<div id="root"></div>' in response.text
+
+
+async def test_student_cannot_open_grader_react_shell(auth_student_client):
+    response = await auth_student_client.get("/instructor/grader")
+
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/"
+
+
+async def test_delegated_grader_cannot_open_builder_react_shell(
+    auth_delegated_grader_client,
+):
+    response = await auth_delegated_grader_client.get(
+        "/instructor/builder?allow_delegated_grader=true"
+    )
+
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/"
+
+
 # ---------------------------------------------------------------------------
 # GET /instructor/assignments
 # ---------------------------------------------------------------------------
@@ -83,6 +130,59 @@ async def test_create_assignment(auth_instructor_client):
     data = resp.json()
     assert data["detail"]["status"] == "success"
     assert "id" in data["detail"]
+
+    get_resp = await auth_instructor_client.get(
+        f"/instructor/assignments/{data['detail']['id']}"
+    )
+    assert get_resp.status_code == 200
+    assert get_resp.json()["detail"]["assignment"]["blind_grading"] is False
+
+
+async def test_update_assignment_blind_grading(auth_instructor_client):
+    """Instructor can opt one assignment into delegated anonymous grading."""
+    create_resp = await auth_instructor_client.post(
+        "/instructor/assignments",
+        json={
+            "name": "route_test_assignment_blind_grading",
+            "description": "Blind grading policy route test",
+            "duedate": "2099-01-01T00:00:00",
+            "points": 10,
+            "kind": "Regular",
+            "visible": True,
+            "peer_async_visible": False,
+        },
+    )
+    assert create_resp.status_code == 201
+    assignment_id = create_resp.json()["detail"]["id"]
+
+    get_resp = await auth_instructor_client.get(
+        f"/instructor/assignments/{assignment_id}"
+    )
+    assignment = get_resp.json()["detail"]["assignment"]
+    assignment["blind_grading"] = True
+
+    update_resp = await auth_instructor_client.put(
+        f"/instructor/assignments/{assignment_id}", json=assignment
+    )
+    assert update_resp.status_code == 200
+
+    updated_resp = await auth_instructor_client.get(
+        f"/instructor/assignments/{assignment_id}"
+    )
+    assert updated_resp.status_code == 200
+    assert updated_resp.json()["detail"]["assignment"]["blind_grading"] is True
+
+    assignment["blind_grading"] = False
+    disable_resp = await auth_instructor_client.put(
+        f"/instructor/assignments/{assignment_id}", json=assignment
+    )
+    assert disable_resp.status_code == 200
+
+    disabled_resp = await auth_instructor_client.get(
+        f"/instructor/assignments/{assignment_id}"
+    )
+    assert disabled_resp.status_code == 200
+    assert disabled_resp.json()["detail"]["assignment"]["blind_grading"] is False
 
 
 # ---------------------------------------------------------------------------
@@ -134,6 +234,75 @@ async def test_course_roster_rejects_non_instructor(auth_student_client):
     """A non-instructor (student) is rejected by @instructor_role_required()."""
     resp = await auth_student_client.get("/instructor/course_roster")
     assert resp.status_code in (401, 403)
+
+
+async def test_instructor_manages_delegated_graders(
+    auth_instructor_client, student_user
+):
+    """An instructor can grant, list, and revoke a course grader."""
+
+    from rsptx.db.crud import (
+        create_user_course_entry,
+        delete_user_course_entry,
+        fetch_course,
+    )
+
+    course = await fetch_course("test_course_1")
+    user_id = student_user.id
+    await create_user_course_entry(user_id, course.id)
+    await auth_instructor_client.delete(f"/instructor/delegated_graders/{user_id}")
+
+    try:
+        before = await auth_instructor_client.get("/instructor/delegated_graders")
+        assert before.status_code == 200
+        assert user_id in {
+            candidate["id"]
+            for candidate in before.json()["detail"]["eligible_students"]
+        }
+
+        granted = await auth_instructor_client.post(
+            "/instructor/delegated_graders", json={"user_id": user_id}
+        )
+        assert granted.status_code == 200
+
+        after = await auth_instructor_client.get("/instructor/delegated_graders")
+        assert user_id in {
+            grader["id"] for grader in after.json()["detail"]["graders"]
+        }
+
+        revoked = await auth_instructor_client.delete(
+            f"/instructor/delegated_graders/{user_id}"
+        )
+        assert revoked.status_code == 200
+        assert revoked.json()["detail"]["removed"] is True
+    finally:
+        await auth_instructor_client.delete(f"/instructor/delegated_graders/{user_id}")
+        await delete_user_course_entry(user_id, course.id)
+
+
+async def test_delegated_grader_list_includes_existing_membership(
+    auth_instructor_client, delegated_grader_user
+):
+    response = await auth_instructor_client.get("/instructor/delegated_graders")
+
+    assert response.status_code == 200
+    assert delegated_grader_user.id in {
+        grader["id"] for grader in response.json()["detail"]["graders"]
+    }
+
+
+async def test_delegated_grader_management_rejects_unknown_user(
+    auth_instructor_client,
+):
+    missing = await auth_instructor_client.post(
+        "/instructor/delegated_graders", json={"user_id": 999_999_999}
+    )
+    assert missing.status_code == 404
+
+
+async def test_delegated_grader_management_rejects_student(auth_student_client):
+    denied = await auth_student_client.get("/instructor/delegated_graders")
+    assert denied.status_code in (401, 403)
 
 
 # ---------------------------------------------------------------------------

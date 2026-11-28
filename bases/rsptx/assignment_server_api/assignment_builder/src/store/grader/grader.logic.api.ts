@@ -239,6 +239,15 @@ export interface RosterStudent {
   email?: string;
 }
 
+export interface DelegatedGraderUser extends RosterStudent {
+  id: number;
+}
+
+export interface DelegatedGradersResponse {
+  graders: DelegatedGraderUser[];
+  eligible_students: DelegatedGraderUser[];
+}
+
 export interface RecomputeTotalsRequest {
   assignment_id: number;
   sids: string[];
@@ -392,7 +401,14 @@ export const graderApi = createApi({
   reducerPath: "graderApi",
   baseQuery,
   keepUnusedDataFor: 30,
-  tagTypes: ["GraderQuestions", "GraderAnswers", "Accommodations", "Gradebook", "StudentScores"],
+  tagTypes: [
+    "GraderQuestions",
+    "GraderAnswers",
+    "Accommodations",
+    "Gradebook",
+    "StudentScores",
+    "DelegatedGraders"
+  ],
   endpoints: (build) => ({
     getScopedGraderAssignments: build.query<ScopedGraderAssignmentsResponse, void>({
       query: () => ({
@@ -604,6 +620,31 @@ export const graderApi = createApi({
       transformResponse: (r: DetailResponse<{ students: RosterStudent[] }>) =>
         r.detail.students ?? []
     }),
+    getDelegatedGraders: build.query<DelegatedGradersResponse, void>({
+      query: () => ({
+        method: "GET",
+        url: "/assignment/instructor/delegated_graders"
+      }),
+      providesTags: ["DelegatedGraders"],
+      transformResponse: (r: DetailResponse<DelegatedGradersResponse>) => r.detail
+    }),
+    grantDelegatedGrader: build.mutation<{ user_id: number }, number>({
+      query: (userId) => ({
+        method: "POST",
+        url: "/assignment/instructor/delegated_graders",
+        body: { user_id: userId }
+      }),
+      transformResponse: (r: DetailResponse<{ user_id: number }>) => r.detail,
+      invalidatesTags: ["DelegatedGraders"]
+    }),
+    revokeDelegatedGrader: build.mutation<{ user_id: number; removed: boolean }, number>({
+      query: (userId) => ({
+        method: "DELETE",
+        url: `/assignment/instructor/delegated_graders/${userId}`
+      }),
+      transformResponse: (r: DetailResponse<{ user_id: number; removed: boolean }>) => r.detail,
+      invalidatesTags: ["DelegatedGraders"]
+    }),
     recomputeTotals: build.mutation<
       { assignment_id: number; students: number },
       RecomputeTotalsRequest
@@ -756,6 +797,9 @@ export const {
   useUpsertAccommodationMutation,
   useDeleteAccommodationMutation,
   useGetCourseRosterQuery,
+  useGetDelegatedGradersQuery,
+  useGrantDelegatedGraderMutation,
+  useRevokeDelegatedGraderMutation,
   useRecomputeTotalsMutation,
   useSetAssignmentReleasedMutation,
   useSetAssignmentThresholdMutation,
