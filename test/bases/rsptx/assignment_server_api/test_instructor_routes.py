@@ -75,6 +75,7 @@ async def test_delegated_grader_can_open_grader_react_shell(
 
     assert response.status_code == 200
     assert '<div id="root"></div>' in response.text
+    assert "eBookConfig.isInstructor = false;" in response.text
 
 
 async def test_student_cannot_open_grader_react_shell(auth_student_client):
@@ -266,9 +267,7 @@ async def test_instructor_manages_delegated_graders(
         assert granted.status_code == 200
 
         after = await auth_instructor_client.get("/instructor/delegated_graders")
-        assert user_id in {
-            grader["id"] for grader in after.json()["detail"]["graders"]
-        }
+        assert user_id in {grader["id"] for grader in after.json()["detail"]["graders"]}
 
         revoked = await auth_instructor_client.delete(
             f"/instructor/delegated_graders/{user_id}"

@@ -83,6 +83,14 @@ describe("buildNavBar", () => {
       expect(topLabels).toContain("Help");
     });
 
+    it("hides instructor-only destinations from a delegated grader", () => {
+      const items = buildNavBar(makeConfig({ isInstructor: false }));
+
+      expect(items.find((item) => item.label === "Grader")?.visible).not.toBe(false);
+      expect(items.find((item) => item.label === "Dashboard")?.visible).toBe(false);
+      expect(items.find((item) => item.label === "Assignment Builder")?.visible).toBe(false);
+    });
+
     it("includes a Back to Course item using the course name from config", () => {
       const items = buildNavBar(makeConfig({ course: "my-course" }));
       const backItem = items.find((i) => i.label?.includes("my-course"));
