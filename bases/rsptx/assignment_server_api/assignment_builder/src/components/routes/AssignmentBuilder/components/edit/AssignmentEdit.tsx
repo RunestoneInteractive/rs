@@ -254,6 +254,7 @@ export const AssignmentEdit = ({
             <Switch
               label="Anonymous delegated grading"
               description="Course graders can grade this assignment without seeing student names. Instructors retain identity access."
+              styles={{ description: { color: "var(--rs-text)" } }}
               checked={Boolean(field.value)}
               onChange={(event) => field.onChange(event.currentTarget.checked)}
             />

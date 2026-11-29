@@ -49,7 +49,8 @@ const GraderShell: React.FC = () => {
     skip: isDemo
   });
   const anonymous = scopedAssignments?.role === "delegated_grader";
-  const identityAllowed = isDemo || scopedAssignments?.role === "instructor";
+  const identityAllowed =
+    isDemo || window.eBookConfig.isInstructor === true || scopedAssignments?.role === "instructor";
   const assignments = isDemo ? DEMO_ASSIGNMENTS : scopedAssignments?.assignments;
 
   const assignmentId = params.assignmentId ? Number(params.assignmentId) : undefined;
