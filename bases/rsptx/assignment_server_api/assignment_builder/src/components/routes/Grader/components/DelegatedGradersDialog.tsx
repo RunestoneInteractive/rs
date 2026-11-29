@@ -46,9 +46,15 @@ export const DelegatedGradersDialog: React.FC<Props> = ({ opened, onClose }) => 
   };
 
   return (
-    <Modal opened={opened} onClose={onClose} title="Manage delegated graders" centered>
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title="Manage delegated graders"
+      closeButtonProps={{ "aria-label": "Close delegated graders dialog" }}
+      centered
+    >
       <Stack gap="md">
-        <Text size="sm" c="dimmed">
+        <Text size="sm" c="var(--rs-text)">
           Delegated graders can open only assignments with anonymous grading enabled. Student
           identities remain hidden from them.
         </Text>
@@ -94,6 +100,7 @@ export const DelegatedGradersDialog: React.FC<Props> = ({ opened, onClose }) => 
                       size="xs"
                       variant="subtle"
                       color="red"
+                      styles={{ root: { color: "var(--rs-danger-text)" } }}
                       disabled={isRevoking}
                       onClick={() => remove(grader.id)}
                     >
