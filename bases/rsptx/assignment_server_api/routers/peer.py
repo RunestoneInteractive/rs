@@ -59,6 +59,7 @@ from rsptx.grading_helpers.core import check_for_exceptions
 # -------------------------
 from rsptx.logging import rslogger
 from rsptx.response_helpers.core import (
+    canonical_utcnow,
     get_webpack_static_imports,
 )
 from rsptx.templates import get_shared_templates
@@ -1207,7 +1208,6 @@ async def make_pairs(
                             "type": "control",
                             "message": "enableChat",
                             "broadcast": False,
-                            "group": display_group,
                             "course_name": course.course_name,
                         }
                     ),
@@ -1217,8 +1217,6 @@ async def make_pairs(
         # If doing A/B, also send face-chat groups based on in-person groups
         if is_ab and peeps_in_person:
             # Build a map of username -> full name for this course
-            from rsptx.db.crud import fetch_course_students
-
             students = await fetch_course_students(course.id)
             peeps_dict = {
                 s.username: f"{getattr(s, 'first_name', '')} {getattr(s, 'last_name', '')}".strip()
@@ -1227,13 +1225,9 @@ async def make_pairs(
 
             async with r.pipeline(transaction=False) as pipe:
                 for p in peeps_in_person:
-                    pgroup: set[str] = set()
-                    for grp in in_person_groups:
-                        if p in grp:
-                            pgroup = grp
-                            break
-                    # Convert usernames to display names when possible
-                    display_group = [peeps_dict.get(x, x) for x in pgroup]
+                    display_group = verbal_partners(
+                        p, in_person_groups, peeps_dict, set(sid_ans)
+                    )
                     mess = {
                         "type": "control",
                         "from": p,
@@ -1244,6 +1238,7 @@ async def make_pairs(
                         "course_name": course.course_name,
                     }
                     pipe.publish("peermessages", json.dumps(mess))
+                    # keep the group so a student who reconnects still sees who to talk to
                     pipe.hset(
                         state_key,
                         p,
@@ -1252,6 +1247,7 @@ async def make_pairs(
                                 "type": "control",
                                 "message": "enableFaceChat",
                                 "broadcast": False,
+                                "group": display_group,
                                 "course_name": course.course_name,
                             }
                         ),
@@ -1262,22 +1258,22 @@ async def make_pairs(
         # student whose vote landed after the split because they were
         # reconnecting. Stored per student so a reconnecting student sees it too.
         if is_ab:
-            from rsptx.db.crud import fetch_course_students
-
             roster = [s.username for s in await fetch_course_students(course.id)]
-            for sid in ab_unassigned_students(
-                roster, peeps_in_person, peeps_in_chat, user.username
-            ):
-                mess = {
-                    "type": "control",
-                    "from": sid,
-                    "to": sid,
-                    "message": "abNoGroup",
-                    "broadcast": False,
-                    "course_name": course.course_name,
-                }
-                r.publish("peermessages", json.dumps(mess))
-                r.hset(state_key, sid, json.dumps(mess))
+            async with r.pipeline(transaction=False) as pipe:
+                for sid in ab_unassigned_students(
+                    roster, peeps_in_person, peeps_in_chat, user.username
+                ):
+                    mess = {
+                        "type": "control",
+                        "from": sid,
+                        "to": sid,
+                        "message": "abNoGroup",
+                        "broadcast": False,
+                        "course_name": course.course_name,
+                    }
+                    pipe.publish("peermessages", json.dumps(mess))
+                    pipe.hset(state_key, sid, json.dumps(mess))
+                await pipe.execute()
 
         rslogger.info(f"Created {len(group_list)} chat groups (is_ab={is_ab})")
         return JSONResponse(content={"status": "success", "groups": len(group_list)})
@@ -1317,7 +1313,7 @@ async def ab_late_voters(
     rows = await fetch_recent_student_answers(div_id, course.course_name, start_time_dt)
     late = late_ab_voters([sid for sid, _ans, _c in rows], in_experiment, user.username)
 
-    now = datetime.datetime.utcnow()
+    now = canonical_utcnow()
     for sid in late:
         await create_useinfo_entry(
             UseinfoValidation(
