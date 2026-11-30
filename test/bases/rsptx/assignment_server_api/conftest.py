@@ -90,7 +90,7 @@ async def editor_user(init_test_db):
     if existing:
         return existing
 
-    course = await fetch_course("overview")
+    course = await fetch_course("PTXSB")
     user = await create_user(
         AuthUserValidator(
             username="test_assignment_editor",
@@ -98,7 +98,7 @@ async def editor_user(init_test_db):
             last_name="Editor",
             password="xxx",
             email="test_assignment_editor@example.com",
-            course_name="overview",
+            course_name="PTXSB",
             course_id=course.id,
             donated=True,
             active=True,
@@ -114,7 +114,7 @@ async def editor_user(init_test_db):
     if group is None:
         group = await create_group("editor")
     await create_membership(group.id, user.id)
-    await create_editor_for_basecourse(user.id, "overview")
+    await create_editor_for_basecourse(user.id, "PTXSB")
     return user
 
 

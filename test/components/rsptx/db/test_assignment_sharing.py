@@ -52,8 +52,9 @@ SRC_COURSE = "sharing_src_course"
 DST_COURSE = "sharing_dst_course"
 SAME_BOOK_COURSE = "sharing_same_book_course"
 CLOSED_COURSE = "sharing_closed_course"
-SRC_BOOK = "thinkcspy"
-DST_BOOK = "fopp"
+# Books of their own, so per-book counts can't see other tests' data.
+SRC_BOOK = "book_shared_from"
+DST_BOOK = "book_shared_to"
 CHICAGO = "America/Chicago"
 
 
@@ -88,7 +89,7 @@ async def _make_user(username):
             last_name="user",
             password="xxx",
             email=f"{username}@example.com",
-            course_name="overview",
+            course_name="PTXSB",
             course_id=1,
             donated=True,
             active=True,
@@ -182,6 +183,10 @@ async def sharing_world(init_test_db):
     """
     owner = await _make_user("sharing_owner")
     importer = await _make_user("sharing_importer")
+
+    # A base course is its own base_course.
+    await _make_course(SRC_BOOK, SRC_BOOK, datetime.date(2000, 1, 1))
+    await _make_course(DST_BOOK, DST_BOOK, datetime.date(2000, 1, 1))
 
     src = await _make_course(SRC_COURSE, SRC_BOOK, datetime.date(2026, 1, 12), CHICAGO)
     closed = await _make_course(

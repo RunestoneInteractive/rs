@@ -72,8 +72,8 @@ export const test = base.extend<{
       if (process.env.CI_A11Y === "true") {
         await page.addInitScript(() => {
           const ciConfig = {
-            basecourse: "overview",
-            course: "overview",
+            basecourse: "PTXSB",
+            course: "PTXSB",
             isInstructor: true,
             isLoggedIn: true,
             username: "testuser1"

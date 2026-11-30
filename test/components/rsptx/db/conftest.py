@@ -26,7 +26,7 @@ async def test_course(init_test_db):
 
 @pytest.fixture(scope="session")
 async def overview_course(init_test_db):
-    """Return the seeded overview course (testuser1's home course)."""
+    """Return the seeded PTXSB course (testuser1's home course)."""
     from rsptx.db.crud import fetch_course
 
-    return await fetch_course("overview")
+    return await fetch_course("PTXSB")

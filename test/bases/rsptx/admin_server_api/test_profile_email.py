@@ -19,7 +19,7 @@ def profile_user():
         first_name="Before",
         last_name="Person",
         email="before@example.com",
-        course_name="overview",
+        course_name="PTXSB",
         course_id=1,
     )
 

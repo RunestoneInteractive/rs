@@ -2,7 +2,7 @@
 Admin-server-specific test fixtures.
 
 ``editor_user``          — a seeded user in the ``editor`` group who edits the
-                           ``overview`` base course.
+                           ``PTXSB`` base course.
 ``auth_editor_client``   — auth_manager patched to return that editor.
 ``auth_noneditor_client``— authenticated as testuser1, who is not an editor.
 ``admin_instructor_user``— an instructor of a course of their own, for the
@@ -23,7 +23,7 @@ from unittest.mock import AsyncMock, patch
 
 @pytest_asyncio.fixture(scope="session")
 async def editor_user(init_test_db):
-    """Create a user who is a member of the editor group for ``overview``."""
+    """Create a user who is a member of the editor group for ``PTXSB``."""
     from rsptx.db.crud import (
         create_editor_for_basecourse,
         create_group,
@@ -39,7 +39,7 @@ async def editor_user(init_test_db):
     if existing:
         return existing
 
-    course = await fetch_course("overview")
+    course = await fetch_course("PTXSB")
     user = await create_user(
         AuthUserValidator(
             username="test_editor",
@@ -47,7 +47,7 @@ async def editor_user(init_test_db):
             last_name="Editor",
             password="xxx",
             email="test_editor@example.com",
-            course_name="overview",
+            course_name="PTXSB",
             course_id=course.id,
             donated=True,
             active=True,
@@ -63,7 +63,7 @@ async def editor_user(init_test_db):
     if group is None:
         group = await create_group("editor")
     await create_membership(group.id, user.id)
-    await create_editor_for_basecourse(user.id, "overview")
+    await create_editor_for_basecourse(user.id, "PTXSB")
     return user
 
 
@@ -92,7 +92,7 @@ async def admin_instructor_user(init_test_db):
         await create_course(
             CoursesValidator(
                 course_name="admin_copy_target",
-                base_course="overview",
+                base_course="PTXSB",
                 term_start_date=datetime.date(2026, 8, 24),
                 login_required=False,
                 allow_pairs=False,
