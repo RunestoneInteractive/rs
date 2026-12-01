@@ -53,9 +53,13 @@
     border-left: 4px solid var(--rs-color-primary);
 }
 
+/* An h2 right under the page h1 on pages whose heading levels have been
+   fixed; an h3 on the rest.  The size keeps both alike. */
+.course-info h2,
 .course-info h3 {
     margin: 0 0 5px 0;
     color: var(--rs-color-text-strong);
+    font-size: 1.75rem;
 }
 
 .course-info p {
@@ -388,6 +392,9 @@
     border-left: 4px solid #f39c12;
 }
 
+/* Subheadings: h3 in the danger box (course_delete.html), h4 in the plain
+   box (assessment_reset.html). */
+.warning-box h3,
 .warning-box h4 {
     margin: 0 0 10px 0;
     color: var(--rs-color-warning-text);
@@ -418,14 +425,15 @@
     padding: 20px;
 }
 
-.warning-box--danger h3 {
+/* The danger box's title is its h2 (it sits right under the page h1). */
+.warning-box--danger h2 {
     margin: 0 0 15px 0;
     color: var(--rs-color-danger-text);
     font-size: 1.4em;
     font-weight: bold;
 }
 
-.warning-box--danger h4,
+.warning-box--danger h3,
 .warning-box--danger p,
 .warning-box--danger ul {
     color: var(--rs-color-danger-text);
@@ -665,6 +673,11 @@ tr.duplicate {
     border: 2px solid var(--rs-color-danger);
     text-align: center;
     margin-top: 30px;
+}
+
+/* An h2 since the heading levels were fixed; keeps its old h3 size. */
+.course-delete .confirmation-section h2 {
+    font-size: 1.75rem;
 }
 
 .course-delete .confirmation-input {
