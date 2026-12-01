@@ -493,6 +493,14 @@ tr.duplicate {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
+/* The h2 around each toggle button is there for screen-reader heading
+   navigation only.  The button inherits line-height, so undo the heading's
+   1.2 along with its margin. */
+.instructor-menu .accordion-heading {
+    margin: 0;
+    line-height: inherit;
+}
+
 .instructor-menu .accordion-header {
     background: linear-gradient(135deg, var(--rs-color-primary), var(--rs-color-primary-hover));
     color: white;
@@ -523,15 +531,25 @@ tr.duplicate {
     transform: rotate(90deg);
 }
 
+/* An open section is height: auto, so there is no fixed cap to cut off
+   cards when they stack on a narrow screen (it was max-height: 600px).
+   interpolate-size animates to auto; browsers without it open and close
+   without the animation.  visibility: hidden takes a closed section's links
+   out of the Tab order and away from screen readers; it switches only after
+   the closing animation ends. */
 .instructor-menu .accordion-content {
-    max-height: 0;
+    height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease;
+    visibility: hidden;
+    interpolate-size: allow-keywords;
+    transition: height 0.3s ease, visibility 0s linear 0.3s;
     background: var(--rs-color-surface-subtle);
 }
 
 .instructor-menu .accordion-content.active {
-    max-height: 600px;
+    height: auto;
+    visibility: visible;
+    transition: height 0.3s ease, visibility 0s;
 }
 
 .instructor-menu .accordion-body {

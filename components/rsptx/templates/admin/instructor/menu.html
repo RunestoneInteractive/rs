@@ -18,12 +18,15 @@ Instructor Dashboard
         </div>
     </div>
 
+    {# Each section: an h2 holding the toggle button (so screen-reader users
+       can jump between sections), then the content it shows and hides.
+       menu.js keeps aria-expanded in step with the open state. #}
     <!-- Assignments & Grading Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Assignments & Grading</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/assignment/instructor/gradebook" class="menu-item">
@@ -57,10 +60,10 @@ Instructor Dashboard
 
     <!-- Student Management Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Student Management</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/admin/instructor/manage_students" class="menu-item">
@@ -81,10 +84,10 @@ Instructor Dashboard
 
     <!-- Course Analytics Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Course Analytics</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="{{ settings.author_server_url }}/logfiles" class="menu-item">
@@ -113,10 +116,10 @@ Instructor Dashboard
 
     <!-- Course Administration Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Course Administration</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/admin/instructor/course_settings" class="menu-item">
@@ -146,10 +149,10 @@ Instructor Dashboard
 
     <!-- System Integration Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>External Tools</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/assignment/instructor/add_token" class="menu-item">
@@ -166,10 +169,10 @@ Instructor Dashboard
 
     <!-- Help & Support Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Help & Support</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="https://guide.runestone.academy" target="_blank" class="menu-item">
