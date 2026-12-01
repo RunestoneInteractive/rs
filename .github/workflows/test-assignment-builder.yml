@@ -115,7 +115,7 @@ jobs:
           done
           docker compose run --rm --no-deps --pull never rsmanage rsmanage initdb
           docker compose run --rm --no-deps --pull never rsmanage \
-            rsmanage addinstructor testuser1 overview
+            rsmanage addinstructor testuser1 PTXSB
 
       - name: Start API services
         working-directory: .

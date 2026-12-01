@@ -38,6 +38,7 @@ from rsptx.logging import rslogger
 from rsptx.db.crud import (
     create_useinfo_entry,
     course_attr_is_true,
+    course_has_peer_assignments,
     fetch_assignments,
     fetch_all_assignment_stats,
     fetch_all_grades_for_assignment,
@@ -219,6 +220,10 @@ async def get_assignments(
         origin=course_markup_system,
         **course_attrs,
     )
+    # Both menus need this: a book without its own _base.html falls back to the
+    # shared one, whose _navbar.html ignores ebook_config_override.
+    has_peer_assignments = await course_has_peer_assignments(course.id)
+    context["has_peer_assignments"] = has_peer_assignments
     if use_pretext_student_pages:
         context["ebook_config_override"] = await ebook_config_override(
             course=course,
@@ -227,6 +232,7 @@ async def get_assignments(
             course_attrs=course_attrs,
             readings=None,  # force bookfuncs to not render assignment tracker
             activities={},
+            has_peer_assignments=has_peer_assignments,
         )
     return templates.TemplateResponse(
         request, "assignment/student/chooseAssignment.html", context
@@ -252,6 +258,8 @@ def _build_chapter_progress(chapters, subchapters, progress):
         Note ``chapter_id`` here holds the chapter *label* and ``sub_chapter_id``
         holds the subchapter *label*.
     :return: A list of dicts with ``label``, ``status`` and ``subchapters``.
+        Every subchapter in the book is listed, in book order; one with no
+        progress row counts as not started.
     """
     # Map a chapter's numeric id -> its label, so we can group subchapters
     # (which reference Chapter.id) by the chapter label used in the progress
@@ -277,31 +285,31 @@ def _build_chapter_progress(chapters, subchapters, progress):
     for chapter in chapters:
         clabel = chapter.chapter_label
         chap_progress = progress_by_chapter.get(clabel, {})
+        sub_name_map = subnames_by_chapter.get(clabel, {})
 
-        # Determine the chapter-level status the same way the legacy dashboard
-        # did: completed only if every started subchapter is completed, started
-        # if any progress exists, otherwise not started.
-        highest = -1
-        lowest = 1
-        for prog in chap_progress.values():
-            lowest = min(lowest, prog)
-            highest = max(highest, prog)
-        if highest == -1:
+        # Book subchapters first, in book order, then any progress rows whose
+        # subchapter is no longer in the book.
+        statuses = {label: chap_progress.get(label, -1) for label in sub_name_map}
+        for label, prog in chap_progress.items():
+            statuses.setdefault(label, prog)
+
+        # Completed only if every subchapter is completed, not started if none
+        # has been touched, otherwise started.
+        values = list(statuses.values())
+        if not values or max(values) == -1:
             chapter_status = -1
-        elif lowest == 1:
+        elif min(values) == 1:
             chapter_status = 1
         else:
             chapter_status = 0
 
-        sub_name_map = subnames_by_chapter.get(clabel, {})
-        sub_list = []
-        for sub_label, prog in chap_progress.items():
-            sub_list.append(
-                {
-                    "label": sub_name_map.get(sub_label, sub_label),
-                    "status": _COMPLETION_STATUS_TEXT.get(prog, prog),
-                }
-            )
+        sub_list = [
+            {
+                "label": sub_name_map.get(label, label),
+                "status": _COMPLETION_STATUS_TEXT.get(prog, prog),
+            }
+            for label, prog in statuses.items()
+        ]
 
         result.append(
             {
@@ -444,6 +452,7 @@ async def studentreport(
         user=target_user,
         is_instructor=user_is_instructor,
         student_page=True,
+        has_peer_assignments=await course_has_peer_assignments(course.id),
         chapters=chapter_progress,
         assignments=grades,
         activity=activity,
@@ -1073,6 +1082,9 @@ async def doAssignment(
         allow_pairs="true" if course.allow_pairs else "false",
         **course_attrs,
     )
+    # Both menus need this; see chooseAssignment.
+    has_peer_assignments = await course_has_peer_assignments(course.id)
+    context["has_peer_assignments"] = has_peer_assignments
     if use_pretext_student_pages:
         context["ebook_config_override"] = await ebook_config_override(
             course=course,
@@ -1081,6 +1093,7 @@ async def doAssignment(
             course_attrs=course_attrs,
             readings=None,  # force bookfuncs to not render assignment tracker
             activities={},
+            has_peer_assignments=has_peer_assignments,
         )
     response = templates.TemplateResponse(
         request, "assignment/student/doAssignment.html", context

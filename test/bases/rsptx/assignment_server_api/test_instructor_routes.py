@@ -351,8 +351,8 @@ async def non_enforced_assignment(instructor_user):
 
 @pytest.fixture(scope="session")
 async def other_course_assignment(instructor_user):
-    """An enforced assignment that lives in a different course (overview)."""
-    course = await fetch_course("overview")
+    """An enforced assignment that lives in a different course (PTXSB)."""
+    course = await fetch_course("PTXSB")
     assignment = await _add_assignment(course.id, "other_course_late_assignment", True)
     return assignment
 
@@ -584,7 +584,7 @@ async def foreign_course(instructor_user):
     await create_course(
         CoursesValidator(
             course_name="route_foreign_course",
-            base_course="overview",
+            base_course="PTXSB",
             term_start_date=datetime.date(2026, 1, 1),
             login_required=False,
             allow_pairs=False,
@@ -618,7 +618,7 @@ async def closed_foreign_course(instructor_user):
     await create_course(
         CoursesValidator(
             course_name="route_closed_course",
-            base_course="overview",
+            base_course="PTXSB",
             term_start_date=datetime.date(2026, 1, 1),
             login_required=False,
             allow_pairs=False,
@@ -646,7 +646,7 @@ async def foreign_private_assignment(closed_foreign_course):
 @pytest.fixture(scope="session")
 async def base_course_private_assignment(instructor_user):
     """A private assignment sitting directly on a book row."""
-    course = await fetch_course("overview")
+    course = await fetch_course("PTXSB")
     return await _add_shareable_assignment(course.id, "route_book_private_hw", True)
 
 
@@ -783,7 +783,7 @@ async def test_shareable_tree_nests_assignments_under_their_course(
 async def test_shareable_tree_can_be_limited_to_this_book(
     auth_instructor_client, foreign_shared_assignment
 ):
-    """The caller's book is test_course_1; the shared course is on overview."""
+    """The caller's book is test_course_1; the shared course is on PTXSB."""
     resp = await auth_instructor_client.get(
         "/instructor/shareable_tree", params={"use_base_course": True}
     )

@@ -44,7 +44,7 @@ from rsptx.question_outcomes import (  # noqa: E402
 
 COURSE = "qo_course"
 OTHER_COURSE = "qo_other_course"
-BOOK = "thinkcspy"
+BOOK = "PTXSB"
 CHAPTER = "qo_ch"
 PAGE = "qo_sub"
 OTHER_PAGE = "qo_other_sub"

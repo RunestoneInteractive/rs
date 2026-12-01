@@ -99,11 +99,11 @@ async def test_bookevent_shortanswer(auth_book_client):
 #
 # These have no answer table -- the useinfo row is the whole submission -- so
 # they need their own path through the scorer.  The seeded testuser1 is
-# enrolled in "overview", so the assignment has to live there for is_assigned()
+# enrolled in "PTXSB", so the assignment has to live there for is_assigned()
 # to find it.
 # ---------------------------------------------------------------------------
 
-STUDENT_COURSE = "overview"
+STUDENT_COURSE = "PTXSB"
 
 
 async def _assign_interaction_question(

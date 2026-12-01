@@ -29,9 +29,9 @@ from rsptx.db.models import (  # noqa: E402
 )
 from rsptx.response_helpers.core import canonical_utcnow  # noqa: E402
 
-# The editor fixture edits ``overview``; ``fopp`` is a base course they do not.
-EDITED_BASE_COURSE = "overview"
-OTHER_BASE_COURSE = "fopp"
+# The editor fixture edits ``PTXSB``; ``test_course_1`` is a base course they do not.
+EDITED_BASE_COURSE = "PTXSB"
+OTHER_BASE_COURSE = "test_course_1"
 
 
 async def _make_question(
