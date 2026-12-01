@@ -1,21 +1,22 @@
 /* Styling Runestone Library */
+/* .book_title is an <h2> so screen-reader users can jump between books;
+   margin and weight undo the heading defaults.  max-width (not width) and
+   no fixed height let the bar shrink to a narrow screen and grow when a
+   long title wraps (WCAG 1.4.10 reflow, 1.4.12 text spacing). */
 .book_title {
-    font-size: 5em;
     /* was #037ef7 with rgb(252,240,240) text = 3.54:1 */
     background-color: #0269cf;
     color: #fff;
-    width: 45em;
-    height: 7mm;
+    max-width: 45em;
+    margin: 0;
     line-height: 1.8em;
     text-align: left;
-    padding-left: 5px;
-    /* border: 1px solid rgb(36, 35, 35); */
     overflow-wrap: break-word;
     font-size: 1em;
+    font-weight: normal;
     font-family: Helvetica, Arial, sans-serif;
     cursor: pointer;
     border-radius: 5px 5px 0px 0px;
-    position: relative;
 }
 
 /* was #c94d23 = 4.13:1 behind the old off-white title text */
@@ -28,16 +29,13 @@
 }
 
 .book_descript {
-    font-size: 5em;
-    background-color: #f3f3f3;
+    background-color: #f8f8f8;
     color: rgb(3, 2, 2);
-    width: 45em;
-    line-height: 3em;
+    max-width: 45em;
     text-align: left;
     border: 2px solid rgb(36, 35, 35);
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: unset;
     font-size: 1em;
     font-family: Helvetica, Arial, sans-serif;
     /* cursor: pointer; */
@@ -48,15 +46,12 @@
 }
 
 
+/* A block link fills the whole title bar, so the bar is one click target
+   without the absolute positioning that let wrapped titles overflow it. */
 .link1 {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    top: 0;
-    left: 0;
-    z-index: 1;
+    display: block;
     color: white;
-    padding-left: 1%;
+    padding: 0 0.5em;
 }
 
 .link1:hover {
@@ -111,8 +106,10 @@
     margin-bottom: 5pt;
 }
 
-/* `red` is 4.00:1 on white */
+/* Sits on the #f8f8f8 .book_descript background: --rs-color-danger
+   (#dc3545) is only 4.26:1 there, and this 16px bold text is not "large"
+   under WCAG, so it needs 4.5:1.  The dark shade is 5.78:1. */
 .out_of_print {
-    color: var(--rs-color-danger, #dc3545);
+    color: var(--rs-color-danger-dark, #bd2130);
     font-weight: bold;
 }

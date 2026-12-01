@@ -44,4 +44,30 @@ function search_book() {
         noResults.style.display =
             words.length > 0 && totalMatches === 0 ? "block" : "none";
     }
+
+    announce_matches(words.length > 0, totalMatches);
+}
+
+// Tell screen-reader users how many books match, via the role="status"
+// region in the template.  Wait until typing pauses, so each keystroke
+// doesn't queue its own announcement.
+let searchStatusTimer = null;
+
+function announce_matches(searching, count) {
+    clearTimeout(searchStatusTimer);
+    searchStatusTimer = setTimeout(() => {
+        let status = document.getElementById("search_status");
+        if (!status) {
+            return;
+        }
+        if (!searching) {
+            status.textContent = "";
+        } else if (count === 0) {
+            status.textContent = "No books match your search.";
+        } else if (count === 1) {
+            status.textContent = "1 book matches your search.";
+        } else {
+            status.textContent = `${count} books match your search.`;
+        }
+    }, 500);
 }

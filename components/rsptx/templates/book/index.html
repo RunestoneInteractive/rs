@@ -1,4 +1,5 @@
-{% extends "_base.html" %} 
+{% extends "_base.html" %}
+{% block title %}Library — Runestone Academy{% endblock %}
 {% block css %}
 
 <link href="/staticAssets/index.css" rel="stylesheet" media="screen" />
@@ -6,7 +7,7 @@
 
 {% block content %}
 <div class="col-md-12">
-    <h2>Runestone Academy Library of Books</h2>
+    <h1>Runestone Academy Library of Books</h1>
     <p>
         The books on Runestone.Academy are all free and open source textbooks.
         We encourage you to browse the library and make use of these books in
@@ -14,14 +15,15 @@
         take a look at the
         <a
             href="https://guide.runestone.academy" target="_blank" rel="noopener noreferrer"
-            >Help for Instructors page</a
+            >Help for Instructors page<span aria-hidden="true"> &#8599;</span
+            ><span class="visually-hidden"> (opens in a new tab)</span></a
         >
         before you make a course.
         <strong
             >Note: The links to books on this page are for browsing
             only.</strong
         >
-        If you want your work to be saved you should enroll in the course.  If you are a self-learner you can click on the Register button for the book.  If you are taking a course your instructor will priovide you a code to register from
+        If you want your work to be saved you should enroll in the course.  If you are a self-learner you can click on the Register button for the book.  If you are taking a course your instructor will provide you a code to register from
         the <a href="/admin/auth/my_courses">Change Course</a> page.
     </p>
     
@@ -29,7 +31,7 @@
         <input
             type="text"
             id="searchbar"
-            onkeyup="search_book()"
+            oninput="search_book()"
             placeholder="Search by title, author, description, or book name..."
             aria-label="Search the library"
         />
@@ -37,6 +39,9 @@
     <p id="search_no_results" style="display: none">
         No books match your search.
     </p>
+    {# Screen-reader announcement of the match count.  It must be in the page
+       (empty) at load time, or some screen readers miss later changes. #}
+    <p id="search_status" class="visually-hidden" role="status"></p>
     <hr />
 
     {% for section in sections: %}
@@ -51,14 +56,14 @@
                 class="library_entry"
                 data-search="{{ (book['title'] ~ ' ' ~ (book['authors'] or '') ~ ' ' ~ (book['description'] or '') ~ ' ' ~ book['basecourse']) | lower }}"
             >
-                <div class="book_title">
+                <h2 class="book_title">
                     <a
                         class="link1"
                         href="{{canonical_host}}/ns/books/published/{{book['basecourse']}}/{{ book['main_page']}}?mode=browsing"
                     >
                         {{ book['title'] }}{% if book['subtitle'] %} : {{ book['subtitle'] }}{% endif %}
                     </a>
-                </div>
+                </h2>
                 <div class="book_descript">
                     {% if book['authors'] %}
                     <p style="margin-bottom: 0"><b>By:</b> {{book['authors']}}</p>
@@ -77,7 +82,6 @@
                     <p><b>Description:</b> {{ book['description'] }}</p>
                     <a
                         href="/runestone/default/enroll?course_name={{book['basecourse']}}"
-                        role="button"
                         class="btn-sm btn-primary"
                         >Register for <code>{{ book['basecourse'] }}</code>
                     </a>
@@ -90,7 +94,7 @@
     {% endfor %}
 
     <hr />
-    <h3>License Information</h3>
+    <h2>License Information</h2>
     <p>
         The books published on Runestone are all licensed under the Creative
         Commons CC-BY license or the GNU Free Documentation license. The source
