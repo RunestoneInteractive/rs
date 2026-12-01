@@ -627,6 +627,24 @@ textarea.form-control,
     text-decoration: none;
 }
 
+/* Dropdown toggles in the navbar are <button>s, so Space opens them too;
+   make them look like the links beside them.  Without this rule they get
+   the browser's grey, bordered button look. */
+button.nav-link {
+    appearance: none;
+    width: 100%;
+    color: var(--rs-color-primary);
+    background-color: transparent;
+    border: 0;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+}
+
+button.nav-link:hover {
+    color: var(--rs-color-primary-hover);
+}
+
 /* Tabs — used by the tabbedStuff book component (BS3-style li.active
    markup) and driven by nav.js */
 .nav-tabs {
@@ -751,9 +769,20 @@ textarea.form-control,
 
 /* expand at the sm breakpoint, matching navbar-expand-sm */
 @media (max-width: 575.98px) {
+    /* An absolute, right-aligned menu hangs off the left edge of a phone
+       screen, cutting off its items (WCAG 1.4.10 Reflow).  In the collapsed
+       navbar, open menus push the content below them down instead.  This
+       only reaches menus inside a .navbar-nav, so keep dropdowns there. */
     .navbar-expand-sm .navbar-nav .dropdown-menu {
         position: static;
         float: none;
+    }
+
+    /* A long username or course name must wrap, not widen the menu past
+       the screen. */
+    .navbar-expand-sm .navbar-nav .dropdown-item {
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 }
 

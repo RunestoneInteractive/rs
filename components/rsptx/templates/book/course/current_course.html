@@ -17,10 +17,10 @@ My Course
 {% set navitems %}
 {% if course_list|length > 1 %}
 <li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle course-chooser-toggle" type="button" id="course_chooser_toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+  <button class="nav-link dropdown-toggle course-chooser-toggle" type="button" id="course_chooser_toggle" data-toggle="dropdown" aria-expanded="false" aria-controls="course_chooser_menu">
     Change course
   </button>
-  <div class="dropdown-menu" aria-labelledby="course_chooser_toggle">
+  <div class="dropdown-menu" id="course_chooser_menu">
     {% for c in course_list: %}
       {% if c.course_name == course.course_name %}
       <span class="dropdown-item active" aria-current="page">{{c.course_name}} (current)</span>
