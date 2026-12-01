@@ -14,15 +14,36 @@
 (function () {
     "use strict";
 
+    /* A dropdown is a disclosure: a toggle button and its .dropdown-menu,
+       both children of one container.  The toggle's aria-expanded must
+       follow the menu, or screen readers announce it as collapsed while it
+       is open. */
+    const DROPDOWN_TOGGLE = '[data-toggle="dropdown"]';
+
+    function closeDropdown(container) {
+        const menu = container.querySelector(".dropdown-menu");
+        if (menu) {
+            menu.classList.remove("show");
+        }
+        // Bootstrap 3 plugins from book bundles mark the open state on the
+        // parent element instead
+        container.classList.remove("open");
+        const toggle = container.querySelector(DROPDOWN_TOGGLE);
+        if (toggle) {
+            toggle.setAttribute("aria-expanded", "false");
+        }
+    }
+
     function closeAllDropdowns() {
         document
             .querySelectorAll(".dropdown-menu.show")
             .forEach((menu) => menu.classList.remove("show"));
-        // Bootstrap 3 plugins from book bundles mark the open state on the
-        // parent element instead
         document
             .querySelectorAll(".dropdown.open, .nav-item.open")
             .forEach((el) => el.classList.remove("open"));
+        document
+            .querySelectorAll(DROPDOWN_TOGGLE + '[aria-expanded="true"]')
+            .forEach((toggle) => toggle.setAttribute("aria-expanded", "false"));
     }
 
     function showTab(toggle) {
@@ -54,7 +75,7 @@
     }
 
     document.addEventListener("click", function (e) {
-        const dropdownToggle = e.target.closest('[data-toggle="dropdown"]');
+        const dropdownToggle = e.target.closest(DROPDOWN_TOGGLE);
         if (dropdownToggle) {
             e.preventDefault();
             const parent = dropdownToggle.parentElement;
@@ -64,6 +85,7 @@
                 closeAllDropdowns();
                 if (!wasOpen) {
                     menu.classList.add("show");
+                    dropdownToggle.setAttribute("aria-expanded", "true");
                 }
             }
             return;
@@ -81,7 +103,8 @@
             const target = targetSel && document.querySelector(targetSel);
             if (target) {
                 e.preventDefault();
-                target.classList.toggle("show");
+                const open = target.classList.toggle("show");
+                collapseToggle.setAttribute("aria-expanded", open ? "true" : "false");
             }
             return;
         }
@@ -111,8 +134,33 @@
         }
     });
 
+    // A menu left open once keyboard focus moves on covers whatever the
+    // reader tabbed to, so close it when focus leaves its dropdown.  Ignore
+    // focus going nowhere (relatedTarget null): that is a click on plain page
+    // text, which the click handler deals with, or a switch to another window,
+    // and the menu should still be open on the way back.
+    document.addEventListener("focusout", function (e) {
+        const next = e.relatedTarget;
+        const part = next && e.target.closest(DROPDOWN_TOGGLE + ", .dropdown-menu");
+        const container = part && part.parentElement;
+        if (container && !container.contains(next)) {
+            closeDropdown(container);
+        }
+    });
+
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") {
+            // Escape from inside a menu goes back to its toggle.  Move focus
+            // before closing: the item that has it is about to be hidden, and
+            // focus on a hidden element is lost to the keyboard user.
+            const menu =
+                document.activeElement &&
+                document.activeElement.closest(".dropdown-menu");
+            const toggle =
+                menu && menu.parentElement.querySelector(DROPDOWN_TOGGLE);
+            if (toggle) {
+                toggle.focus();
+            }
             closeAllDropdowns();
             document
                 .querySelectorAll(".modal.show")
