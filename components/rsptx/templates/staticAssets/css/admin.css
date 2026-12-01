@@ -254,7 +254,11 @@
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.panel h3 {
+/* Panel headings are h3s on most pages and h2s on add_instructor.html,
+   where the panels sit right under the page h1.  (lti_config.html's panel
+   h2s have their own, left-aligned rule.) */
+.panel h3,
+.instructor-admin .panel h2 {
     margin: 0 0 15px 0;
     color: var(--rs-color-text-strong);
     font-size: 1.4em;
@@ -614,23 +618,7 @@ tr.duplicate {
 }
 
 /* ---------- Manage instructors/TAs (add_instructor.html) ---------- */
-.instructor-admin #instructor-list {
-    min-height: 200px;
-    border: 1px solid var(--rs-color-surface-muted);
-    border-radius: 6px;
-    padding: 10px 15px 10px 30px;
-    background: var(--rs-color-surface-subtle);
-}
-
-.instructor-admin #instructor-list li {
-    cursor: pointer;
-}
-
-.instructor-admin #instructor-list li.selected {
-    background: var(--rs-color-border-subtle);
-    font-weight: bold;
-}
-
+/* #instructor-list is a .form-control list box like #student-list. */
 .instructor-admin #student-search {
     margin-bottom: 10px;
 }
