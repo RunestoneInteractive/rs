@@ -392,10 +392,9 @@
     border-left: 4px solid #f39c12;
 }
 
-/* Subheadings: h3 in the danger box (course_delete.html), h4 in the plain
-   box (assessment_reset.html). */
-.warning-box h3,
-.warning-box h4 {
+/* The plain box's title (assessment_reset.html) and the danger box's
+   subheadings (course_delete.html). */
+.warning-box h3 {
     margin: 0 0 10px 0;
     color: var(--rs-color-warning-text);
     font-size: 1.1em;
