@@ -628,8 +628,11 @@ textarea.form-control,
 }
 
 /* Dropdown toggles in the navbar are <button>s, so Space opens them too;
-   make them look like the links beside them. */
+   make them look like the links beside them.  Without this rule they get
+   the browser's grey, bordered button look. */
 button.nav-link {
+    appearance: none;
+    width: 100%;
     color: var(--rs-color-primary);
     background-color: transparent;
     border: 0;
