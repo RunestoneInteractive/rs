@@ -25,6 +25,7 @@ from .user import (
 )
 
 from .assignment import (
+    course_has_peer_assignments,
     create_assignment,
     fetch_assignment_for_preview,
     fetch_shareable_assignment_tree,
@@ -259,6 +260,7 @@ from .question import (
     fetch_assignment_release_for_div_id,
     fetch_questions_by_search_criteria,
     fetch_user_experiment,
+    fetch_user_experiment_sids,
     fetch_viewed_questions,
     search_exercises,
     update_question,
@@ -325,6 +327,7 @@ __all__ = []
 
 # from .assignment
 __all__ += [
+    "course_has_peer_assignments",
     "create_assignment",
     "fetch_assignment_for_preview",
     "fetch_shareable_assignment_tree",
@@ -569,6 +572,7 @@ __all__ += [
     "fetch_assignment_release_for_div_id",
     "fetch_questions_by_search_criteria",
     "fetch_user_experiment",
+    "fetch_user_experiment_sids",
     "fetch_viewed_questions",
     "search_exercises",
     "update_question",

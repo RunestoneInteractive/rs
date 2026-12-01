@@ -33,7 +33,7 @@ COURSES_URL = "/auth/courses"
 # The course an instructor would hand out, and the base course it is built from.
 # A student who types the first and also clicks the second must land in the first.
 TYPED_COURSE = "enroll_typed_course"
-BASE_COURSE = "overview"
+BASE_COURSE = "PTXSB"
 
 
 @pytest_asyncio.fixture(scope="session")
@@ -81,7 +81,7 @@ async def auth_student_client(student_user):
 
 @pytest_asyncio.fixture(autouse=True)
 async def restore_active_course(student_user):
-    """Put testuser1 back in ``overview`` after each test.
+    """Put testuser1 back in ``PTXSB`` after each test.
 
     These tests switch the seeded student's active course, and the rest of the
     suite expects to find them where conftest left them.

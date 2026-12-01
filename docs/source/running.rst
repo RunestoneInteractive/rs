@@ -316,7 +316,7 @@ The script starts the PostgreSQL database container (``docker compose up -d db``
 
 - Database tables for users, courses, books, assignments, responses, etc.
 - Test user accounts including ``testuser1`` (password: ``xxx``)
-- Base courses for popular Runestone books (``overview``, ``thinkcspy``, ``pythonds``, etc.) that can be used when registering books
+- A base course and library entry for ``PTXSB``, the PreTeXt sample book (``testuser1`` is enrolled in it). Other books get their base course when you register them
 
 This is the foundation that stores all your course data.
 

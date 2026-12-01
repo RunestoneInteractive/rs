@@ -19,7 +19,7 @@ async def new_course(init_test_db):
     course = await create_course(
         CoursesValidator(
             course_name=NEW_COURSE_NAME,
-            base_course="overview",
+            base_course="PTXSB",
             term_start_date=datetime.date(2024, 1, 1),
             login_required=False,
             allow_pairs=False,
@@ -86,7 +86,7 @@ async def dated_courses(init_test_db):
             await create_course(
                 CoursesValidator(
                     course_name=name,
-                    base_course="overview",
+                    base_course="PTXSB",
                     term_start_date=start,
                     login_required=False,
                     allow_pairs=False,
@@ -158,7 +158,7 @@ async def test_base_courses_are_not_silently_dropped(dated_courses):
     from rsptx.db.crud import fetch_courses_by_start_date
 
     names = {c.course_name for c in await fetch_courses_by_start_date()}
-    assert "overview" in names
+    assert "PTXSB" in names
 
 
 async def test_results_are_ordered_by_term_start(dated_courses):
@@ -204,7 +204,7 @@ async def instructor_cache_courses(init_test_db):
             await create_course(
                 CoursesValidator(
                     course_name=name,
-                    base_course="overview",
+                    base_course="PTXSB",
                     term_start_date=datetime.date(2026, 1, 1),
                     login_required=False,
                     allow_pairs=False,

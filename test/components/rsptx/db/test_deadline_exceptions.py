@@ -22,7 +22,7 @@ from rsptx.db.models import (  # noqa: E402
     DeadlineException,
 )
 
-COURSE = "overview"
+COURSE = "PTXSB"
 
 
 async def _student(username, course):

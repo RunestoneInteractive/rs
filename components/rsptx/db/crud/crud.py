@@ -45,6 +45,7 @@ from rsptx.db.models import (
 )
 from .course import create_course
 from .user import create_user
+from .library import create_library_book
 
 # Map from the ``event`` field of a ``LogItemIncoming`` to the database table used to store data associated with this event.
 EVENT2TABLE = {
@@ -103,28 +104,12 @@ async def create_initial_courses_users():
     """
     This function populates the database with the common base courses and creates a test user.
     """
+    # Keep this list minimal: books built with the deprecated ``runestone``
+    # command are no longer seeded. PTXSB (the PreTeXt sample book) is the
+    # stand-in real book and the seeded user's course.
     BASE_COURSES = [
         "boguscourse",
-        "ac1",
-        "cppds",
-        "cppforpython",
-        "csawesome",
-        "csjava",
-        "fopp",
-        "httlads",
-        "java4python",
-        "JS4Python",
-        "learnwebgl2",
-        "MasteringDatabases",
-        "overview",
-        "py4e-int",
-        "pythonds",
-        "pythonds3",
-        "StudentCSP",
-        "TeacherCSP",
-        "thinkcpp",
-        "thinkcspy",
-        "webfundamentals",
+        "PTXSB",
         "test_course_1",
     ]
 
@@ -141,6 +126,15 @@ async def create_initial_courses_users():
             new_server=True,
         )
         await create_course(new_course)
+    await create_library_book(
+        "PTXSB",
+        dict(
+            title="PreTeXt Sample Book",
+            github_url="https://github.com/PreTeXtBook/pretext",
+            build_system="PTX",
+            source_path="examples/sample-book",
+        ),
+    )
     # Make a user. TODO: should we not do this for production?
     await create_user(
         AuthUserValidator(
@@ -149,8 +143,8 @@ async def create_initial_courses_users():
             last_name="user",
             password="xxx",
             email="testuser1@example.com",
-            course_name="overview",
-            course_id=BASE_COURSES.index("overview") + 1,
+            course_name="PTXSB",
+            course_id=BASE_COURSES.index("PTXSB") + 1,
             donated=True,
             active=True,
             accept_tcp=True,

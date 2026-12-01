@@ -55,7 +55,7 @@ async def copy_source_course(admin_instructor_user):
     await create_course(
         CoursesValidator(
             course_name=SOURCE_COURSE,
-            base_course="overview",
+            base_course="PTXSB",
             term_start_date=datetime.date(2026, 1, 12),
             login_required=False,
             allow_pairs=False,
@@ -83,7 +83,7 @@ async def closed_source_course(admin_instructor_user):
     await create_course(
         CoursesValidator(
             course_name="admin_copy_closed",
-            base_course="overview",
+            base_course="PTXSB",
             term_start_date=datetime.date(2026, 1, 12),
             login_required=False,
             allow_pairs=False,
@@ -108,7 +108,7 @@ async def other_instructor_course(admin_instructor_user):
     await create_course(
         CoursesValidator(
             course_name="admin_copy_mine",
-            base_course="overview",
+            base_course="PTXSB",
             term_start_date=datetime.date(2026, 1, 12),
             login_required=False,
             allow_pairs=False,

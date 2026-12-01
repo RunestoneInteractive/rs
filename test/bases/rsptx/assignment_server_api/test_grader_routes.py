@@ -217,7 +217,7 @@ async def test_gradebook_is_isolated_to_the_instructors_current_course(
     from rsptx.db.crud.assignment import delete_assignment
     from rsptx.db.models import AssignmentValidator
 
-    other_course = await fetch_course("overview")
+    other_course = await fetch_course("PTXSB")
     foreign_assignment = await create_assignment(
         AssignmentValidator(
             course=other_course.id,
