@@ -561,7 +561,7 @@ tr.duplicate {
     box-shadow: 0 4px 8px rgba(0, 86, 179, 0.2);
 }
 
-.instructor-menu .menu-item h4 {
+.instructor-menu .menu-item h3 {
     margin: 0 0 8px 0;
     color: var(--rs-color-primary);
     font-size: 16px;
