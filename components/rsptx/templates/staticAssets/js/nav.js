@@ -27,7 +27,7 @@
         }
         // Bootstrap 3 plugins from book bundles mark the open state on the
         // parent element instead
-        container.classList.remove("open");
+        container.classList.remove("open", "show");
         const toggle = container.querySelector(DROPDOWN_TOGGLE);
         if (toggle) {
             toggle.setAttribute("aria-expanded", "false");
