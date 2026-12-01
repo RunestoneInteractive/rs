@@ -717,9 +717,13 @@ tr.duplicate {
     margin: 0;
 }
 
+/* The step titles are h2s; weight and line-height undo the heading
+   defaults so they look as they did when they were divs. */
 .designer-container .step-title {
     color: var(--rs-color-accent-magenta);
     font-size: 1.3em;
+    font-weight: normal;
+    line-height: inherit;
     margin-top: 30px;
     margin-bottom: 10px;
 }
@@ -732,8 +736,36 @@ tr.duplicate {
     margin-bottom: 10px;
 }
 
+/* The filter input is inside its label, which is inline-block and so only
+   as wide as "Quick Book Filter".  A block label lets the input be wide
+   enough for its placeholder, and still shrink on a narrow screen. */
+.designer-container .filter-title {
+    display: block;
+}
+
+.designer-container .filter-title .form-control {
+    width: 24em;
+    max-width: 100%;
+}
+
 .designer-container .form-section {
     margin-bottom: 25px;
+}
+
+/* Steps 3 and 5 are fieldsets whose legend holds the step's h2.  Drop the
+   browser's fieldset box so they line up with the other steps. */
+.designer-container fieldset.form-section {
+    border: 0;
+    padding: 0;
+    margin-left: 0;
+    margin-right: 0;
+    min-width: 0;
+}
+
+.designer-container fieldset.form-section > legend {
+    padding: 0;
+    margin: 0;
+    width: 100%;
 }
 
 .designer-container .domain-row {

@@ -98,6 +98,10 @@ document
             errorDiv.innerHTML =
                 "<ul>" + errors.map((e) => `<li>${e}</li>`).join("") + "</ul>";
             errorDiv.style.display = "block";
+            // The list is at the top of a long form, out of sight of the
+            // Submit button: move focus there so it scrolls into view and
+            // screen readers read it.
+            errorDiv.focus();
             evt.preventDefault();
             return false;
         }
@@ -111,10 +115,13 @@ function setupBookFilter() {
     if (!filterInput || !bookList) {
         return;
     }
+    // From /staticAssets/js/match_announcer.js, loaded before this file.
+    var announceMatches = createMatchAnnouncer("bookFilterStatus");
     filterInput.addEventListener("input", function () {
         var filter = this.value.trim().toLowerCase();
         var entries = bookList.querySelectorAll(".book-entry");
         var sections = bookList.querySelectorAll(".book-section");
+        var matches = 0;
         entries.forEach(function (entry) {
             var title = entry.getAttribute("data-title") || "";
             var authors = entry.getAttribute("data-authors") || "";
@@ -127,10 +134,12 @@ function setupBookFilter() {
                 subtitle.includes(filter)
             ) {
                 entry.style.display = "";
+                matches++;
             } else {
                 entry.style.display = "none";
             }
         });
+        announceMatches(filter !== "", matches);
         // Hide section headers if no visible books in that section
         sections.forEach(function (sec) {
             var secName = sec.textContent.trim().toLowerCase();
