@@ -7,6 +7,8 @@ import {
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { formatInTimezone } from "@/utils/courseTimezone";
+import { parseUTCDate } from "@/utils/date";
 
 import styles from "../Grader.module.css";
 import { useGraderTourContext } from "../tour/GraderTourContext";
@@ -20,6 +22,7 @@ interface Props {
   questionId: number;
   questionName: string;
   questionType: string;
+  courseTimezone: string;
   htmlsrc?: string;
   student: GraderStudentAnswer;
 }
@@ -45,7 +48,7 @@ const correctChip = (
 };
 
 export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function SubmissionPane(
-  { assignmentId, questionId, questionName, questionType, htmlsrc, student },
+  { assignmentId, questionId, questionName, questionType, courseTimezone, htmlsrc, student },
   ref
 ) {
   const { isDemo } = useGraderTourContext();
@@ -75,6 +78,9 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
   const chip = correctChip(currentAnswer ?? student);
   const totalAttempts = history.length;
   const isLatest = activeAttempt === totalAttempts - 1;
+  const currentTimestamp = currentAnswer?.timestamp
+    ? formatAttemptTimestamp(currentAnswer.timestamp, courseTimezone)
+    : null;
 
   const goPrevAttempt = () => setActiveAttempt((i) => Math.max(0, i - 1));
   const goNextAttempt = () => setActiveAttempt((i) => Math.min(totalAttempts - 1, i + 1));
@@ -105,11 +111,7 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
             {isLatest && totalAttempts > 1 && <span className={styles.latestBadge}>latest</span>}
           </span>
           {chip && <span className={`${styles.chip} ${chip.cls}`}>{chip.label}</span>}
-          {currentAnswer?.timestamp && (
-            <span className={styles.attemptTimestamp}>
-              {new Date(currentAnswer.timestamp).toLocaleString()}
-            </span>
-          )}
+          {currentTimestamp && <span className={styles.attemptTimestamp}>{currentTimestamp}</span>}
           <span className={styles.spacer} />
           <button
             type="button"
@@ -171,6 +173,9 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
               const active = idx === activeAttempt;
               const raw = formatAnswer(h.answer);
               const summary = formatCompactAnswer(questionType, raw, htmlsrc);
+              const timestamp = h.timestamp
+                ? formatAttemptTimestamp(h.timestamp, courseTimezone)
+                : null;
 
               return (
                 <button
@@ -178,11 +183,11 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
                   key={h.id}
                   className={`${styles.historyItem} ${active ? styles.active : ""}`}
                   onClick={() => setActiveAttempt(idx)}
-                  title={h.timestamp || ""}
+                  title={timestamp || ""}
                 >
                   <div className={styles.historyMeta}>
                     <strong>#{idx + 1}</strong>
-                    {h.timestamp && <span>{new Date(h.timestamp).toLocaleString()}</span>}
+                    {timestamp && <span>{timestamp}</span>}
                     {c && <span className={`${styles.chip} ${c.cls}`}>{c.label}</span>}
                     {idx === totalAttempts - 1 && totalAttempts > 1 && (
                       <span className={styles.latestBadge}>latest</span>
@@ -201,3 +206,6 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
     </div>
   );
 });
+
+const formatAttemptTimestamp = (timestamp: string, courseTimezone: string): string =>
+  formatInTimezone(parseUTCDate(timestamp), courseTimezone);

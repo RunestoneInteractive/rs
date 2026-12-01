@@ -57,6 +57,8 @@ export const GraderQuestionPage: React.FC = () => {
   const data = isDemo ? (getDemoAnswersFor(aid, qid) ?? undefined) : realData;
   const qData = isDemo ? (getDemoQuestionsFor(aid) ?? undefined) : qRealData;
   const questionMeta = qData?.questions.find((q) => q.id === qid);
+  const courseTimezone =
+    lateStudentsData?.course_timezone ?? window.eBookConfig?.courseTimezone ?? "UTC";
 
   useEffect(() => {
     if (isNotFoundError(questionsError) || isNotFoundError(answersError)) {
@@ -377,9 +379,7 @@ export const GraderQuestionPage: React.FC = () => {
           dirtySids={dirtySids}
           lateStudentsBySid={lateStudentsBySid}
           assignmentDueDate={lateStudentsData?.due_date ?? qData?.assignment.duedate}
-          courseTimezone={
-            lateStudentsData?.course_timezone ?? window.eBookConfig?.courseTimezone ?? "UTC"
-          }
+          courseTimezone={courseTimezone}
           deadlineEnforced={lateStudentsData?.enforce_due}
           onSelect={selectSid}
           hideFullCredit={hideFullCredit}
@@ -441,6 +441,7 @@ export const GraderQuestionPage: React.FC = () => {
                      one. The grade still goes to the wrapper. */
                   questionName={student.selected_div_id || data.question.name}
                   questionType={student.selected_question_type || data.question.question_type}
+                  courseTimezone={courseTimezone}
                   htmlsrc={
                     student.selected_htmlsrc || data.question.htmlsrc || questionMeta?.htmlsrc
                   }
