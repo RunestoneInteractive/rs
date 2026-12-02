@@ -34,6 +34,8 @@ export type Assignment = {
   from_source: boolean;
   current_index: number;
   enforce_due: boolean;
+  /** Allows delegated course graders to grade without receiving student identities. */
+  blind_grading?: boolean | null;
   /** False makes this assignment importable by instructors in other courses. */
   is_private: boolean;
 };
@@ -53,6 +55,7 @@ export type CreateAssignmentPayload = {
   hidden_on: string | null;
   released: boolean;
   enforce_due: boolean;
+  blind_grading: boolean;
 };
 
 export type CreateAssignmentValidationResponse = [

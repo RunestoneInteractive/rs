@@ -12,6 +12,18 @@ export interface GraderAssignment {
   points?: number;
 }
 
+export type GraderRole = "instructor" | "delegated_grader";
+
+export interface ScopedGraderAssignment extends GraderAssignment {
+  released: boolean;
+  blind_grading: boolean;
+}
+
+export interface ScopedGraderAssignmentsResponse {
+  role: GraderRole;
+  assignments: ScopedGraderAssignment[];
+}
+
 export interface GraderQuestionStats {
   id: number;
   name: string;
@@ -36,6 +48,8 @@ export interface GraderQuestionStats {
 
 export interface GraderStudentAnswer {
   sid: string;
+  student_label?: string;
+  anonymous?: boolean;
   first_name?: string;
   last_name?: string;
   email?: string;
@@ -95,9 +109,66 @@ export interface GraderAnswersResponse {
   answers: GraderStudentAnswer[];
 }
 
+export interface AnonymousGraderStudentAnswer {
+  student_token: string;
+  student_label: string;
+  answer: string | null;
+  correct?: boolean | null;
+  percent?: number | null;
+  timestamp?: string;
+  attempts: number;
+  score?: number | null;
+  comment?: string | null;
+  hand_graded?: boolean;
+  max_points: number;
+  selected_div_id?: string | null;
+  selected_question_type?: string | null;
+  selected_htmlsrc?: string | null;
+}
+
+export interface AnonymousGraderAnswersResponse {
+  question: GraderAnswersResponse["question"];
+  answers: AnonymousGraderStudentAnswer[];
+}
+
+export const identifyAnonymousGraderAnswers = (
+  response?: AnonymousGraderAnswersResponse
+): GraderAnswersResponse | undefined =>
+  response
+    ? {
+        question: response.question,
+        answers: response.answers.map(({ student_token, student_label, ...answer }) => ({
+          ...answer,
+          sid: student_token,
+          student_label,
+          anonymous: true
+        }))
+      }
+    : undefined;
+
 export interface GraderHistoryResponse {
   history: GraderAnswerHistoryItem[];
   useinfo: GraderUseinfoItem[];
+}
+
+export interface AnonymousGraderHistoryResponse extends GraderHistoryResponse {
+  student_token: string;
+}
+
+export interface AnonymousGradeSaveRequest {
+  assignmentId: number;
+  questionId: number;
+  studentToken: string;
+  score: number;
+  comment?: string;
+}
+
+export interface AnonymousGradeSaveResponse {
+  student_token: string;
+  score: number;
+  comment: string;
+  recomputed_assignments: number[];
+  totals: Record<number, number | null>;
 }
 
 export interface GraderSavePayload {
@@ -166,6 +237,15 @@ export interface RosterStudent {
   first_name?: string;
   last_name?: string;
   email?: string;
+}
+
+export interface DelegatedGraderUser extends RosterStudent {
+  id: number;
+}
+
+export interface DelegatedGradersResponse {
+  graders: DelegatedGraderUser[];
+  eligible_students: DelegatedGraderUser[];
 }
 
 export interface RecomputeTotalsRequest {
@@ -321,8 +401,69 @@ export const graderApi = createApi({
   reducerPath: "graderApi",
   baseQuery,
   keepUnusedDataFor: 30,
-  tagTypes: ["GraderQuestions", "GraderAnswers", "Accommodations", "Gradebook", "StudentScores"],
+  tagTypes: [
+    "GraderQuestions",
+    "GraderAnswers",
+    "Accommodations",
+    "Gradebook",
+    "StudentScores",
+    "DelegatedGraders"
+  ],
   endpoints: (build) => ({
+    getScopedGraderAssignments: build.query<ScopedGraderAssignmentsResponse, void>({
+      query: () => ({
+        method: "GET",
+        url: "/assignment/grader/assignments"
+      }),
+      transformResponse: (r: DetailResponse<ScopedGraderAssignmentsResponse>) => r.detail
+    }),
+    getScopedGraderQuestions: build.query<GraderQuestionsResponse, number>({
+      query: (assignmentId) => ({
+        method: "GET",
+        url: `/assignment/grader/assignments/${assignmentId}/questions`
+      }),
+      providesTags: (_res, _err, id) => [{ type: "GraderQuestions", id }],
+      transformResponse: (r: DetailResponse<GraderQuestionsResponse>) => r.detail
+    }),
+    getAnonymousGraderAnswers: build.query<
+      AnonymousGraderAnswersResponse,
+      { assignmentId: number; questionId: number }
+    >({
+      query: ({ assignmentId, questionId }) => ({
+        method: "GET",
+        url: `/assignment/grader/assignments/${assignmentId}/questions/${questionId}/answers`
+      }),
+      providesTags: (_res, _err, { questionId }) => [{ type: "GraderAnswers", id: questionId }],
+      transformResponse: (r: DetailResponse<AnonymousGraderAnswersResponse>) => r.detail
+    }),
+    getAnonymousGraderHistory: build.query<
+      AnonymousGraderHistoryResponse,
+      { assignmentId: number; questionId: number; studentToken: string }
+    >({
+      query: ({ assignmentId, questionId, studentToken }) => ({
+        method: "GET",
+        url: `/assignment/grader/assignments/${assignmentId}/questions/${questionId}/history?student_token=${encodeURIComponent(
+          studentToken
+        )}`
+      }),
+      transformResponse: (r: DetailResponse<AnonymousGraderHistoryResponse>) => r.detail
+    }),
+    saveAnonymousGrade: build.mutation<AnonymousGradeSaveResponse, AnonymousGradeSaveRequest>({
+      query: ({ assignmentId, questionId, studentToken, score, comment }) => ({
+        method: "POST",
+        url: `/assignment/grader/assignments/${assignmentId}/questions/${questionId}/grade`,
+        body: {
+          student_token: studentToken,
+          score,
+          comment: comment ?? ""
+        }
+      }),
+      transformResponse: (r: DetailResponse<AnonymousGradeSaveResponse>) => r.detail,
+      invalidatesTags: (_res, _err, { assignmentId, questionId }) => [
+        { type: "GraderAnswers", id: questionId },
+        { type: "GraderQuestions", id: assignmentId }
+      ]
+    }),
     getGraderQuestions: build.query<GraderQuestionsResponse, number>({
       query: (assignmentId) => ({
         method: "GET",
@@ -479,6 +620,31 @@ export const graderApi = createApi({
       transformResponse: (r: DetailResponse<{ students: RosterStudent[] }>) =>
         r.detail.students ?? []
     }),
+    getDelegatedGraders: build.query<DelegatedGradersResponse, void>({
+      query: () => ({
+        method: "GET",
+        url: "/assignment/instructor/delegated_graders"
+      }),
+      providesTags: ["DelegatedGraders"],
+      transformResponse: (r: DetailResponse<DelegatedGradersResponse>) => r.detail
+    }),
+    grantDelegatedGrader: build.mutation<{ user_id: number }, number>({
+      query: (userId) => ({
+        method: "POST",
+        url: "/assignment/instructor/delegated_graders",
+        body: { user_id: userId }
+      }),
+      transformResponse: (r: DetailResponse<{ user_id: number }>) => r.detail,
+      invalidatesTags: ["DelegatedGraders"]
+    }),
+    revokeDelegatedGrader: build.mutation<{ user_id: number; removed: boolean }, number>({
+      query: (userId) => ({
+        method: "DELETE",
+        url: `/assignment/instructor/delegated_graders/${userId}`
+      }),
+      transformResponse: (r: DetailResponse<{ user_id: number; removed: boolean }>) => r.detail,
+      invalidatesTags: ["DelegatedGraders"]
+    }),
     recomputeTotals: build.mutation<
       { assignment_id: number; students: number },
       RecomputeTotalsRequest
@@ -616,6 +782,11 @@ export const graderApi = createApi({
 });
 
 export const {
+  useGetScopedGraderAssignmentsQuery,
+  useGetScopedGraderQuestionsQuery,
+  useGetAnonymousGraderAnswersQuery,
+  useGetAnonymousGraderHistoryQuery,
+  useSaveAnonymousGradeMutation,
   useGetGraderQuestionsQuery,
   useGetGraderAnswersQuery,
   useGetGraderHistoryQuery,
@@ -626,6 +797,9 @@ export const {
   useUpsertAccommodationMutation,
   useDeleteAccommodationMutation,
   useGetCourseRosterQuery,
+  useGetDelegatedGradersQuery,
+  useGrantDelegatedGraderMutation,
+  useRevokeDelegatedGraderMutation,
   useRecomputeTotalsMutation,
   useSetAssignmentReleasedMutation,
   useSetAssignmentThresholdMutation,

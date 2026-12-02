@@ -89,6 +89,15 @@ My Course
   {% endif %}
 </section>
 
+{% if is_delegated_grader %}
+<section class="instructor_menu">
+  <h2 class="heading">Grader Links</h2>
+  <ul class="instructor-menu-links">
+    <li><a href="/assignment/instructor/grader">Open Grader</a></li>
+  </ul>
+</section>
+{% endif %}
+
 {% if is_instructor == True or is_instructor | lower == "true" %}
 <section class="instructor_menu">
   <h2 class="heading">Instructor Links</h2>
