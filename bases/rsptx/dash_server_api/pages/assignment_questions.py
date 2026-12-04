@@ -48,7 +48,7 @@ dash.register_page(
     __name__,
     path="/assignment-questions",
     name="Assignment progress",
-    title="Assignment Progress",
+    title="Assignment Progress — Runestone Academy",
     description=(
         "For each exercise in an assignment: how many students got it right on "
         "the first try, right eventually, never right, or never tried. For each "

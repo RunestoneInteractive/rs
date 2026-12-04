@@ -55,28 +55,34 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
         },
 
         /**
-         * What a screen reader hears when results arrive: the results' first
-         * paragraph ("2 questions · 4 students enrolled", or "There are no
-         * questions on this page."), as hidden text in the page's status
-         * paragraph.  That paragraph shows "Counting answers…" while the job
-         * runs and is emptied when it ends, so the text changes, and is read,
-         * on every Refresh.
+         * What a screen reader hears when results arrive: the paragraphs the
+         * results open with ("2 questions · 4 students enrolled", the late
+         * work policy, or "There are no questions on this page."), as hidden
+         * text in the page's status paragraph.  That paragraph shows
+         * "Counting answers…" while the job runs and is emptied when it
+         * ends, so the text changes, and is read, on every Refresh.
          */
         announceResults: function (children) {
             const items = Array.isArray(children) ? children : [children];
-            const first = items[0];
-            const text = first && first.props && first.props.children;
-            if (typeof text !== "string") {
-                return "";
+            const sentences = [];
+            for (const item of items) {
+                const text = item && item.type === "P" && item.props.children;
+                if (typeof text !== "string") {
+                    break;
+                }
+                const sentence = text.replace(/ · /g, ", ");
+                sentences.push(sentence.endsWith(".") ? sentence : sentence + ".");
             }
-            let sentence = text.replace(/ · /g, ", ");
-            if (!sentence.endsWith(".")) {
-                sentence += ".";
+            if (sentences.length === 0) {
+                return "";
             }
             return {
                 namespace: "dash_html_components",
                 type: "Span",
-                props: { children: sentence, className: "visually-hidden" },
+                props: {
+                    children: sentences.join(" "),
+                    className: "visually-hidden",
+                },
             };
         },
     },

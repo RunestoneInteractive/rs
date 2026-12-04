@@ -3,6 +3,7 @@
 import pandas as pd
 
 import pytest
+from dash import html
 
 from rsptx.dash_server_api.figures import (
     _axis_labels,
@@ -89,11 +90,56 @@ def test_legend_shows_for_a_single_bucket():
     assert fig.layout.showlegend
 
 
-def test_chart_is_one_labelled_image():
+def _exercises_block():
     outcomes = _all_never_tried()
-    heading, chart, table_view = chart_block(
+    return chart_block(
         outcome_figure(outcomes), outcome_table(outcomes), heading="Exercises"
     )
+
+
+def test_chart_is_one_labelled_image():
+    heading, chart, table_view = _exercises_block()
     props = chart.to_plotly_json()["props"]
     assert props["role"] == "img"
-    assert props["aria-label"].startswith("Exercises chart.")
+    assert props["aria-label"] == (
+        "Exercises chart. The same numbers are in the table below, "
+        "under Show exercises as a table."
+    )
+
+
+def test_table_view_is_named_for_its_subject():
+    heading, chart, table_view = _exercises_block()
+    toggle, scroller = table_view.children
+    assert toggle.children == "Show exercises as a table"
+    # The table scrolls in a named, focusable region; the toggle stays out.
+    props = scroller.to_plotly_json()["props"]
+    assert (props["role"], props["tabIndex"]) == ("region", 0)
+    assert props["aria-label"] == "Exercises table"
+    caption = scroller.children.children[0]
+    assert isinstance(caption, html.Caption) and caption.children == "Exercises"
+
+
+def test_subject_can_differ_from_the_heading():
+    outcomes = _all_never_tried()
+    chart, table_view = chart_block(
+        outcome_figure(outcomes), outcome_table(outcomes), subject="Question outcomes"
+    )
+    assert table_view.children[0].children == "Show question outcomes as a table"
+
+
+def test_ungraded_cells_say_so_to_screen_readers():
+    questions = [QuestionRef("b", "poll", "Q-2", False)]
+    attempts = pd.DataFrame(
+        [], columns=["sid", "div_id", "first_correct", "ever_correct"]
+    )
+    table = outcome_table(classify(questions, ["s1"], attempts))
+    cells = table.children[1].children[0].children
+    first_try = cells[2].children
+    dash_mark, hidden = first_try.children
+    assert dash_mark.to_plotly_json()["props"]["aria-hidden"] == "true"
+    assert (hidden.children, hidden.className) == ("not graded", "visually-hidden")
+
+
+def test_name_column_headers_are_left_aligned():
+    header = outcome_table(_all_never_tried()).children[0].children
+    assert header.children[0].className == "dash-text"

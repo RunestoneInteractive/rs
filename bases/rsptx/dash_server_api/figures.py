@@ -215,7 +215,7 @@ def reading_table(progress) -> html.Table:
     """The reading chart's numbers as a table."""
     header = html.Tr(
         [
-            html.Th("Reading", scope="col"),
+            html.Th("Reading", scope="col", className="dash-text"),
             html.Th("Activities required", scope="col"),
         ]
         + [html.Th(READING_LABELS[s], scope="col") for s in READING_STATES]
@@ -232,11 +232,21 @@ def reading_table(progress) -> html.Table:
     )
 
 
+def _not_graded() -> html.Span:
+    """A dash for sighted readers; "not graded" for screen readers."""
+    return html.Span(
+        [
+            html.Span("—", **{"aria-hidden": "true"}),
+            html.Span("not graded", className="visually-hidden"),
+        ]
+    )
+
+
 def outcome_table(outcomes) -> html.Table:
     """The chart's numbers as a table: the accessible, exact view."""
     header = html.Tr(
         [
-            html.Th("Question", scope="col"),
+            html.Th("Question", scope="col", className="dash-text"),
             html.Th("Type", scope="col", className="dash-text"),
         ]
         + [html.Th(OUTCOME_LABELS[b], scope="col") for b in OUTCOMES]
@@ -251,7 +261,7 @@ def outcome_table(outcomes) -> html.Table:
                 html.Td(
                     getattr(row, b)
                     if row.graded or b in ("tried", "not_tried")
-                    else "—"
+                    else _not_graded()
                 )
                 for b in OUTCOMES
             ]
@@ -263,14 +273,19 @@ def outcome_table(outcomes) -> html.Table:
     )
 
 
-def chart_block(figure, table, heading=None, name=None) -> list:
+def chart_block(figure, table, heading=None, subject=None) -> list:
     """A chart with its table view beneath it, under an optional heading.
 
-    :param name: what screen readers call the chart; defaults to
-        "<heading> chart".
+    :param subject: what the chart shows, e.g. "Exercises"; defaults to the
+        heading.  It names the chart, the table and the table's toggle, so
+        that two charts on a page are told apart.
     """
     block = [] if heading is None else [html.H2(heading, className="dash-section")]
-    name = name or f"{heading} chart"
+    subject = subject or heading
+    toggle = f"Show {subject.lower()} as a table"
+    table.children = [html.Caption(subject, className="visually-hidden")] + list(
+        table.children
+    )
     return block + [
         # Plotly's SVG would be read as a jumble of tick labels, so screen
         # readers get it as one image and the numbers from the table.
@@ -283,12 +298,24 @@ def chart_block(figure, table, heading=None, name=None) -> list:
             ),
             role="img",
             **{
-                "aria-label": f"{name}. The same numbers are in the table "
-                "below, under Show as a table."
+                "aria-label": f"{subject} chart. The same numbers are in the "
+                f"table below, under {toggle}."
             },
         ),
         html.Details(
-            [html.Summary("Show as a table"), table],
+            [
+                html.Summary(toggle),
+                # A narrow table scrolls inside this box rather than the page.
+                # The box can take focus, so the keyboard can scroll it; the
+                # toggle stays outside, so it doesn't scroll away.
+                html.Div(
+                    table,
+                    className="dash-table-scroll",
+                    tabIndex=0,
+                    role="region",
+                    **{"aria-label": f"{subject} table"},
+                ),
+            ],
             className="dash-table-view",
         ),
     ]

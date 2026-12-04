@@ -42,7 +42,7 @@ dash.register_page(
     __name__,
     path="/chapter-questions",
     name="Question outcomes by page",
-    title="Question Outcomes by Page",
+    title="Question Outcomes by Page — Runestone Academy",
     description=(
         "For each question on a page of the book: how many students got it "
         "right on the first try, right eventually, never right, or never tried."
@@ -213,6 +213,6 @@ def build_chart(request, course_token):
         *chart_block(
             outcome_figure(outcomes),
             outcome_table(outcomes),
-            name="Question outcomes chart",
+            subject="Question outcomes",
         ),
     ]

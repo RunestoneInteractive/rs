@@ -53,8 +53,13 @@ body {
     margin: 0.5rem 0;
 }
 
-.dash-table-view {
+.dash-table-scroll {
     overflow-x: auto;
+}
+
+.dash-table-scroll:focus-visible {
+    outline: 2px solid var(--rs-color-primary, #0056b3);
+    outline-offset: 2px;
 }
 
 .dash-outcome-table {
