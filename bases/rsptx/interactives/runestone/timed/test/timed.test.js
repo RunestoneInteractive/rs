@@ -42,7 +42,7 @@ async function startExam(exam) {
 }
 
 const isHidden = (el) => el.classList.contains("timed-hidden");
-const qnums = () => [...document.querySelectorAll("ul#pageNums > ul > li")];
+const qnums = () => [...document.querySelectorAll("#pageNums > ul > li")];
 
 let logSpy;
 beforeEach(() => {
@@ -78,10 +78,15 @@ describe("construction", () => {
         expect(isHidden(exam.timedDiv)).toBe(true);
         expect(isHidden(exam.finishButton)).toBe(true);
         expect(isHidden(exam.scoreDiv)).toBe(true);
+        // warning region exists (empty) before the exam starts
+        expect(exam.warningDiv.textContent).toBe("");
+        expect(exam.warningDiv.classList.contains("examwarning")).toBe(false);
         expect(qnums().length).toBe(2);
         expect(qnums()[0].classList.contains("active")).toBe(true);
         // Prev is disabled on the first question
         expect(exam.leftContainer.classList.contains("disabled")).toBe(true);
+        expect(exam.leftNavButton.disabled).toBe(true);
+        expect(exam.rightNavButton.disabled).toBe(false);
     });
 
     it("counts up when no time limit is given", async () => {
@@ -116,6 +121,13 @@ describe("starting the exam", () => {
         expect(
             exam.containerDiv.querySelector(".examwarning").textContent,
         ).toContain("Warning");
+        // the warning is an alert region placed above the timer
+        const warning = exam.containerDiv.querySelector(".examwarning");
+        expect(warning.getAttribute("role")).toBe("alert");
+        expect(
+            warning.compareDocumentPosition(exam.timerContainer) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
         // the first question is rendered into the switch area
         expect(exam.switchDiv.classList.contains("runestone")).toBe(true);
         expect(exam.switchDiv.querySelector("textarea")).not.toBe(null);
@@ -152,6 +164,23 @@ describe("navigation", () => {
         expect(exam.currentQuestionIndex).toBe(0);
     });
 
+    it("does not run past either end on rapid repeated clicks", async () => {
+        const exam = await makeTimed();
+        await startExam(exam);
+        // Both clicks pass the disabled check before the first one's
+        // awaited answer save finishes and disables Next.
+        exam.rightNavButton.click();
+        exam.rightNavButton.click();
+        await tick();
+        expect(exam.currentQuestionIndex).toBe(1);
+        expect(exam.rightNavButton.disabled).toBe(true);
+        exam.leftNavButton.click();
+        exam.leftNavButton.click();
+        await tick();
+        expect(exam.currentQuestionIndex).toBe(0);
+        expect(exam.leftNavButton.disabled).toBe(true);
+    });
+
     it("reveals the Finish button once every question has been visited", async () => {
         const exam = await makeTimed();
         await startExam(exam);
@@ -164,7 +193,7 @@ describe("navigation", () => {
     it("jumps directly via the numbered buttons", async () => {
         const exam = await makeTimed();
         await startExam(exam);
-        qnums()[1].querySelector("a").click();
+        qnums()[1].querySelector("button").click();
         await tick();
         expect(exam.currentQuestionIndex).toBe(1);
         expect(qnums()[1].classList.contains("active")).toBe(true);
@@ -203,6 +232,62 @@ describe("flagging", () => {
     });
 });
 
+describe("accessibility", () => {
+    const qbtn = (i) => qnums()[i].querySelector("button");
+    const status = (exam) => exam.srStatus.textContent;
+
+    it("labels numbered buttons and marks the current one", async () => {
+        const exam = await makeTimed();
+        await startExam(exam);
+        expect(qbtn(0).getAttribute("aria-label")).toBe("Question 1");
+        expect(qbtn(0).getAttribute("aria-current")).toBe("true");
+        expect(qbtn(1).hasAttribute("aria-current")).toBe(false);
+        qbtn(1).click();
+        await tick();
+        expect(qbtn(1).getAttribute("aria-current")).toBe("true");
+        expect(qbtn(0).hasAttribute("aria-current")).toBe(false);
+    });
+
+    it("truly disables Prev/Next and announces navigation", async () => {
+        const exam = await makeTimed();
+        await startExam(exam);
+        exam.rightNavButton.click();
+        await tick(60);
+        expect(exam.rightNavButton.disabled).toBe(true);
+        expect(exam.leftNavButton.disabled).toBe(false);
+        expect(status(exam)).toBe("Question 2 of 2");
+    });
+
+    it("announces flagging and exposes flagged state in labels", async () => {
+        const exam = await makeTimed();
+        await startExam(exam);
+        exam.flagButton.click();
+        await tick(60);
+        expect(status(exam)).toBe("Question 1 flagged");
+        expect(qbtn(0).getAttribute("aria-label")).toBe("Question 1, flagged");
+        exam.rightNavButton.click();
+        await tick(60);
+        exam.leftNavButton.click();
+        await tick(60);
+        expect(status(exam)).toBe("Question 1 of 2, flagged");
+        exam.flagButton.click();
+        await tick(60);
+        expect(status(exam)).toBe("Question 1 unflagged");
+        expect(qbtn(0).getAttribute("aria-label")).toBe("Question 1");
+    });
+
+    it("announces pause and resume", async () => {
+        const exam = await makeTimed();
+        await startExam(exam);
+        exam.pauseBtn.click();
+        await tick(60);
+        expect(status(exam)).toContain("Exam paused");
+        exam.pauseBtn.click();
+        await tick(60);
+        expect(status(exam)).toContain("Exam resumed");
+    });
+});
+
 describe("pausing", () => {
     it("hides the questions while paused and resumes cleanly", async () => {
         const exam = await makeTimed();
@@ -220,8 +305,61 @@ describe("pausing", () => {
 });
 
 describe("finishing", () => {
-    it("scores the exam, stores results, and thanks the student", async () => {
+    it("scores the exam and shows the results by default", async () => {
         const exam = await makeTimed();
+        expect(exam.showResults).toBe(true);
+        await startExam(exam);
+        exam.rightNavButton.click();
+        await tick();
+        exam.finishButton.click();
+        await tick(10);
+        expect(exam.scoreDiv.innerHTML).toContain("Num Correct: 0");
+        expect(exam.scoreDiv.innerHTML).toContain(
+            "Num Skipped: 2. Questions: 1, 2",
+        );
+        expect(exam.scoreDiv.innerHTML).toContain("Percent Correct: 0.00%");
+        expect(isHidden(exam.scoreDiv)).toBe(false);
+    });
+
+    it("shows only totals when feedback is off", async () => {
+        const exam = await makeTimed({
+            attrs: 'data-time="10" data-no-feedback',
+        });
+        expect(exam.showResults).toBe(true);
+        expect(exam.showFeedback).toBe(false);
+        await startExam(exam);
+        exam.rightNavButton.click();
+        await tick();
+        exam.finishButton.click();
+        await tick(10);
+        expect(exam.scoreDiv.innerHTML).toContain("Num Skipped: 2");
+        expect(exam.scoreDiv.innerHTML).toContain("Percent Correct: 0.00%");
+        // which questions were right or wrong is feedback, so not shown
+        expect(exam.scoreDiv.innerHTML).not.toContain("Questions:");
+        for (const li of qnums()) {
+            expect(li.classList.contains("skippedCount")).toBe(false);
+        }
+    });
+
+    it('hides the score when data-result="no"', async () => {
+        const exam = await makeTimed({
+            attrs: 'data-time="10" data-result="no"',
+        });
+        expect(exam.showResults).toBe(false);
+        await startExam(exam);
+        exam.rightNavButton.click();
+        await tick();
+        exam.finishButton.click();
+        await tick(10);
+        expect(exam.scoreDiv.innerHTML).toContain(
+            "Thank you for taking the exam",
+        );
+    });
+
+    it("scores the exam, stores results, and thanks the student", async () => {
+        const exam = await makeTimed({
+            attrs: 'data-time="10" data-no-result',
+        });
         await startExam(exam);
         exam.rightNavButton.click();
         await tick();
@@ -280,7 +418,7 @@ describe("an exam that was already taken", () => {
         );
         const exam = await makeTimed({
             id: "test_timed_2",
-            attrs: 'data-time="10"',
+            attrs: 'data-time="10" data-no-result',
         });
         expect(exam.taken).toBeTruthy();
         expect(exam.done).toBe(1);
@@ -289,6 +427,27 @@ describe("an exam that was already taken", () => {
         expect(isHidden(exam.startBtn)).toBe(true);
         expect(exam.scoreDiv.innerHTML).toContain("Thank you for taking");
         expect(exam.timerContainer.innerHTML).toBe("Time taken: 05:00");
+    });
+});
+
+describe("an exam that was already taken, with results shown", () => {
+    it("restores the stored score summary", async () => {
+        const key = `${eBookConfig.email}:${eBookConfig.course}:test_timed_3-given`;
+        localStorage.setItem(
+            key,
+            JSON.stringify({
+                answer: [1, "1", 0, "None", 1, "2", 300],
+                timestamp: new Date(),
+            }),
+        );
+        const exam = await makeTimed({
+            id: "test_timed_3",
+            attrs: 'data-time="10"',
+        });
+        await tick(10);
+        expect(exam.taken).toBeTruthy();
+        expect(exam.scoreDiv.innerHTML).toContain("Num Correct: 1");
+        expect(exam.scoreDiv.innerHTML).toContain("Percent Correct: 50.00%");
     });
 });
 

@@ -151,6 +151,10 @@ Do Assignment
             {% if assignment.nopause %}
                 data-no-pause
             {% endif %}
+            {# The end-of-exam summary counts questions all or nothing in the
+               browser, so it can disagree with the graded score. Keep it off
+               for assignments; book exams still honor PreTeXt results="yes". #}
+            data-no-result
             style="display: none;"
             >
             {% for q in questioninfo %}

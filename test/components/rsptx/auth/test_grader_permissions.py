@@ -35,7 +35,7 @@ async def _make_user(username: str):
             last_name="Grader",
             password="xxx",
             email=f"{username}@example.com",
-            course_name="overview",
+            course_name="PTXSB",
             course_id=1,
             donated=True,
             active=True,
@@ -69,7 +69,7 @@ async def _make_assignment(course_id: int, name: str):
 @pytest.fixture(scope="session")
 async def grader_permission_world(init_test_db):
     course = await fetch_course("test_course_1")
-    other_course = await fetch_course("overview")
+    other_course = await fetch_course("PTXSB")
     delegated = await _make_user("blind_grader_delegated")
     scoped = await _make_user("blind_grader_scoped")
     concurrent = await _make_user("blind_grader_concurrent")

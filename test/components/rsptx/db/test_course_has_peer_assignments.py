@@ -26,7 +26,7 @@ async def _make_course(course_name):
     await create_course(
         CoursesValidator(
             course_name=course_name,
-            base_course="overview",
+            base_course="PTXSB",
             term_start_date=datetime.date(2026, 8, 24),
             login_required=True,
             allow_pairs=False,

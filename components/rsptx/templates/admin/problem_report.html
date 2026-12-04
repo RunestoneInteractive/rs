@@ -16,7 +16,8 @@
             <a href="{{ issue_url }}" target="_blank" rel="noopener noreferrer">
                 View and track your report on GitHub
             </a>
-            <small class="text-muted d-block">Opens in a new tab. You can watch
+            {# Not .text-muted: its grey is under 4.5:1 on the green alert. #}
+            <small class="d-block">Opens in a new tab. You can watch
             the issue there for updates.</small>
         </p>
         {% endif %}
@@ -37,7 +38,9 @@
     </p>
 
     {% if errors %}
-    <div class="alert alert-danger">
+    {# Focused on load so keyboard and screen-reader users hear the errors
+       before anything else; the description's autofocus yields to it. #}
+    <div class="alert alert-danger" id="report_errors" tabindex="-1" autofocus>
         <ul class="mb-0">
         {% for e in errors %}<li>{{ e }}</li>{% endfor %}
         </ul>
@@ -49,12 +52,14 @@
             <div class="form-group col-md-6">
                 <label for="username">Your Username</label>
                 <input type="text" class="form-control" id="username" name="username"
+                       autocomplete="username"
                        value="{{ submitted.username }}"
                        {% if submitted.username %}readonly{% endif %}>
             </div>
             <div class="form-group col-md-6">
                 <label for="email">Your Email</label>
                 <input type="email" class="form-control" id="email" name="email"
+                       autocomplete="email"
                        value="{{ submitted.email }}"
                        {% if submitted.email %}readonly{% endif %}>
             </div>
@@ -70,15 +75,16 @@
             <label for="page">Page (where the problem is)</label>
             <input type="text" class="form-control" id="page" name="page"
                    placeholder="e.g. the address of the page you were reading"
+                   aria-describedby="page_help"
                    value="{{ submitted.page }}">
-            <small class="form-text text-muted">Prefilled from the page you came
+            <small class="form-text text-muted" id="page_help">Prefilled from the page you came
                 from. Edit it if the problem is somewhere else.</small>
         </div>
 
         <div class="form-group">
-            <label for="description">Describe the problem</label>
+            <label for="description">Describe the problem (required)</label>
             <textarea class="form-control" id="description" name="description" rows="6"
-                      required autofocus
+                      required {% if not errors %}autofocus{% endif %}
                       placeholder="What did you expect to happen, and what happened instead? Include anything you typed or clicked.  Include the full contents of any popup error messages.  If you know about the Javascript console look for errors there.">{{ submitted.description }}</textarea>
         </div>
 
@@ -91,23 +97,30 @@
             open the console log below, copy it, and paste it into the issue
             once GitHub opens.
         </div>
+        <!-- The warning above appears and disappears as the description is
+             typed.  This region announces only those transitions; making the
+             warning itself live would re-read it at every size change. -->
+        <div class="sr-only" id="console_log_announce" role="status"></div>
 
         <details class="form-group" id="console_log_group" hidden>
-            <summary>Browser console log (collected automatically)<span id="console_log_size"></span></summary>
-            <small class="form-text text-muted">Recent console messages and
+            <summary id="console_log_summary">Browser console log (collected automatically)<span id="console_log_size"></span></summary>
+            <small class="form-text text-muted" id="console_log_help">Recent console messages and
                 errors from your browser. They help us diagnose the problem, but
                 you're welcome to review, edit, or clear this before submitting.</small>
             <textarea class="form-control mt-2" id="console_log" name="console_log" rows="8"
+                      aria-labelledby="console_log_summary"
+                      aria-describedby="console_log_help"
                       placeholder="(no console output was captured)">{{ submitted.console_log }}</textarea>
         </details>
 
         <div class="form-group">
             <button type="submit" class="btn btn-rs-primary">Submit Report</button>
             <button type="submit" class="btn btn-rs-secondary mt-3"
-                    formaction="/admin/problem/report/github" formtarget="_blank">
+                    formaction="/admin/problem/report/github" formtarget="_blank"
+                    aria-describedby="github_help">
                 File it on GitHub as me
             </button>
-            <small class="form-text text-muted">
+            <small class="form-text text-muted" id="github_help">
                 Have a GitHub account? The second button opens GitHub in a new
                 tab with this report already filled in. Because the issue is
                 filed under your own account, you'll be notified when we reply
@@ -144,6 +157,8 @@
                 var size = document.getElementById("console_log_size");
                 var warning = document.getElementById("console_log_too_long");
                 var over = document.getElementById("console_log_over");
+                var announce = document.getElementById("console_log_announce");
+                var wasOver = null;
                 var desc = document.getElementById("description");
                 var budget = {{ log_budget|default(0, true)|int }};
                 var descAtLoad = desc ? desc.value : "";
@@ -172,7 +187,16 @@
                         ? encodedLen(desc.value) - encodedLen(descAtLoad)
                         : 0);
                     var excess = encodedLen(field.value) - room;
-                    warning.hidden = excess <= 0;
+                    var isOver = excess > 0;
+                    // Announce only when the warning appears or disappears
+                    // after load. On load it is read in its place on the page.
+                    if (announce && wasOver !== null && isOver !== wasOver) {
+                        announce.textContent = isOver
+                            ? "The console log is now too long for the File it on GitHub as me link. See the warning above the console log."
+                            : "The console log now fits in the File it on GitHub as me link.";
+                    }
+                    wasOver = isOver;
+                    warning.hidden = !isOver;
                     if (over) {
                         over.textContent = excess > 0
                             ? "about " + Math.ceil(excess / 100) * 100 + " characters"

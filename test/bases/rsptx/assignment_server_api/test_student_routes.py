@@ -4,7 +4,7 @@ server (``GET /student/studentreport``), plus a unit test for the
 ``_build_chapter_progress`` helper that ports the legacy dashboard's
 book-completion logic.
 
-The seeded test DB has ``testuser1`` in the ``overview`` course with no
+The seeded test DB has ``testuser1`` in the ``PTXSB`` course with no
 chapters, assignments, or activity, so the functional tests exercise the
 rendering / download paths against an empty report. The unit test covers the
 status-rollup logic directly with lightweight fake objects.
@@ -253,7 +253,7 @@ async def test_do_assignment_wrong_course_redirects(auth_student_client):
 
     user = await fetch_user("testuser1")
     other_course = (
-        "test_course_1" if user.course_name != "test_course_1" else "overview"
+        "test_course_1" if user.course_name != "test_course_1" else "PTXSB"
     )
     assignment = await _scratch_assignment_in(other_course, "wrong_course_test")
 
@@ -273,7 +273,10 @@ async def test_do_assignment_wrong_course_redirects(auth_student_client):
 
 @asyncio_session
 async def test_do_assignment_own_course_not_redirected(auth_student_client):
-    """The guard must not fire for an assignment in the student's own course."""
+    """The guard must not fire for an assignment in the student's own course.
+
+    The page renders the student's base book, so BOOK_PATH must hold a built
+    PTXSB (the seeded user's course)."""
     from rsptx.db.crud import fetch_user
 
     user = await fetch_user("testuser1")
@@ -283,6 +286,7 @@ async def test_do_assignment_own_course_not_redirected(auth_student_client):
         f"/student/doAssignment?assignment_id={assignment.id}"
     )
 
+    assert resp.status_code == 200
     assert "my_courses" not in resp.headers.get("location", "")
 
 

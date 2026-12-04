@@ -25,7 +25,7 @@ from rsptx.db.crud import (  # noqa: E402
 
 MY_COURSES_URL = "/auth/my_courses"
 SWITCH_URL = "/auth/my_courses/switch"
-HOME_COURSE = "overview"
+HOME_COURSE = "PTXSB"
 ASSIGNMENT_LINK = "/assignment/student/doAssignment?assignment_id=42"
 
 
@@ -62,7 +62,7 @@ async def enrolled_student(student_user):
 
 @pytest_asyncio.fixture(autouse=True)
 async def restore_active_course(student_user):
-    """Put testuser1 back in ``overview``; the rest of the suite expects them there."""
+    """Put testuser1 back in ``PTXSB``; the rest of the suite expects them there."""
     yield
     course = await fetch_course(HOME_COURSE)
     await update_user(

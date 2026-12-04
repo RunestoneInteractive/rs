@@ -18,7 +18,7 @@ const LOGIN_PATH = "/runestone/default/user/login";
 const DO_ASSIGNMENT_PATH = "/assignment/student/doAssignment";
 
 const STUDENT_SETUP_HINT =
-  "Create testuser2..testuser4 with password 'xxx' and enroll them in the 'overview' " +
+  "Create testuser2..testuser4 with password 'xxx' and enroll them in the 'PTXSB' " +
   "course (see e2e/README.md, section 'Cycle students').";
 
 const extractFormkey = (html: string): string => {
