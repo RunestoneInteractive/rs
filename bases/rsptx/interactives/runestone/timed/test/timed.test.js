@@ -314,9 +314,31 @@ describe("finishing", () => {
         exam.finishButton.click();
         await tick(10);
         expect(exam.scoreDiv.innerHTML).toContain("Num Correct: 0");
-        expect(exam.scoreDiv.innerHTML).toContain("Num Skipped: 2");
+        expect(exam.scoreDiv.innerHTML).toContain(
+            "Num Skipped: 2. Questions: 1, 2",
+        );
         expect(exam.scoreDiv.innerHTML).toContain("Percent Correct: 0.00%");
         expect(isHidden(exam.scoreDiv)).toBe(false);
+    });
+
+    it("shows only totals when feedback is off", async () => {
+        const exam = await makeTimed({
+            attrs: 'data-time="10" data-no-feedback',
+        });
+        expect(exam.showResults).toBe(true);
+        expect(exam.showFeedback).toBe(false);
+        await startExam(exam);
+        exam.rightNavButton.click();
+        await tick();
+        exam.finishButton.click();
+        await tick(10);
+        expect(exam.scoreDiv.innerHTML).toContain("Num Skipped: 2");
+        expect(exam.scoreDiv.innerHTML).toContain("Percent Correct: 0.00%");
+        // which questions were right or wrong is feedback, so not shown
+        expect(exam.scoreDiv.innerHTML).not.toContain("Questions:");
+        for (const li of qnums()) {
+            expect(li.classList.contains("skippedCount")).toBe(false);
+        }
     });
 
     it('hides the score when data-result="no"', async () => {

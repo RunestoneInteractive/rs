@@ -1353,32 +1353,26 @@ export default class Timed extends RunestoneBase {
         // works by CSS source order).
         this.scoreDiv.classList.remove("timed-hidden");
         if (this.showResults) {
-            var scoreString = "";
-            var numQuestions;
-            var percentCorrect;
-            // if we have some information
-            if (
-                this.correctStr.length > 0 ||
-                this.incorrectStr.length > 0 ||
-                this.skippedStr.length > 0
-            ) {
-                scoreString = `Num Correct: ${this.score}. Questions: ${this.correctStr}<br>Num Wrong: ${this.incorrect}. Questions: ${this.incorrectStr}<br>Num Skipped: ${this.skipped}. Questions: ${this.skippedStr}<br>`;
-                numQuestions = this.score + this.incorrect + this.skipped;
-                percentCorrect = (this.score / numQuestions) * 100;
-                scoreString +=
-                    "Percent Correct: " + percentCorrect.toFixed(2) + "%";
-                this.scoreDiv.innerHTML = scoreString;
-                this.scoreDiv.classList.add("timed-visible");
-            } else {
-                scoreString = `Num Correct: ${this.score}<br>Num Wrong: ${this.incorrect}<br>Num Skipped: ${this.skipped}<br>`;
-                numQuestions = this.score + this.incorrect + this.skipped;
-                percentCorrect = (this.score / numQuestions) * 100;
-                scoreString +=
-                    "Percent Correct: " + percentCorrect.toFixed(2) + "%";
-                this.scoreDiv.innerHTML = scoreString;
-                this.scoreDiv.classList.add("timed-visible");
+            // Which questions were right or wrong is per-question feedback:
+            // list and highlight them only when feedback is on. Otherwise
+            // show just the totals.
+            const listQuestions =
+                this.showFeedback &&
+                (this.correctStr.length > 0 ||
+                    this.incorrectStr.length > 0 ||
+                    this.skippedStr.length > 0);
+            const which = (str) => (listQuestions ? `. Questions: ${str}` : "");
+            const numQuestions = this.score + this.incorrect + this.skipped;
+            const percentCorrect = (this.score / numQuestions) * 100;
+            this.scoreDiv.innerHTML =
+                `Num Correct: ${this.score}${which(this.correctStr)}<br>` +
+                `Num Wrong: ${this.incorrect}${which(this.incorrectStr)}<br>` +
+                `Num Skipped: ${this.skipped}${which(this.skippedStr)}<br>` +
+                `Percent Correct: ${percentCorrect.toFixed(2)}%`;
+            this.scoreDiv.classList.add("timed-visible");
+            if (this.showFeedback) {
+                this.highlightNumberedList();
             }
-            this.highlightNumberedList();
         } else {
             this.scoreDiv.innerHTML =
                 "Thank you for taking the exam.  Your answers have been recorded.";
