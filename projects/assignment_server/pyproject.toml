@@ -16,6 +16,7 @@ dependencies = [
     "async-timeout>=4.0.0,<5",
     "celery[redis]>=5.0.0,<6",
     "fastapi>=0.162.0,<0.163",
+    "opentelemetry-api>=1.44.0,<1.46",  # 1.46 made get_logger args keyword-only; fastapi 0.162.x passes them positionally
     "uvicorn[standard]>=0.27.0,<0.28",
     "gunicorn>=23.0.0,<24 ; sys_platform != 'win32'",
     "Jinja2>=3.1.6,<4",
