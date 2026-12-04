@@ -24,6 +24,7 @@ from dash import (
 from dash.exceptions import PreventUpdate
 
 from rsptx.dash_server_api.auth import current_context, sign_course, verify_course
+from rsptx.dash_server_api.controls import dropdown_field
 from rsptx.dash_server_api.db import engine
 from rsptx.dash_server_api.figures import (
     chart_block,
@@ -75,31 +76,23 @@ def layout(chapter=None, subchapter=None, **kwargs):
             dcc.Store(id="qo-request"),
             html.Div(
                 [
-                    html.Div(
-                        [
-                            html.Label("Chapter", htmlFor="qo-chapter"),
-                            dcc.Dropdown(
-                                id="qo-chapter",
-                                options=chapters,
-                                value=chapter,
-                                placeholder="Choose a chapter",
-                                clearable=False,
-                            ),
-                        ],
-                        className="dash-field",
+                    dropdown_field(
+                        "qo-chapter",
+                        "Chapter",
+                        "chapter",
+                        options=chapters,
+                        value=chapter,
+                        placeholder="Choose a chapter",
+                        clearable=False,
                     ),
-                    html.Div(
-                        [
-                            html.Label("Section", htmlFor="qo-subchapter"),
-                            dcc.Dropdown(
-                                id="qo-subchapter",
-                                options=subchapters,
-                                value=subchapter,
-                                placeholder="Choose a section",
-                                clearable=False,
-                            ),
-                        ],
-                        className="dash-field",
+                    dropdown_field(
+                        "qo-subchapter",
+                        "Section",
+                        "section",
+                        options=subchapters,
+                        value=subchapter,
+                        placeholder="Choose a section",
+                        clearable=False,
                     ),
                     html.Div(
                         [
@@ -148,6 +141,13 @@ dash.clientside_callback(
     ClientsideFunction(namespace="rs", function_name="updatedAt"),
     Output("qo-updated", "children"),
     Input("qo-results", "children"),
+)
+
+dash.clientside_callback(
+    ClientsideFunction(namespace="rs", function_name="announceResults"),
+    Output("qo-status", "children", allow_duplicate=True),
+    Input("qo-results", "children"),
+    prevent_initial_call=True,
 )
 
 
@@ -210,5 +210,9 @@ def build_chart(request, course_token):
             f"{students} student{'s' if students != 1 else ''} enrolled",
             className="dash-summary",
         ),
-        *chart_block(outcome_figure(outcomes), outcome_table(outcomes)),
+        *chart_block(
+            outcome_figure(outcomes),
+            outcome_table(outcomes),
+            name="Question outcomes chart",
+        ),
     ]

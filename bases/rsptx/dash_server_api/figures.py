@@ -148,6 +148,9 @@ def _stacked_figure(frame, buckets, labels, colors, details, headline) -> go.Fig
         paper_bgcolor=SURFACE,
         font=dict(color=INK, size=13),
         uniformtext=dict(mode="hide", minsize=11),
+        # Plotly hides the legend when there is one trace, which would leave
+        # an all-gray chart with nothing saying what gray means.
+        showlegend=True,
         legend=dict(
             orientation="h",
             yanchor="bottom",
@@ -260,15 +263,29 @@ def outcome_table(outcomes) -> html.Table:
     )
 
 
-def chart_block(figure, table, heading=None) -> list:
-    """A chart with its table view beneath it, under an optional heading."""
+def chart_block(figure, table, heading=None, name=None) -> list:
+    """A chart with its table view beneath it, under an optional heading.
+
+    :param name: what screen readers call the chart; defaults to
+        "<heading> chart".
+    """
     block = [] if heading is None else [html.H2(heading, className="dash-section")]
+    name = name or f"{heading} chart"
     return block + [
-        dcc.Graph(
-            figure=figure,
-            # Zoom and pan are off, so the mode bar has nothing to offer and
-            # would sit on top of the legend.
-            config={"displayModeBar": False, "responsive": True},
+        # Plotly's SVG would be read as a jumble of tick labels, so screen
+        # readers get it as one image and the numbers from the table.
+        html.Div(
+            dcc.Graph(
+                figure=figure,
+                # Zoom and pan are off, so the mode bar has nothing to offer
+                # and would sit on top of the legend.
+                config={"displayModeBar": False, "responsive": True},
+            ),
+            role="img",
+            **{
+                "aria-label": f"{name}. The same numbers are in the table "
+                "below, under Show as a table."
+            },
         ),
         html.Details(
             [html.Summary("Show as a table"), table],

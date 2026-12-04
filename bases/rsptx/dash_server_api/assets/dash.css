@@ -41,8 +41,11 @@ body {
     margin-bottom: 0.25rem;
 }
 
-.dash-status:empty {
-    display: none;
+/* A live region: never display: none, even when empty.  Text arriving in a
+   region outside the accessibility tree is often not announced.  After a job
+   it holds only hidden text (see rs.announceResults in dash.js). */
+.dash-status {
+    margin: 0;
 }
 
 .dash-table-view summary {

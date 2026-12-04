@@ -8,7 +8,9 @@ from rsptx.dash_server_api.figures import (
     _axis_labels,
     _short_label,
     _student_tick_step,
+    chart_block,
     outcome_figure,
+    outcome_table,
 )
 from rsptx.question_outcomes import QuestionRef, classify
 
@@ -49,6 +51,7 @@ def test_figure_has_a_trace_per_bucket_in_use():
         "Tried (not auto-graded)",
         "Never tried",
     ]
+    assert fig.layout.showlegend
     # page order reads top to bottom
     assert fig.layout.yaxis.autorange == "reversed"
 
@@ -70,3 +73,27 @@ def test_small_class_gets_one_tick_per_student():
     )
     fig = outcome_figure(classify(questions, students, attempts))
     assert (fig.layout.xaxis.tick0, fig.layout.xaxis.dtick) == (0, 1)
+
+
+def _all_never_tried():
+    questions = [QuestionRef("a", "mchoice", "Q-1", True)]
+    attempts = pd.DataFrame(
+        [], columns=["sid", "div_id", "first_correct", "ever_correct"]
+    )
+    return classify(questions, ["s1", "s2"], attempts)
+
+
+def test_legend_shows_for_a_single_bucket():
+    fig = outcome_figure(_all_never_tried())
+    assert [t.name for t in fig.data] == ["Never tried"]
+    assert fig.layout.showlegend
+
+
+def test_chart_is_one_labelled_image():
+    outcomes = _all_never_tried()
+    heading, chart, table_view = chart_block(
+        outcome_figure(outcomes), outcome_table(outcomes), heading="Exercises"
+    )
+    props = chart.to_plotly_json()["props"]
+    assert props["role"] == "img"
+    assert props["aria-label"].startswith("Exercises chart.")
