@@ -2,7 +2,14 @@
 
 import pandas as pd
 
-from rsptx.dash_server_api.figures import _axis_labels, _short_label, outcome_figure
+import pytest
+
+from rsptx.dash_server_api.figures import (
+    _axis_labels,
+    _short_label,
+    _student_tick_step,
+    outcome_figure,
+)
 from rsptx.question_outcomes import QuestionRef, classify
 
 
@@ -44,3 +51,22 @@ def test_figure_has_a_trace_per_bucket_in_use():
     ]
     # page order reads top to bottom
     assert fig.layout.yaxis.autorange == "reversed"
+
+
+@pytest.mark.parametrize(
+    "top, step",
+    [(1, 1), (4, 1), (8, 1), (9, 2), (16, 2), (30, 5), (75, 10), (200, 50)],
+)
+def test_student_tick_step_is_a_whole_number(top, step):
+    assert _student_tick_step(top) == step
+
+
+def test_small_class_gets_one_tick_per_student():
+    questions = [QuestionRef("a", "mchoice", "Q-1", True)]
+    students = ["s1", "s2", "s3", "s4"]
+    attempts = pd.DataFrame(
+        [("s1", "a", True, True)],
+        columns=["sid", "div_id", "first_correct", "ever_correct"],
+    )
+    fig = outcome_figure(classify(questions, students, attempts))
+    assert (fig.layout.xaxis.tick0, fig.layout.xaxis.dtick) == (0, 1)

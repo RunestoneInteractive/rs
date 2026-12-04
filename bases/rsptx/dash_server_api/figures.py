@@ -8,6 +8,7 @@ returns and the reading chart the one from
 one -- a book page, an assignment -- draws it the same way.
 """
 
+import math
 import re
 
 import plotly.graph_objects as go
@@ -70,6 +71,18 @@ def _short_label(label: str) -> str:
     return label[: MAX_AXIS_LABEL - 1] + "…"
 
 
+def _student_tick_step(top: int, ticks: int = 8) -> int:
+    """A whole-number step for the student axis giving about ``ticks`` ticks.
+
+    Plotly's own choice for a small class is 0.5, and the axis's ``,d`` format
+    then prints every number twice: 0 1 1 2 2 ...  The step is 1, 2 or 5 times
+    a power of ten, as Plotly would choose, but never less than 1.
+    """
+    raw = max(top / ticks, 1)
+    power = 10 ** math.floor(math.log10(raw))
+    return next(m * power for m in (1, 2, 5, 10) if m * power >= raw)
+
+
 def _axis_labels(outcomes) -> list:
     """Short row labels, disambiguated by div_id where two would collide.
 
@@ -93,6 +106,7 @@ def _stacked_figure(frame, buckets, labels, colors, details, headline) -> go.Fig
     fig = go.Figure()
     axis_labels = _axis_labels(frame)
     total = frame["students"].clip(lower=1)
+    top = int(frame["students"].max() or 1)
     for bucket in buckets:
         counts = frame[bucket]
         if not counts.any():
@@ -148,7 +162,9 @@ def _stacked_figure(frame, buckets, labels, colors, details, headline) -> go.Fig
             gridcolor=GRID,
             gridwidth=1,
             zeroline=False,
-            range=[0, int(frame["students"].max() or 1)],
+            range=[0, top],
+            tick0=0,
+            dtick=_student_tick_step(top),
             tickformat=",d",
             fixedrange=True,
         ),
