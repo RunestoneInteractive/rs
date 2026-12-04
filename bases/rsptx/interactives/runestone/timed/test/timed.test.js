@@ -305,8 +305,39 @@ describe("pausing", () => {
 });
 
 describe("finishing", () => {
-    it("scores the exam, stores results, and thanks the student", async () => {
+    it("scores the exam and shows the results by default", async () => {
         const exam = await makeTimed();
+        expect(exam.showResults).toBe(true);
+        await startExam(exam);
+        exam.rightNavButton.click();
+        await tick();
+        exam.finishButton.click();
+        await tick(10);
+        expect(exam.scoreDiv.innerHTML).toContain("Num Correct: 0");
+        expect(exam.scoreDiv.innerHTML).toContain("Num Skipped: 2");
+        expect(exam.scoreDiv.innerHTML).toContain("Percent Correct: 0.00%");
+        expect(isHidden(exam.scoreDiv)).toBe(false);
+    });
+
+    it('hides the score when data-result="no"', async () => {
+        const exam = await makeTimed({
+            attrs: 'data-time="10" data-result="no"',
+        });
+        expect(exam.showResults).toBe(false);
+        await startExam(exam);
+        exam.rightNavButton.click();
+        await tick();
+        exam.finishButton.click();
+        await tick(10);
+        expect(exam.scoreDiv.innerHTML).toContain(
+            "Thank you for taking the exam",
+        );
+    });
+
+    it("scores the exam, stores results, and thanks the student", async () => {
+        const exam = await makeTimed({
+            attrs: 'data-time="10" data-no-result',
+        });
         await startExam(exam);
         exam.rightNavButton.click();
         await tick();
@@ -365,7 +396,7 @@ describe("an exam that was already taken", () => {
         );
         const exam = await makeTimed({
             id: "test_timed_2",
-            attrs: 'data-time="10"',
+            attrs: 'data-time="10" data-no-result',
         });
         expect(exam.taken).toBeTruthy();
         expect(exam.done).toBe(1);
@@ -374,6 +405,27 @@ describe("an exam that was already taken", () => {
         expect(isHidden(exam.startBtn)).toBe(true);
         expect(exam.scoreDiv.innerHTML).toContain("Thank you for taking");
         expect(exam.timerContainer.innerHTML).toBe("Time taken: 05:00");
+    });
+});
+
+describe("an exam that was already taken, with results shown", () => {
+    it("restores the stored score summary", async () => {
+        const key = `${eBookConfig.email}:${eBookConfig.course}:test_timed_3-given`;
+        localStorage.setItem(
+            key,
+            JSON.stringify({
+                answer: [1, "1", 0, "None", 1, "2", 300],
+                timestamp: new Date(),
+            }),
+        );
+        const exam = await makeTimed({
+            id: "test_timed_3",
+            attrs: 'data-time="10"',
+        });
+        await tick(10);
+        expect(exam.taken).toBeTruthy();
+        expect(exam.scoreDiv.innerHTML).toContain("Num Correct: 1");
+        expect(exam.scoreDiv.innerHTML).toContain("Percent Correct: 50.00%");
     });
 });
 

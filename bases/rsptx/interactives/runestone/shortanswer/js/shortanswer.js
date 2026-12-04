@@ -211,7 +211,7 @@ export default class ShortAnswer extends RunestoneBase {
     }
 
     async checkCurrentAnswer() {
-        let value = document.getElementById(this.divid + "_solution").value;
+        let value = this.jTextArea.value;
         this.renderMath(value);
         this.setLocalStorage({
             answer: value,
@@ -220,7 +220,7 @@ export default class ShortAnswer extends RunestoneBase {
     }
 
     async logCurrentAnswer(sid) {
-        let value = document.getElementById(this.divid + "_solution").value;
+        let value = this.jTextArea.value;
         this.renderMath(value);
         this.setLocalStorage({
             answer: value,
@@ -279,11 +279,8 @@ export default class ShortAnswer extends RunestoneBase {
                     localStorage.removeItem(this.localStorageKey());
                     return;
                 }
-                let solution = document.getElementById(
-                    this.divid + "_solution",
-                );
-                if (solution) {
-                    solution.value = answer;
+                if (this.jTextArea) {
+                    this.jTextArea.value = answer;
                 }
                 this.renderMath(answer);
             }

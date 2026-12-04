@@ -52,9 +52,15 @@ export default class Timed extends RunestoneBase {
                 this.showFeedback = false;
             }
         }
-        this.showResults = false;
-        if (this.origElem.hasAttribute("data-result")) {
+        // Results (the score summary) are shown by default. PreTeXt
+        // results="no" and RST :noresult: both emit data-no-result.
+        this.showResults = true;
+        if (this.origElem.hasAttribute("data-no-result")) {
             this.showResults = false;
+        }
+        if (this.origElem.hasAttribute("data-result")) {
+            this.showResults =
+                this.origElem.getAttribute("data-result") === "yes";
         }
         this.random = false;
         if (this.origElem.hasAttribute("data-random")) {
