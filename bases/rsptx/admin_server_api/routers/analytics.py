@@ -932,14 +932,11 @@ def _build_assignment_report(
     task_id: str,
     assignment_id: int,
     course_name: str,
-    tz_offset_hours: float,
 ) -> None:
     """Run in a BackgroundTask. Builds per-question stats for an assignment."""
     r = _get_redis()
     try:
-        data = _make_assignment_table(
-            engine, assignment_id, course_name, tz_offset_hours
-        )
+        data = _make_assignment_table(engine, assignment_id, course_name)
         _set_ao_task(
             r,
             task_id,
@@ -1006,11 +1003,28 @@ def _reading_interactions(
     )
 
 
+def _question_labels(questions: pd.DataFrame) -> list:
+    """What to call each question in the report, as the dash pages do.
+
+    A reading is named by its section ("Constant References"), an exercise by
+    its number in the book ("Exercise 2.12.2"); either falls back to the
+    question's name when the book has no better one.
+    """
+    labels = []
+    for row in questions.itertuples(index=False):
+        if row.reading_assignment == "T" or row.question_type == "page":
+            better = row.sub_chapter_name
+        else:
+            better = row.qnumber
+        better = better.strip() if isinstance(better, str) else ""
+        labels.append(better or row.div_id)
+    return labels
+
+
 def _make_assignment_table(
     engine,
     assignment_id: int,
     course_name: str,
-    tz_offset_hours: float,
 ) -> list:
     """
     Build the assignment overview pivot table.
@@ -1019,24 +1033,32 @@ def _make_assignment_table(
     Fixed stat columns: Question, Type, Points, Interactions, First, Last,
                         # Correct, # Incorrect, # Never Tried, Avg Score.
     Per-student columns: their score from question_grades (or blank if none).
-    """
-    tdoff = pd.Timedelta(hours=tz_offset_hours)
 
+    Every figure is over the enrolled students only -- the same people as the
+    student columns -- so instructors' own work doesn't count.  First and Last
+    are UTC instants; the page shows them on the reader's clock.
+    """
     # 1. Questions in this assignment
     questions = pd.read_sql_query(
         """
         SELECT q.id AS question_id, q.name AS div_id, q.question_type,
+               q.qnumber, sc.sub_chapter_name, aq.reading_assignment,
                aq.points, aq.sorting_priority
         FROM assignment_questions aq
         JOIN questions q ON q.id = aq.question_id
+        LEFT JOIN chapters c
+               ON c.course_id = q.base_course AND c.chapter_label = q.chapter
+        LEFT JOIN sub_chapters sc
+               ON sc.chapter_id = c.id AND sc.sub_chapter_label = q.subchapter
         WHERE aq.assignment_id = %(assignment_id)s
-        ORDER BY aq.sorting_priority
+        ORDER BY aq.sorting_priority, aq.id
         """,
         engine,
         params={"assignment_id": assignment_id},
     )
     if questions.empty:
         return []
+    questions["question_label"] = _question_labels(questions)
 
     div_ids = questions["div_id"].tolist()
 
@@ -1083,9 +1105,6 @@ def _make_assignment_table(
     readings = _reading_interactions(engine, course_name, reading_ids)
     if not readings.empty:
         interactions = pd.concat([interactions, readings], ignore_index=True)
-    if not interactions.empty:
-        interactions["first_interaction"] = interactions["first_interaction"] - tdoff
-        interactions["last_interaction"] = interactions["last_interaction"] - tdoff
 
     # 4. Per-question scores from question_grades (use grades table as primary source)
     scores = pd.read_sql_query(
@@ -1098,6 +1117,13 @@ def _make_assignment_table(
         engine,
         params={"course_name": course_name, "div_ids": div_ids},
     )
+
+    # Instructors, and anyone else not enrolled as a student, have no column
+    # in the report; counting their work made "# Correct" disagree with the
+    # columns and "# Never Tried" too small.
+    students = set(enrolled["username"])
+    interactions = interactions[interactions["sid"].isin(students)]
+    scores = scores[scores["sid"].isin(students)]
 
     # 5. Class-wide stats per question
     if not interactions.empty:
@@ -1182,7 +1208,9 @@ def _make_assignment_table(
             score_pivot[label] = None
 
     # 7. Merge everything onto the questions frame
-    result = questions[["div_id", "question_type", "points", "sorting_priority"]].copy()
+    result = questions[
+        ["div_id", "question_label", "question_type", "points", "sorting_priority"]
+    ].copy()
     result = result.merge(int_stats, on="div_id", how="left")
     result = result.merge(
         score_stats[
@@ -1199,21 +1227,15 @@ def _make_assignment_table(
     result["n_never_tried"] = result["n_never_tried"].fillna(n_enrolled).astype(int)
     result["avg_score"] = result["avg_score"].fillna(0.0).round(2)
 
-    def _fmt_ts(x):
-        try:
-            return x.strftime("%Y-%m-%d %H:%M") if pd.notna(x) else ""
-        except Exception:
-            return ""
-
-    if "first_interaction" in result.columns:
-        result["first_interaction"] = result["first_interaction"].map(_fmt_ts)
-        result["last_interaction"] = result["last_interaction"].map(_fmt_ts)
+    # Stored as naive UTC.  Marked UTC, the JSON says so ("...Z").
+    for col in ("first_interaction", "last_interaction"):
+        result[col] = pd.to_datetime(result[col]).dt.tz_localize("UTC")
 
     result = result.sort_values("sorting_priority")
 
     result = result.rename(
         columns={
-            "div_id": "Question",
+            "question_label": "Question",
             "question_type": "Type",
             "points": "Points",
             "total_interactions": "Interactions",
@@ -1238,11 +1260,8 @@ def _make_assignment_table(
         "First",
         "Last",
     ]
-    student_cols = sorted(
-        [c for c in result.columns if c not in fixed_cols and c != "sorting_priority"],
-        key=lambda x: x.lower(),
-    )
-    result = result[[c for c in fixed_cols + student_cols if c in result.columns]]
+    student_cols = sorted(label_map.values(), key=lambda x: x.lower())
+    result = result[fixed_cols + student_cols]
 
     return json.loads(result.to_json(orient="records", date_format="iso"))
 
@@ -1438,7 +1457,6 @@ async def generate_assignmentoverview(
     background_tasks: BackgroundTasks,
     user=Depends(auth_manager),
     course=None,
-    RS_info: Optional[str] = Cookie(None),
 ):
     """Kick off a background report for the chosen assignment."""
     body = await request.json()
@@ -1449,13 +1467,6 @@ async def generate_assignmentoverview(
             detail="assignment_id is required",
         )
 
-    tz_offset_hours = 0.0
-    if RS_info:
-        try:
-            tz_offset_hours = float(json.loads(RS_info).get("tz_offset", 0))
-        except Exception:
-            rslogger.warning("Could not parse RS_info cookie for tz_offset")
-
     task_id = str(uuid.uuid4())
     await _aset_task(_ao_task_key(task_id), {"status": "pending"})
 
@@ -1464,7 +1475,6 @@ async def generate_assignmentoverview(
         task_id=task_id,
         assignment_id=int(assignment_id),
         course_name=course.course_name,
-        tz_offset_hours=tz_offset_hours,
     )
 
     rslogger.info(

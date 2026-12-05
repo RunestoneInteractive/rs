@@ -4,6 +4,10 @@
    column(s) pinned (the corner cells are pinned both ways).
    ============================================================ */
 .report-table {
+    /* Positioned, so that it is what the visually hidden text in its cells
+       is placed against.  Otherwise that text is placed against the page,
+       out where its column is, and the whole page scrolls sideways. */
+    position: relative;
     max-height: 560px;
     overflow: auto;
     border: 1px solid var(--rs-color-border);

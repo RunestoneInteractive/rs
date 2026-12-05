@@ -10,7 +10,8 @@
  *       headerLabel: (key) => text,   // header text; defaults to the key
  *       headerHref: (key) => url,     // link a column header; null for none
  *       cellClass: (key, value) => cls,  // extra class for a cell; null for none
- *       cellText: (key, value) => text,  // text shown for a cell; defaults to the value
+ *       cellText: (key, value) => text,  // what a cell shows, as text or a Node;
+ *                                     // defaults to the value
  *       pinnedColumns: 3,             // columns kept in view on the left; default 1
  *   });
  *
@@ -101,14 +102,17 @@
     // max-width (report_table.css) makes a long label wrap.  Table cells
     // themselves ignore max-width.
     function setText(cell, text, pinnable) {
-        if (!pinnable) {
-            cell.textContent = text;
-            return;
+        var target = cell;
+        if (pinnable) {
+            target = document.createElement("span");
+            target.className = "report-label";
+            cell.appendChild(target);
         }
-        var label = document.createElement("span");
-        label.className = "report-label";
-        label.textContent = text;
-        cell.appendChild(label);
+        if (text instanceof Node) {
+            target.appendChild(text);
+        } else {
+            target.textContent = text;
+        }
     }
 
     // The first column is pinned by CSS alone. Each further pinned column

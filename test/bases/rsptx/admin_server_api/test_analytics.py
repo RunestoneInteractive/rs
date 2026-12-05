@@ -318,3 +318,31 @@ def test_section_report_orders_exercises_within_a_section():
     assert records[0][ERIN] is None
     # UTC, and saying so: the page shows it on the reader's clock.
     assert records[1][ERIN] == "2026-12-05T10:53:47.826Z"
+
+
+def test_question_labels_name_readings_by_section_and_exercises_by_number():
+    """Readings get their section's title, exercises their book number, and
+    either falls back to the question's name."""
+    questions = pd.DataFrame(
+        {
+            "div_id": ["refs/const", "ex-2", "ex-3", "refs/vocab", "marked"],
+            "question_type": ["page", "parsonsprob", "mchoice", "page", "mchoice"],
+            "qnumber": [None, "Exercise 2.12.2 ", None, None, "Q1"],
+            "sub_chapter_name": [
+                "Constant References",
+                "Exercises",
+                "Exercises",
+                None,
+                "Reading Section",
+            ],
+            "reading_assignment": [None, "F", None, "T", "T"],
+        }
+    )
+
+    assert analytics._question_labels(questions) == [
+        "Constant References",
+        "Exercise 2.12.2",
+        "ex-3",
+        "refs/vocab",
+        "Reading Section",
+    ]
