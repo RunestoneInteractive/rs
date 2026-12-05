@@ -174,7 +174,6 @@ def _build_report(
     base_course: str,
     chapter: str,
     tablekind: str,
-    tz_offset_hours: float,
 ) -> None:
     """Run in a BackgroundTask. Writes result JSON to Redis."""
     r = _get_redis()
@@ -183,7 +182,7 @@ def _build_report(
             data = _make_correct_count(engine, course_name, base_course, chapter)
         else:
             data = _make_activity_table(
-                engine, course_name, base_course, chapter, tablekind, tz_offset_hours
+                engine, course_name, base_course, chapter, tablekind
             )
 
         _set_task(r, task_id, {"status": "complete", "data": data})
@@ -287,15 +286,96 @@ _DEFAULT_ACTIVITY_AGGREGATE = (
 )
 
 
+# Column names for the label columns of the chapter reports.  They are also
+# the CSV's headers.  subchapoverview.js pins them and links every other
+# column (a student) to the student's detail page.
+SECTION = "Section"
+ACTIVITIES = "Activities"
+EXERCISE = "Exercise"
+
+
+def _sections(engine, base_course: str, chapter: str) -> pd.DataFrame:
+    """The book's sections in reading order, each with its report label.
+
+    :return: ``chapter_label``, ``sub_chapter_label``, ``order`` and
+        ``Section``, e.g. "2.1 What Is a Computer?".
+    """
+    params = {"base_course": base_course}
+    ch_clause = _chapter_clause("chapters.chapter_label", chapter, params)
+    sections = pd.read_sql_query(
+        f"""
+        select chapter_num, sub_chapter_num, chapter_label, sub_chapter_label,
+               sub_chapter_name
+        from sub_chapters
+        join chapters on chapters.id = sub_chapters.chapter_id
+        where chapters.course_id = %(base_course)s {ch_clause}
+        order by chapter_num, sub_chapter_num
+        """,
+        engine,
+        params=params,
+    )
+    sections[SECTION] = [
+        f"{c}.{n} {name}"
+        for c, n, name in zip(
+            sections.chapter_num, sections.sub_chapter_num, sections.sub_chapter_name
+        )
+    ]
+    sections["order"] = range(len(sections))
+    return sections[["chapter_label", "sub_chapter_label", "order", SECTION]]
+
+
+def _section_report(
+    pt: pd.DataFrame, sections: pd.DataFrame, students: list, fill_value
+) -> pd.DataFrame:
+    """Lay a pivot of student work out over the book's sections.
+
+    :param pt: the pivot with ``chapter`` and ``subchapter`` (and maybe
+        ``div_id``) as columns and one column per student.
+    :param fill_value: for a student with no work in a section: 0 for counts,
+        None (a blank cell) for times.
+    :return: every section in reading order, including those nobody has
+        worked in.  Work in a section missing from the book's table of
+        contents is kept, labelled "chapter/subchapter", at the end.
+    """
+    report = sections.merge(
+        pt,
+        left_on=["chapter_label", "sub_chapter_label"],
+        right_on=["chapter", "subchapter"],
+        how="outer",
+    )
+    unlisted = report[SECTION].isna()
+    report.loc[unlisted, SECTION] = (
+        report.loc[unlisted, "chapter"] + "/" + report.loc[unlisted, "subchapter"]
+    )
+    report.loc[unlisted, "chapter_label"] = report.loc[unlisted, "chapter"]
+    report.loc[unlisted, "sub_chapter_label"] = report.loc[unlisted, "subchapter"]
+    report["order"] = report["order"].fillna(len(sections))
+    sort_by = ["order", "div_id"] if "div_id" in report.columns else ["order"]
+    report = report.sort_values(sort_by, kind="stable", na_position="first")
+    if fill_value is not None:
+        # The merge leaves NaN (and so floats) where a section has no work.
+        report[students] = (
+            report[students].astype("float64").fillna(fill_value).astype("int64")
+        )
+    return report.reset_index(drop=True)
+
+
+def _records(report: pd.DataFrame) -> list:
+    """The report as JSON-ready records; times become ISO 8601 UTC with a Z."""
+    return json.loads(report.to_json(orient="records", date_format="iso"))
+
+
 def _make_activity_table(
     engine,
     course_name: str,
     base_course: str,
     chapter: str,
     tablekind: str,
-    tz_offset_hours: float,
 ) -> list:
-    """Builds sccount / dividmin / dividmax pivot tables."""
+    """Builds sccount / dividmin / dividmax pivot tables.
+
+    Times are sent as UTC instants; the page shows them on the reader's clock.
+    """
     agg_expr, idxlist, is_timestamp = _ACTIVITY_AGGREGATES.get(
         tablekind, _DEFAULT_ACTIVITY_AGGREGATE
     )
@@ -307,8 +387,8 @@ def _make_activity_table(
     # subchapter per student.
     extra_group = ", ui.div_id" if "div_id" in idxlist else ""
 
-    # The student label, the LTI-anonymous filter and the timezone shift all used
-    # to be per-row pandas work over the raw click log. In SQL they cost nothing.
+    # The student label and the LTI-anonymous filter used to be per-row pandas
+    # work over the raw click log. In SQL they cost nothing.
     data = pd.read_sql_query(
         f"""
         select auth_user.last_name || ', ' || auth_user.first_name
@@ -333,9 +413,9 @@ def _make_activity_table(
         rslogger.warning(f"Empty dataframe for subchapoverview {course_name}/{chapter}")
         return []
 
-    # Vectorized, and over the aggregated frame rather than every click.
     if is_timestamp:
-        data["value"] = data["value"] - pd.Timedelta(hours=tz_offset_hours)
+        # Stored as naive UTC.  Marking them UTC makes the JSON say so ("Z").
+        data["value"] = data["value"].dt.tz_localize("UTC")
 
     # One row per (index, student) already, so "first" simply reshapes.
     pt = data.pivot_table(index=idxlist, values="value", columns="sid", aggfunc="first")
@@ -346,6 +426,7 @@ def _make_activity_table(
     # Students with no recorded activity produce no column in the pivot, which
     # made them vanish from the report entirely. Backfill them so the report
     # lists the whole roster. Counts get 0; timestamp tables get a blank cell.
+    fill_value = 0 if tablekind == "sccount" else None
     enrolled = _enrolled_students(engine, course_name)
     pt = _pad_with_enrolled(
         pt,
@@ -353,24 +434,17 @@ def _make_activity_table(
             _student_label(row.last_name, row.first_name, row.username)
             for row in enrolled.itertuples(index=False)
         ],
-        0 if tablekind == "sccount" else None,
+        fill_value,
+    )
+    students = list(pt.columns)
+
+    report = _section_report(
+        pt.reset_index(), _sections(engine, base_course, chapter), students, fill_value
     )
 
-    # Pull chapter/subchapter ordering info
-    cmap_params = {"base_course": base_course}
-    ch_join_clause = _chapter_clause("chapters.chapter_label", chapter, cmap_params)
-
-    cmap = pd.read_sql_query(
-        f"""
-        select chapter_num, sub_chapter_num, chapter_label, sub_chapter_label
-        from sub_chapters
-        join chapters on chapters.id = sub_chapters.chapter_id
-        where chapters.course_id = %(base_course)s {ch_join_clause}
-        order by chapter_num, sub_chapter_num
-        """,
-        engine,
-        params=cmap_params,
-    )
+    if tablekind != "sccount":
+        report[EXERCISE] = report["div_id"]
+        return _records(report[[SECTION, EXERCISE] + students])
 
     act_count = pd.read_sql_query(
         """
@@ -382,59 +456,15 @@ def _make_activity_table(
         engine,
         params={"base_course": base_course},
     )
-
-    if tablekind != "sccount":
-        pt = pt.reset_index(2)
-
-    mtbl = pt.merge(
-        cmap,
-        left_index=True,
-        right_on=["chapter_label", "sub_chapter_label"],
-        how="outer",
-    )
-    mtbl = mtbl.set_index(["chapter_num", "sub_chapter_num"]).sort_index().reset_index()
-
-    mtbl = mtbl.merge(
+    report = report.drop(columns=["chapter", "subchapter"]).merge(
         act_count,
         left_on=["chapter_label", "sub_chapter_label"],
         right_on=["chapter", "subchapter"],
         how="left",
     )
-
-    def _to_int(x):
-        try:
-            return int(x)
-        except (ValueError, TypeError):
-            return ""
-
-    if tablekind == "sccount":
-        mtbl["chapter_label"] = mtbl.apply(
-            lambda row: "{}.{} {}/{} ({})".format(
-                _to_int(row.chapter_num),
-                _to_int(row.sub_chapter_num),
-                row.chapter_label,
-                row.sub_chapter_label,
-                int(row.act_count - 1) if pd.notna(row.get("act_count")) else "?",
-            ),
-            axis=1,
-        )
-    else:
-        mtbl["chapter_label"] = mtbl.apply(
-            lambda row: "{}.{} {}/{}".format(
-                _to_int(row.chapter_num),
-                _to_int(row.sub_chapter_num),
-                row.chapter_label,
-                row.sub_chapter_label,
-            ),
-            axis=1,
-        )
-
-    # Keep chapter_label + student columns only
-    neworder = mtbl.columns.to_list()
-    neworder = neworder[-5:-4] + neworder[2:-5]
-    mtbl = mtbl[neworder]
-
-    return json.loads(mtbl.to_json(orient="records", date_format="iso"))
+    # The count includes the page itself.
+    report[ACTIVITIES] = (report["act_count"] - 1).astype("Int64")
+    return _records(report[[SECTION, ACTIVITIES] + students])
 
 
 def _make_correct_count(
@@ -460,9 +490,15 @@ def _make_correct_count(
         f" where course_name = %(course_name)s and correct = 'T')"
         for tbl in ANSWER_TABLES
     )
+    # Grouped by chapter as well as section: section labels such as
+    # "exercises" repeat from chapter to chapter.  Students are labelled as in
+    # the other reports.
     df = pd.read_sql_query(
         f"""
-        select subchapter as chapter_label, sid, count(*) as n
+        select d.chapter, d.subchapter,
+               auth_user.last_name || ', ' || auth_user.first_name
+                   || ' (' || d.sid || ')' as sid,
+               count(*) as n
         from (
             select distinct T.div_id, T.sid, T.percent,
                    questions.chapter, questions.subchapter
@@ -472,7 +508,8 @@ def _make_correct_count(
             join questions on T.div_id = questions.name
                           and questions.base_course = %(base_course)s {ch_clause}
         ) as d
-        group by 1, 2
+        join auth_user on auth_user.username = d.sid
+        group by 1, 2, 3
         """,
         engine,
         params=params,
@@ -481,28 +518,31 @@ def _make_correct_count(
     if df.empty:
         return []
 
-    # One row per (subchapter, student) already, so this only reshapes.
-    mtbl = df.pivot_table(
-        index="chapter_label",
+    # One row per (section, student) already, so this only reshapes.
+    pt = df.pivot_table(
+        index=["chapter", "subchapter"],
         columns="sid",
         values="n",
         aggfunc="sum",
         fill_value=0,
-    ).reset_index()
-    mtbl.sort_values("chapter_label", inplace=True)
+    )
 
     # Ensure all enrolled students appear (even those with 0 correct)
     enrolled = _enrolled_students(engine, course_name)
-    for username in enrolled["username"].tolist():
-        if username not in mtbl.columns:
-            mtbl[username] = 0
-
-    student_cols = sorted(
-        (col for col in mtbl.columns if col != "chapter_label"), key=lambda x: x.lower()
+    pt = _pad_with_enrolled(
+        pt,
+        [
+            _student_label(row.last_name, row.first_name, row.username)
+            for row in enrolled.itertuples(index=False)
+        ],
+        0,
     )
-    mtbl = mtbl[["chapter_label"] + student_cols]
+    students = list(pt.columns)
 
-    return json.loads(mtbl.to_json(orient="records", date_format="iso"))
+    report = _section_report(
+        pt.reset_index(), _sections(engine, base_course, chapter), students, 0
+    )
+    return _records(report[[SECTION] + students])
 
 
 # ---------------------------------------------------------------------------
@@ -790,26 +830,16 @@ async def generate_subchapoverview(
     background_tasks: BackgroundTasks,
     user=Depends(auth_manager),
     course=None,
-    RS_info: Optional[str] = Cookie(None),
 ):
     """
     Accept report parameters, store a 'pending' marker in Redis, and kick off
     the background report generation. Returns a task_id for polling.
 
-    Timezone offset is read from the RS_info cookie (field: tz_offset).
+    Times in the report are UTC; the page shows them on the reader's clock.
     """
     body = await request.json()
     chapter = body.get("chapter", "")
     tablekind = body.get("tablekind", "sccount")
-
-    # Read timezone offset from the RS_info cookie (set by the book server)
-    tz_offset_hours = 0.0
-    if RS_info:
-        try:
-            parsed_rs = json.loads(RS_info)
-            tz_offset_hours = float(parsed_rs.get("tz_offset", 0))
-        except Exception:
-            rslogger.warning("Could not parse RS_info cookie for tz_offset")
 
     if not chapter:
         raise HTTPException(
@@ -827,7 +857,6 @@ async def generate_subchapoverview(
         base_course=course.base_course,
         chapter=chapter,
         tablekind=tablekind,
-        tz_offset_hours=tz_offset_hours,
     )
 
     rslogger.info(

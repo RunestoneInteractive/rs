@@ -1,6 +1,6 @@
 {% extends "_base.html" %}
 
-{% block title %}Chapter Summary Report{% endblock %}
+{% block title %}Chapter Summary Report — Runestone Academy{% endblock %}
 
 {% block css %}
 <link href="/staticAssets/css/subchapoverview.css" rel="stylesheet" media="screen" />
@@ -33,8 +33,8 @@
         </select>
       </div>
 
-      <div class="control-group">
-        <label>Report Type</label>
+      <fieldset class="control-group">
+        <legend>Report Type</legend>
         <div class="radio-group">
           <label class="radio-label">
             <input type="radio" name="tablekind" value="sccount" checked />
@@ -53,33 +53,38 @@
             Last Visit
           </label>
         </div>
-      </div>
+      </fieldset>
 
       <div class="control-group control-group--action">
-        <button id="generate-btn" class="btn btn-primary btn-generate" onclick="generateReport()">
+        {# Not disabled while a report builds: that would drop the keyboard
+           user's focus to the top of the page.  See subchapoverview.js. #}
+        <button type="button" id="generate-btn" class="btn btn-primary btn-generate" onclick="generateReport()">
           Generate Report
         </button>
       </div>
     </div>
   </div>
 
+  {# Live regions: on the page, and empty, from the start, so that what is
+     written to them later is read out.  The spinner is for sighted users;
+     the announcer says the same things. #}
+  <p id="report-announcer" class="visually-hidden" role="status"></p>
+  <div id="error-area" role="alert"></div>
+
   <!-- Status / spinner -->
-  <div id="status-area" class="status-area" style="display:none;">
+  <div id="status-area" class="status-area" hidden>
     <div class="loading-container">
       <div class="spinner"></div>
       <span id="status-text">Building report&hellip;</span>
     </div>
   </div>
 
-  <!-- Error message -->
-  <div id="error-area" class="alert alert-danger" style="display:none;"></div>
-
   <!-- Results -->
   <div id="results-area" style="display:none;">
     <div class="results-toolbar">
       <span id="row-count" class="row-count"></span>
       <button id="csv-btn" class="btn btn-outline-secondary btn-sm" onclick="downloadCSV()">
-        <i class="ti ti-download"></i>
+        <i class="ti ti-download" aria-hidden="true"></i>
         Download CSV
       </button>
     </div>

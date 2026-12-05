@@ -10,10 +10,17 @@
  *       headerLabel: (key) => text,   // header text; defaults to the key
  *       headerHref: (key) => url,     // link a column header; null for none
  *       cellClass: (key, value) => cls,  // extra class for a cell; null for none
+ *       cellText: (key, value) => text,  // text shown for a cell; defaults to the value
  *       pinnedColumns: 3,             // columns kept in view on the left; default 1
  *   });
  *
  * Numeric cells are right-aligned. Values are always inserted as text.
+ * Header links open in a new tab, which screen readers are told.
+ *
+ * The first column is always pinned, and wraps rather than growing past
+ * about half the screen.  A further pinned column is left to scroll when
+ * pinning it would cover more than half the box: on a phone, a pinned
+ * column that wide would leave no room to see the rest.
  */
 
 (function () {
@@ -23,28 +30,37 @@
         opts = opts || {};
         var keys = Object.keys(data[0]);
 
+        var pinned = opts.pinnedColumns || 1;
+
         var table = document.createElement("table");
         if (opts.caption) {
             var caption = table.createCaption();
             caption.className = "sr-only";
             caption.textContent = opts.caption;
+            // aria-label names only an element with a role.
+            container.setAttribute("role", "region");
             container.setAttribute("aria-label", opts.caption);
         }
 
         var headRow = table.createTHead().insertRow();
-        keys.forEach(function (k) {
+        keys.forEach(function (k, i) {
             var th = document.createElement("th");
             th.scope = "col";
             var label = opts.headerLabel ? opts.headerLabel(k) : k;
             var href = opts.headerHref ? opts.headerHref(k) : null;
+            var target = th;
             if (href) {
-                var link = document.createElement("a");
-                link.href = href;
-                link.target = "_blank";
-                link.textContent = label;
-                th.appendChild(link);
-            } else {
-                th.textContent = label;
+                target = document.createElement("a");
+                target.href = href;
+                target.target = "_blank";
+                th.appendChild(target);
+            }
+            setText(target, label, i < pinned);
+            if (href) {
+                var note = document.createElement("span");
+                note.className = "sr-only";
+                note.textContent = " (opens in a new tab)";
+                target.appendChild(note);
             }
             headRow.appendChild(th);
         });
@@ -62,7 +78,12 @@
                 } else {
                     cell = row.insertCell();
                 }
-                cell.textContent = value === null || value === undefined ? "" : String(value);
+                var text = opts.cellText
+                    ? opts.cellText(k, value)
+                    : value === null || value === undefined
+                    ? ""
+                    : String(value);
+                setText(cell, text, i < pinned);
                 if (typeof value === "number") cell.classList.add("num");
                 var extra = opts.cellClass ? opts.cellClass(k, value) : null;
                 if (extra) cell.classList.add(extra);
@@ -73,16 +94,32 @@
         container.tabIndex = 0;
         container.classList.add("report-table");
         container.replaceChildren(table);
-        pinColumns(table, opts.pinnedColumns || 1);
+        pinColumns(container, table, pinned);
     };
+
+    // A cell that may be pinned holds its text in a .report-label, whose
+    // max-width (report_table.css) makes a long label wrap.  Table cells
+    // themselves ignore max-width.
+    function setText(cell, text, pinnable) {
+        if (!pinnable) {
+            cell.textContent = text;
+            return;
+        }
+        var label = document.createElement("span");
+        label.className = "report-label";
+        label.textContent = text;
+        cell.appendChild(label);
+    }
 
     // The first column is pinned by CSS alone. Each further pinned column
     // sits where the ones before it end, which is only known after layout.
-    function pinColumns(table, count) {
+    function pinColumns(container, table, count) {
         var left = 0;
         var headers = table.tHead.rows[0].cells;
+        var room = container.clientWidth / 2;
         for (var col = 1; col < count && col < headers.length; col++) {
             left += headers[col - 1].offsetWidth;
+            if (left + headers[col].offsetWidth > room) break;
             for (var r = 0; r < table.rows.length; r++) {
                 var cell = table.rows[r].cells[col];
                 cell.classList.add("pinned");

@@ -80,6 +80,19 @@
     z-index: 2;
 }
 
+/* The text of a cell that may be pinned.  It wraps rather than letting a
+   long section name pin a column wider than a phone screen.  The min-width
+   matters: a wide table squeezes its wrappable columns to their narrowest,
+   so without it they shrink to a word, or with overflow-wrap: anywhere to
+   a letter. */
+.report-table .report-label {
+    display: block;
+    min-width: min(12em, 30vw);
+    max-width: min(24em, 40vw);
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
 .report-table tbody tr:hover td,
 .report-table tbody tr:hover th {
     background: var(--rs-color-primary-background);
