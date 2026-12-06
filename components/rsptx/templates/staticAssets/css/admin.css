@@ -60,6 +60,9 @@
     margin: 0 0 5px 0;
     color: var(--rs-color-text-strong);
     font-size: 1.75rem;
+    /* Course names have no spaces to break at; at 320px wide the name
+       pushed the page out sideways. */
+    overflow-wrap: anywhere;
 }
 
 .course-info p {
@@ -183,6 +186,16 @@
     box-shadow: none;
 }
 
+/* Busy rather than disabled, so it keeps keyboard focus
+   (assessment_reset.js). */
+.danger-btn[aria-disabled="true"],
+.danger-btn[aria-disabled="true"]:hover {
+    background: var(--rs-color-secondary);
+    cursor: progress;
+    transform: none;
+    box-shadow: none;
+}
+
 /* ---------- Alerts ---------- */
 .alert {
     padding: 12px 15px;
@@ -254,11 +267,12 @@
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* Panel headings are h3s on most pages and h2s on add_instructor.html,
-   where the panels sit right under the page h1.  (lti_config.html's panel
-   h2s have their own, left-aligned rule.) */
+/* Panel headings are h3s on most pages and h2s on add_instructor.html and
+   assessment_reset.html, where the panels sit right under the page h1.
+   (lti_config.html's panel h2s have their own, left-aligned rule.) */
 .panel h3,
-.instructor-admin .panel h2 {
+.instructor-admin .panel h2,
+.assessment-reset .panel h2 {
     margin: 0 0 15px 0;
     color: var(--rs-color-text-strong);
     font-size: 1.4em;
@@ -396,8 +410,9 @@
     border-left: 4px solid #f39c12;
 }
 
-/* The plain box's title (assessment_reset.html) and the danger box's
-   subheadings (course_delete.html). */
+/* The plain box's title (an h2 on assessment_reset.html) and the danger
+   box's subheadings (course_delete.html). */
+.warning-box h2,
 .warning-box h3 {
     margin: 0 0 10px 0;
     color: var(--rs-color-warning-text);
@@ -713,6 +728,23 @@ tr.duplicate {
 .course-delete .danger-btn {
     margin-top: 20px;
     min-width: 250px;
+}
+
+/* ---------- Reset assessment (assessment_reset.html) ---------- */
+.assessment-reset .field-error {
+    margin: 8px 0 0;
+    color: var(--rs-color-danger-text);
+    font-weight: 600;
+}
+
+.assessment-reset .empty-note {
+    margin: 0;
+    color: var(--rs-color-text-subtle);
+}
+
+.assessment-reset .reset-progress,
+.assessment-reset .reset-message {
+    margin: 15px 0 0;
 }
 
 /* ---------- Create course (create_course.html) ---------- */

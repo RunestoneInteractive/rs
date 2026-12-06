@@ -1,11 +1,9 @@
 {% extends "admin/_admin_base.html" %}
 
-{% block title %}
-Assessment Reset
-{% endblock %}
+{% block title %}Reset Student Assessment — Runestone Academy{% endblock %}
 
 {% block content %}
-<div class="admin-page">
+<div class="admin-page assessment-reset">
     <a href="/admin/instructor/menu" class="back-link">Back to Instructor Dashboard</a>
 
     <div class="page-header">
@@ -18,7 +16,7 @@ Assessment Reset
     </div>
 
     <div class="warning-box">
-        <h3>⚠️ Important Warning</h3>
+        <h2><span aria-hidden="true">⚠️ </span>Important Warning</h2>
         <p>Resetting an assessment will permanently remove all of the student's progress for that assessment. The
             student will need to start over. This action cannot be undone. Use this feature only when a student needs to
             retake an exam due to technical issues or other exceptional circumstances.</p>
@@ -26,42 +24,53 @@ Assessment Reset
 
     <div class="panel-grid">
         <div class="panel">
-            <h3>Select Student</h3>
+            <h2>Select Student</h2>
+            {% if students %}
             <div class="select-container">
                 <label for="studentSelect">Choose a student to reset:</label>
                 <select id="studentSelect" class="form-select" size="8">
-                    <option value="">-- Select a Student --</option>
                     {% for student in students %}
                     <option value="{{ student.username }}">{{ student.last_name }}, {{ student.first_name }} ({{
                         student.username }})</option>
                     {% endfor %}
                 </select>
+                <p id="studentSelect-error" class="field-error" hidden></p>
             </div>
+            {% else %}
+            <p class="empty-note">This course has no students.</p>
+            {% endif %}
         </div>
 
         <div class="panel">
-            <h3>Select Assessment</h3>
+            <h2>Select Assessment</h2>
+            {% if assessments %}
             <div class="select-container">
                 <label for="assessmentSelect">Choose an assessment to reset:</label>
                 <select id="assessmentSelect" class="form-select" size="8">
-                    <option value="">-- Select an Assessment --</option>
                     {% for assessment in assessments %}
                     <option value="{{ assessment.name }}">{{ assessment.name }}{% if assessment.description %} - {{
                         assessment.description }}{% endif %}</option>
                     {% endfor %}
                 </select>
+                <p id="assessmentSelect-error" class="field-error" hidden></p>
             </div>
+            {% else %}
+            <p class="empty-note">This course has no timed assessments to reset.</p>
+            {% endif %}
         </div>
     </div>
 
+    {% if students and assessments %}
     <div class="action-panel">
-        <button id="resetBtn" class="danger-btn" onclick="performReset()" disabled>
+        <button type="button" id="resetBtn" class="danger-btn" onclick="performReset()">
             Reset Assessment
         </button>
-        <p class="hint-text">
-            Both a student and an assessment must be selected to enable the reset button.
-        </p>
+        {# Both are on the page, empty, from the start: screen readers
+           announce what is added to them later. #}
+        <div id="reset-status" role="status"></div>
+        <div id="reset-error" role="alert"></div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}
 
