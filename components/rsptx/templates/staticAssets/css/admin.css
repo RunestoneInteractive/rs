@@ -856,6 +856,13 @@ tr.duplicate {
     font-weight: 600;
 }
 
+/* The Instructions boxes' titles: h3s under the card's h2, at the size they
+   had as h5s. */
+.copy-assignments .alert h3 {
+    margin: 0 0 10px;
+    font-size: 1.25rem;
+}
+
 .copy-assignments .card-body {
     padding: 20px;
 }
@@ -886,6 +893,21 @@ tr.duplicate {
     color: #333;
 }
 
+/* Busy rather than disabled, so it keeps keyboard focus while a copy runs
+   (copy_assignments.js). */
+.copy-assignments .btn[aria-disabled="true"],
+.copy-assignments .btn[aria-disabled="true"]:hover {
+    background: var(--rs-color-text-faint);
+    border-color: var(--rs-color-text-faint);
+    color: var(--rs-color-white);
+    cursor: progress;
+}
+
+.copy-assignments .copy-progress,
+.copy-assignments .copy-result .alert {
+    margin: 15px 0 0;
+}
+
 /* The source-course picker. Scrolls rather than paginates: it is a shortlist to
    choose from, and searching is the way through a long one. */
 .copy-assignments .course-results {
@@ -896,18 +918,26 @@ tr.duplicate {
     border-radius: 6px;
 }
 
+/* The radio group, framed by .course-results rather than by itself. */
+.copy-assignments .course-results fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+/* One course: a label around its radio, so the whole row picks it.  Relative
+   so its screen-reader-only commas stay inside it rather than widening the
+   page. */
 .copy-assignments .course-row {
+    position: relative;
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 10px;
     width: 100%;
+    margin: 0;
     padding: 10px 14px;
-    background: none;
-    border: none;
     border-bottom: 1px solid #eee;
-    text-align: left;
-    font: inherit;
     cursor: pointer;
 }
 
@@ -915,26 +945,53 @@ tr.duplicate {
     border-bottom: none;
 }
 
+.copy-assignments .course-row input[type="radio"] {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0.2rem 0 0;
+    cursor: pointer;
+}
+
+.copy-assignments .course-row-body {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
 .copy-assignments .course-row:hover,
-.copy-assignments .course-row:focus-visible {
+.copy-assignments .course-row:has(input:focus-visible) {
     background: #f4f8ff;
 }
 
-.copy-assignments .course-row.selected {
+.copy-assignments .course-row:has(input:checked) {
     background: #e8f0fe;
     box-shadow: inset 3px 0 0 #1a73e8;
 }
 
+/* Course names often have no spaces to break at; without this a long one
+   ran past the row and made the list scroll sideways at 320px.  break-word
+   with a max-width, not `anywhere`: a flex item may shrink to its min-content
+   width, which `anywhere` makes one letter, so "fopp" broke to "fop / p"
+   beside its badges.  This way the badges wrap to the next line first, and a
+   name breaks only when it is wider than the whole row. */
 .copy-assignments .course-row-title {
+    max-width: 100%;
     font-weight: 600;
     color: #333;
+    overflow-wrap: break-word;
 }
 
 /* Pushed to its own line so the course name and its badges stay together. */
 .copy-assignments .course-row-meta {
     flex-basis: 100%;
+    max-width: 100%;
     font-size: 13px;
     color: #666;
+    overflow-wrap: break-word;
 }
 
 .copy-assignments .course-badge {
