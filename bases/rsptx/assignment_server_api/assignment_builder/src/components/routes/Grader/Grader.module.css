@@ -755,6 +755,21 @@
   }
 }
 
+/* Keep the three-pane layout on wide screens, but let the page scroll when
+   there is not enough vertical space to use the panes comfortably. */
+@media (min-width: 1101px) and (max-height: 800px) {
+  .graderShellFill {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .splitPane {
+    flex: 0 0 auto;
+    min-height: 36rem;
+  }
+}
+
 .submissionPane {
   display: flex;
   flex-direction: column;
