@@ -492,7 +492,7 @@ function fileTime(iso) {
     const time = document.createElement("time");
     time.setAttribute("datetime", iso);
     time.dataset.rsLocalize = "long";
-    time.textContent = iso;
+    time.textContent = new Date(iso).toLocaleString(undefined, TIME_STYLE);
     return time;
 }
 
