@@ -8,6 +8,7 @@ import pytest
 from rsptx.db.crud import (
     create_assignment,
     create_assignment_question,
+    create_course,
     create_question,
     create_user_course_entry,
     fetch_course,
@@ -18,6 +19,7 @@ from rsptx.db.crud import (
 from rsptx.db.models import (
     AssignmentQuestionValidator,
     AssignmentValidator,
+    CoursesValidator,
     QuestionValidator,
     ShortanswerAnswers,
 )
@@ -25,6 +27,31 @@ from rsptx.db.async_session import async_session
 from rsptx.response_helpers.core import canonical_utcnow
 
 pytestmark = pytest.mark.asyncio(loop_scope="session")
+
+OTHER_COURSE_NAME = "delegated_grader_other_course"
+
+
+async def _ensure_other_course():
+    course = await fetch_course(OTHER_COURSE_NAME)
+    if course:
+        return course
+
+    await create_course(
+        CoursesValidator(
+            course_name=OTHER_COURSE_NAME,
+            base_course="PTXSB",
+            term_start_date=datetime.date(2026, 1, 1),
+            login_required=False,
+            allow_pairs=False,
+            downloads_enabled=False,
+            courselevel="",
+            institution="Other University",
+            new_server=True,
+        )
+    )
+    course = await fetch_course(OTHER_COURSE_NAME)
+    assert course is not None
+    return course
 
 
 async def _make_assignment(*, blind_grading: bool, course_name: str = "test_course_1"):
@@ -130,9 +157,10 @@ async def test_delegated_grader_lists_only_blind_assignments_in_current_course(
 ):
     identified = await _make_assignment(blind_grading=False)
     blind = await _make_assignment(blind_grading=True)
+    other_course = await _ensure_other_course()
     other_course_blind = await _make_assignment(
         blind_grading=True,
-        course_name="overview",
+        course_name=other_course.course_name,
     )
 
     response = await auth_delegated_grader_client.get("/grader/assignments")
