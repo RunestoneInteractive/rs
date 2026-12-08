@@ -4,7 +4,7 @@ import {
   useGetGraderAnswersQuery,
   useGetGraderQuestionsQuery
 } from "@store/grader/grader.logic.api";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
 
 import { Icon } from "@/components/ui/Icon";
@@ -17,6 +17,7 @@ import { ShortcutsHelpDialog } from "./components/ShortcutsHelpDialog";
 import { useEnsureEbookConfigForGrader } from "./hooks/useEnsureEbookConfigForGrader";
 import { useGraderTour } from "./hooks/useGraderTour";
 import { usePlatform } from "./hooks/usePlatform";
+import { useTourFocusReturn } from "./hooks/useTourFocusReturn";
 import { getQuestionProgress } from "./state/graderSelectors";
 import { GraderTourProvider, useGraderTourContext } from "./tour/GraderTourContext";
 import { DEMO_ASSIGNMENTS, getDemoAnswersFor, getDemoQuestionsFor } from "./tour/graderDemoData";
@@ -73,6 +74,10 @@ const GraderShell: React.FC = () => {
     };
   }, [pageHeading]);
 
+  const takeTourButtonRef = useRef<HTMLButtonElement>(null);
+
+  useTourFocusReturn(isDemo, location.pathname, takeTourButtonRef);
+
   const [helpOpen, setHelpOpen] = useState(false);
 
   const shellClassName = questionId
@@ -98,6 +103,7 @@ const GraderShell: React.FC = () => {
             </Button>
           </Tooltip>
           <Button
+            ref={takeTourButtonRef}
             data-tour="grader-take-tour-btn"
             leftSection={<Icon name="question-circle" size={14} />}
             variant="light"
@@ -118,7 +124,11 @@ const GraderShell: React.FC = () => {
         questionId={questionId}
       />
 
-      <GraderPageSection heading={pageHeading} pathname={location.pathname}>
+      <GraderPageSection
+        heading={pageHeading}
+        pathname={location.pathname}
+        focusOnRouteChange={!isDemo}
+      >
         <Outlet />
       </GraderPageSection>
 
