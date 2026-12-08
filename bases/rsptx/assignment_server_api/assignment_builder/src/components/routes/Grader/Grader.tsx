@@ -15,6 +15,7 @@ import { GraderPageSection } from "./components/GraderPageSection";
 import { GraderSectionNav } from "./components/GraderSectionNav";
 import { ShortcutsHelpDialog } from "./components/ShortcutsHelpDialog";
 import { useEnsureEbookConfigForGrader } from "./hooks/useEnsureEbookConfigForGrader";
+import { useGraderPrefs } from "./hooks/useGraderPrefs";
 import { useGraderTour } from "./hooks/useGraderTour";
 import { usePlatform } from "./hooks/usePlatform";
 import { useTourFocusReturn } from "./hooks/useTourFocusReturn";
@@ -36,6 +37,7 @@ const GraderShell: React.FC = () => {
   const params = useParams();
   const location = useLocation();
   const platform = usePlatform();
+  const { prefs } = useGraderPrefs();
   const { data: realAssignments } = useGetAssignmentsQuery();
   const { isDemo } = useGraderTourContext();
   const assignments = isDemo ? DEMO_ASSIGNMENTS : realAssignments;
@@ -91,7 +93,12 @@ const GraderShell: React.FC = () => {
           <span className={styles.titleText}>Assignment grader</span>
         </h1>
         <div className={styles.headerActions}>
-          <Tooltip label="Press ? for shortcuts" position="bottom">
+          {/* "?" does nothing while single-key shortcuts are off. */}
+          <Tooltip
+            label="Press ? for shortcuts"
+            position="bottom"
+            disabled={!prefs.singleKeyShortcuts}
+          >
             <Button
               data-tour="grader-shortcuts-btn"
               leftSection={<Icon name="bolt" size={14} />}
