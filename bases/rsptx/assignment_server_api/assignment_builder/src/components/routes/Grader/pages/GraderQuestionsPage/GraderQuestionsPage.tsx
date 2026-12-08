@@ -2,7 +2,7 @@ import { Button, Center, Checkbox, Loader, Tooltip } from "@mantine/core";
 import { useGetGraderQuestionsQuery } from "@store/grader/grader.logic.api";
 import { ColumnDef, FilterFn } from "@tanstack/react-table";
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { DataGrid } from "@/components/ui/DataGrid";
 import { Icon } from "@/components/ui/Icon";
@@ -215,7 +215,16 @@ export const GraderQuestionsPage: React.FC = () => {
         header: "Name",
         filterFn: "includesString",
         meta: { filter: { variant: "text", placeholder: "Search name" } },
-        cell: ({ row }) => <span className={styles.cellName}>{row.original.name}</span>
+        // The row is clickable too, but only a link reaches keyboard and screen
+        // reader users.
+        cell: ({ row }) => (
+          <Link
+            to={`/grader/${id}/questions/${row.original.id}`}
+            className={`${styles.cellName} ${styles.rowLink}`}
+          >
+            {row.original.name}
+          </Link>
+        )
       },
       {
         accessorKey: "question_type",
@@ -330,7 +339,7 @@ export const GraderQuestionsPage: React.FC = () => {
         cell: () => <Icon name="angle-right" className={styles.cellLink} />
       }
     ],
-    [selectedQuestionIds, allQuestions, typeOptions]
+    [selectedQuestionIds, allQuestions, typeOptions, id]
   );
 
   if (!data && isLoading) {

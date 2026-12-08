@@ -1,4 +1,5 @@
 import type { GraderQuestionsResponse } from "@store/grader/grader.logic.api";
+import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fireEvent, renderWithMantine, screen, waitFor } from "@/test/renderWithMantine";
@@ -21,6 +22,16 @@ vi.mock("@store/grader/grader.logic.api", async (importOriginal) => {
 });
 
 vi.mock("react-router-dom", () => ({
+  // No router here: a plain anchor shows where the link goes.
+  Link: ({
+    to,
+    children,
+    ...props
+  }: { to: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
   useNavigate: () => mockNavigate,
   useParams: () => mockParams
 }));
@@ -76,6 +87,15 @@ describe("GraderQuestionsPage table pagination", () => {
     expect(screen.getByText("Question 11")).toBeInTheDocument();
     expect(screen.queryByText("Question 01")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Rows per page" })).toHaveValue("10");
+  });
+
+  it("links each question name to its grading page", () => {
+    renderWithMantine(<GraderQuestionsPage />);
+
+    expect(screen.getByRole("link", { name: "Question 01" })).toHaveAttribute(
+      "href",
+      "/grader/1/questions/1"
+    );
   });
 
   it("names the question selection column", () => {

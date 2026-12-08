@@ -401,6 +401,19 @@
 .cellLink {
   color: var(--rs-brand-600);
 }
+/* The name link in a clickable table row; the row's hover already marks it. */
+.rowLink {
+  color: inherit;
+  text-decoration: none;
+}
+.rowLink:hover {
+  text-decoration: underline;
+}
+.rowLink:focus-visible {
+  outline: 2px solid var(--rs-brand-500);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
 .studentNameCell {
   display: flex;
   flex-direction: column;
@@ -479,6 +492,14 @@
 }
 .dateFilterPopper {
   z-index: var(--rs-z-popover);
+}
+/* react-datepicker's own month arrows are #ccc, under the 3:1 a control needs. */
+.dateFilterCalendar :global(.react-datepicker__navigation-icon::before) {
+  border-color: var(--rs-text-muted);
+}
+.dateFilterCalendar
+  :global(.react-datepicker__navigation:hover .react-datepicker__navigation-icon::before) {
+  border-color: var(--rs-brand-600);
 }
 
 .chip {

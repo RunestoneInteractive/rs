@@ -4,7 +4,7 @@ import { ColumnDef, FilterFn } from "@tanstack/react-table";
 import React, { useMemo, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { DataGrid } from "@/components/ui/DataGrid";
 import { Icon } from "@/components/ui/Icon";
@@ -104,7 +104,11 @@ export const GraderAssignmentsPage: React.FC = () => {
         cell: ({ row }) => (
           <div className={styles.iconText}>
             <Icon name="file-edit" className={styles.metaIcon} />
-            {row.original.name}
+            {/* The row is clickable too, but only a link reaches keyboard and
+                screen reader users. */}
+            <Link to={`/grader/${row.original.id}`} className={styles.rowLink}>
+              {row.original.name}
+            </Link>
           </div>
         )
       },
@@ -142,12 +146,14 @@ export const GraderAssignmentsPage: React.FC = () => {
                   setDateRange(!from && !to ? null : [from, to]);
                 }}
                 isClearable
+                ariaLabelClose="Clear due date filter"
                 dateFormat="MMM d, yyyy"
                 placeholderText="Pick range"
                 customInput={<input aria-label="Filter by Due date" />}
                 className={styles.dateFilterInput}
                 wrapperClassName={styles.dateFilterWrapper}
                 popperClassName={styles.dateFilterPopper}
+                calendarClassName={styles.dateFilterCalendar}
                 portalId="root"
               />
             )
@@ -287,7 +293,14 @@ export const GraderAssignmentsPage: React.FC = () => {
             {a.description && <div className={styles.cardDescription}>{a.description}</div>}
             <div className={styles.metaRow}>
               <span>
-                <Icon name="calendar" size={14} /> <strong>{formatDate(a.duedate)}</strong>
+                <Icon name="calendar" size={14} />{" "}
+                {a.duedate ? (
+                  <>
+                    Due <strong>{formatDate(a.duedate)}</strong>
+                  </>
+                ) : (
+                  <strong>{formatDate(a.duedate)}</strong>
+                )}
               </span>
               <span>
                 <Icon name="star" size={14} /> <strong>{a.points ?? 0}</strong> pts
