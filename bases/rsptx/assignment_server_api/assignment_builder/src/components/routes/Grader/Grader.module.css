@@ -490,6 +490,10 @@
   line-height: 14px;
   padding: 0;
 }
+/* A wizard step's opening line takes focus only so a screen reader reads it. */
+.stepIntro:focus {
+  outline: none;
+}
 .dateFilterPopper {
   z-index: var(--rs-z-popover);
 }

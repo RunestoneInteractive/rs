@@ -217,7 +217,7 @@ test(
       await page.waitForURL(new RegExp(`/grader/${assignmentId}$`));
 
       const releaseInitial = await fetchReleased(page.request, assignmentId);
-      const toggle = page.getByRole("switch", { name: "Release grades to students" });
+      const toggle = page.getByRole("switch", { name: "Grades released" });
       const toggleControl = toggle.locator(
         "xpath=ancestor::*[contains(@class,'mantine-Switch-root')][1]"
       );

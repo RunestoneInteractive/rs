@@ -159,3 +159,29 @@ a {
 .ptx-runestone-container .selectedCell {
   background: var(--rs-info-bg);
 }
+
+/*
+ * Mantine draws an unchecked checkbox, radio or switch with a gray-3 or gray-4
+ * edge, about 1.5:1 on white, and WCAG asks 3:1 of what shows a control and
+ * its state. Mantine's styles sit in a cascade layer, so these win without
+ * raising specificity. Checked, disabled and error states keep their colors.
+ */
+:where([data-mantine-color-scheme="light"])
+  .mantine-Checkbox-input:not(:checked, :disabled, [data-indeterminate], [data-error]),
+:where([data-mantine-color-scheme="light"])
+  .mantine-Radio-radio:not(:checked, :disabled, [data-error]) {
+  border-color: var(--rs-text-muted);
+}
+
+:where([data-mantine-color-scheme="light"])
+  .mantine-Switch-input:not(:checked, :disabled, [data-disabled])
+  + .mantine-Switch-track {
+  --switch-bd: var(--rs-text-muted);
+}
+
+:where([data-mantine-color-scheme="light"])
+  .mantine-Switch-input:not(:checked, :disabled, [data-disabled])
+  + .mantine-Switch-track
+  .mantine-Switch-thumb {
+  --switch-thumb-bd: var(--rs-text-muted);
+}

@@ -83,10 +83,16 @@ export const ReleaseGradesControl: React.FC<ReleaseGradesControlProps> = ({
         <Switch
           size="sm"
           checked={released}
-          disabled={disabled || isLoading}
-          onChange={(e) => confirm(e.currentTarget.checked)}
-          label={released ? "Grades released" : "Grades hidden"}
-          aria-label="Release grades to students"
+          // Not disabled while saving: the dialog hands focus back to the
+          // switch as the save starts, and a disabled switch can't take it.
+          // A press during the save is ignored instead.
+          disabled={disabled}
+          onChange={(e) => {
+            if (!isLoading) confirm(e.currentTarget.checked);
+          }}
+          // One label for both states, read with the switch's on or off; the
+          // icon beside it shows which.
+          label="Grades released"
         />
       </div>
     </Tooltip>
