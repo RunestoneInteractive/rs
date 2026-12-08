@@ -1369,7 +1369,8 @@
   width: 6px;
   height: 6px;
   border-radius: var(--rs-radius-full);
-  background: var(--rs-warning);
+  /* The darker amber reaches the 3:1 contrast a meaningful mark needs. */
+  background: var(--rs-warning-text);
 }
 .manualTotalForm {
   min-width: 220px;

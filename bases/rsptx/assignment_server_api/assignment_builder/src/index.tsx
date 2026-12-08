@@ -21,7 +21,7 @@ import { store } from "@/store/store";
 
 import App from "./App.js";
 import reportWebVitals from "./reportWebVitals";
-import { mantineTheme } from "./theme/mantineTheme";
+import { mantineCssVariablesResolver, mantineTheme } from "./theme/mantineTheme";
 
 /**
  * @description This is the main function that is called when the page is loaded.
@@ -40,7 +40,11 @@ const main = () => {
 
   root.render(
     <Provider store={store}>
-      <MantineProvider theme={mantineTheme} defaultColorScheme="light">
+      <MantineProvider
+        theme={mantineTheme}
+        cssVariablesResolver={mantineCssVariablesResolver}
+        defaultColorScheme="light"
+      >
         <ModalsProvider>
           <Notifications position="bottom-right" autoClose={4000} transitionDuration={320} />
           <App />

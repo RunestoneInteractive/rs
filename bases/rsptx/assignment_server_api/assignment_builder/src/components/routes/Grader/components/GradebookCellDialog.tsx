@@ -102,7 +102,10 @@ export const GradebookCellDialog: React.FC<GradebookCellDialogProps> = ({
     setRegradeReport(null);
   }, [assignment?.id, student?.sid, opened]);
 
-  if (!assignment || !student) return null;
+  // Until a cell is picked the modal is mounted closed and empty, as the same
+  // Modal element the full return renders. Mantine records the focused button
+  // only when a mounted modal opens, and hands focus back to it on close.
+  if (!assignment || !student) return <Modal opened={false} onClose={onClose} />;
 
   const questions = data?.questions ?? [];
   // Prefer the freshly fetched total: a regrade may have moved it since the

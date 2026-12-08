@@ -4,7 +4,7 @@ import {
   useGetGraderAnswersQuery,
   useGetGraderQuestionsQuery
 } from "@store/grader/grader.logic.api";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
 
 import { Icon } from "@/components/ui/Icon";
@@ -61,6 +61,17 @@ const GraderShell: React.FC = () => {
     : questionId
       ? questionMeta?.name || `Question #${questionId}`
       : assignment?.name || "Assignments";
+
+  // The server's page title is shared by every screen of this app, so each
+  // grader page names itself in the browser tab.
+  useEffect(() => {
+    const previousTitle = document.title;
+
+    document.title = `${pageHeading} — Assignment grader`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [pageHeading]);
 
   const [helpOpen, setHelpOpen] = useState(false);
 

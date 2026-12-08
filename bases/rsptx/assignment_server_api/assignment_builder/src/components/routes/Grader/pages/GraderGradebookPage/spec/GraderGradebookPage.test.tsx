@@ -2,7 +2,7 @@ import type { GradebookResponse } from "@store/grader/grader.logic.api";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { act, renderWithMantine, screen, within } from "@/test/renderWithMantine";
 
 import { GraderGradebookPage } from "../GraderGradebookPage";
 
@@ -68,6 +68,8 @@ const matrix: GradebookResponse = {
   // percent default gets its own test below.
   show_points: true
 };
+
+const quizHeader = () => screen.getByRole("columnheader", { name: /^Quiz 1/ });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -148,8 +150,49 @@ describe("GraderGradebookPage", () => {
     expect(table.getByText("Turing, Alan")).toBeInTheDocument();
     // The natural name still drives the per-cell label, which reads as prose.
     expect(
-      table.getByRole("button", { name: "Show details for Ada Lovelace on Quiz 1" })
+      table.getByRole("button", { name: "8, Ada Lovelace, Quiz 1, show details" })
     ).toBeInTheDocument();
+  });
+
+  it("names each grade button by the score it shows, then whose it is", () => {
+    mockUseGetGradebookQuery.mockReturnValue({
+      data: {
+        ...matrix,
+        cells: matrix.cells.map((cell) =>
+          cell.sid === "s1" && cell.assignment_id === 2 ? { ...cell, manual_total: true } : cell
+        )
+      },
+      isLoading: false
+    });
+    renderWithMantine(<GraderGradebookPage />);
+
+    const table = within(screen.getByRole("table", { name: "Gradebook" }));
+
+    expect(
+      table.getByRole("button", { name: "6, Alan Turing, Quiz 1, show details" })
+    ).toHaveTextContent("6");
+    // An empty cell shows a dash, which a screen reader would not say usefully.
+    expect(
+      table.getByRole("button", { name: "No score, Alan Turing, Homework 2, show details" })
+    ).toHaveTextContent("—");
+    // The dot marking a hand-entered total is decoration; the name carries it.
+    expect(
+      table.getByRole("button", {
+        name: "5, Ada Lovelace, Homework 2, total entered by hand, show details"
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("heads each row with the student, so a grade can be tied to a person", () => {
+    renderWithMantine(<GraderGradebookPage />);
+
+    const table = within(screen.getByRole("table", { name: "Gradebook" }));
+
+    expect(table.getAllByRole("rowheader").map((header) => header.textContent)).toEqual([
+      expect.stringContaining("Ada Lovelace"),
+      expect.stringContaining("Alan Turing"),
+      "Class average"
+    ]);
   });
 
   it("shows each score as a percent of the assignment unless the course wants points", () => {
@@ -230,18 +273,39 @@ describe("GraderGradebookPage", () => {
       within(table)
         .getAllByRole("row")
         .slice(1, 3)
-        .map((row) => within(row).getAllByRole("cell")[0].firstElementChild?.textContent);
+        .map((row) => within(row).getByRole("rowheader").firstElementChild?.textContent);
 
     expect(studentNames()).toEqual(["Ada Lovelace", "Alan Turing"]);
 
-    await userEvent.click(within(table).getByRole("button", { name: "Sort by student" }));
+    await userEvent.click(within(table).getByRole("button", { name: "Student" }));
+    expect(studentNames()).toEqual(["Alan Turing", "Ada Lovelace"]);
+    expect(within(table).getByRole("columnheader", { name: "Student" })).toHaveAttribute(
+      "aria-sort",
+      "descending"
+    );
+
+    await userEvent.click(within(table).getByRole("button", { name: /^Quiz 1/ }));
     expect(studentNames()).toEqual(["Alan Turing", "Ada Lovelace"]);
 
-    await userEvent.click(within(table).getByRole("button", { name: "Sort by Quiz 1 score" }));
-    expect(studentNames()).toEqual(["Alan Turing", "Ada Lovelace"]);
-
-    await userEvent.click(within(table).getByRole("button", { name: "Sort by Quiz 1 score" }));
+    await userEvent.click(within(table).getByRole("button", { name: /^Quiz 1/ }));
     expect(studentNames()).toEqual(["Ada Lovelace", "Alan Turing"]);
+    expect(quizHeader()).toHaveAttribute("aria-sort", "descending");
+  });
+
+  it("names each column by what its header shows, since that is announced with every grade", () => {
+    renderWithMantine(<GraderGradebookPage />);
+
+    const headers = within(screen.getByRole("table", { name: "Gradebook" })).getAllByRole(
+      "columnheader"
+    );
+
+    expect(headers).toHaveLength(4);
+    expect(headers[0]).toHaveAccessibleName("Student");
+    // A browser adds the clock button's "Late work"; the test library leaves
+    // the button out of the header's name.
+    expect(headers[1]).toHaveAccessibleName(/^Quiz 1\s*\/ 10( Late work)?$/);
+    expect(headers[2]).toHaveAccessibleName(/^Homework 2\s*\/ 5( Late work)?$/);
+    expect(headers[3]).toHaveAccessibleName("Total");
   });
 
   it("filters columns by assignment name", async () => {
@@ -324,7 +388,7 @@ describe("GraderGradebookPage", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Show details for Alan Turing on Quiz 1" })
+      screen.getByRole("button", { name: "6, Alan Turing, Quiz 1, show details" })
     );
 
     expect(mockCellDialog).toHaveBeenLastCalledWith(
@@ -338,6 +402,28 @@ describe("GraderGradebookPage", () => {
     );
   });
 
+  it("keeps each dialog's content while it closes, so focus can return to its button", async () => {
+    renderWithMantine(<GraderGradebookPage />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "6, Alan Turing, Quiz 1, show details" })
+    );
+    act(() => mockCellDialog.mock.lastCall![0].onClose());
+    expect(mockCellDialog).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        opened: false,
+        assignment: expect.objectContaining({ id: 1 }),
+        student: expect.objectContaining({ sid: "s2" })
+      })
+    );
+
+    await userEvent.click(within(quizHeader()).getByRole("button", { name: "Late work" }));
+    act(() => mockLateDialog.mock.lastCall![0].onClose());
+    expect(mockLateDialog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ opened: false, assignment: expect.objectContaining({ id: 1 }) })
+    );
+  });
+
   it("opens late work for a real assignment", async () => {
     renderWithMantine(<GraderGradebookPage />);
 
@@ -345,9 +431,7 @@ describe("GraderGradebookPage", () => {
       expect.objectContaining({ opened: false, assignment: null })
     );
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Show students with late work for Quiz 1" })
-    );
+    await userEvent.click(within(quizHeader()).getByRole("button", { name: "Late work" }));
 
     expect(mockLateDialog).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -386,8 +470,6 @@ describe("GraderGradebookPage", () => {
 
     expect(table.getByText("Practice")).toBeInTheDocument();
     expect(table.getAllByTitle("Spaced practice score")[0]).toHaveTextContent("4");
-    expect(
-      table.queryByRole("button", { name: "Show details for Ada Lovelace on Practice" })
-    ).not.toBeInTheDocument();
+    expect(table.queryByRole("button", { name: /Ada Lovelace, Practice/ })).not.toBeInTheDocument();
   });
 });
