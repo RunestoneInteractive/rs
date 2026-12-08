@@ -136,7 +136,7 @@ export default class Poll extends RunestoneBase {
         }
         var eventInfo = { event: "poll", act: act, div_id: this.divid };
         // log the response to the database
-        this.logBookEvent(eventInfo); // in bookfuncs.js
+        this.logBookEvent(eventInfo); // in runestonebase.js
         // log the fact that the user has answered the poll to local storage
         let onlineResponse = "Thanks, your response has been recorded";
         let offlineResponse = "Thanks, your answers are not recorded";

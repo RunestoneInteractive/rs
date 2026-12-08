@@ -20,9 +20,9 @@ globalThis.eBookConfig = {
     enableScratchAC: false,
 };
 
-// bookfuncs.js and runestonebase.js import each other; bookfuncs must be
-// evaluated first (as it is in the webpack bundle) or its module-level
-// `new RunestoneBase()` runs before the class exists.
+// Load the page-setup module first, as the webpack bundle does, so its
+// side effects (eBookConfig override, console capture, page listeners) are in
+// place before any component module is evaluated.
 import "../runestone/common/js/bookfuncs.js";
 
 // Neither this jsdom version nor Node's flag-gated implementation provides a

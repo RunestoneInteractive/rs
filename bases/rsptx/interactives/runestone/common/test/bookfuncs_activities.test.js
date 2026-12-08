@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, beforeEach } from "vitest";
 
-import { countActivitiesInPage } from "../js/bookfuncs.js";
+import { countActivitiesInPage } from "../js/page-progress.js";
 
 /** A PreTeXt multiple choice exercise, shaped like real csawesome2 output. */
 function ptxMultipleChoice(id) {

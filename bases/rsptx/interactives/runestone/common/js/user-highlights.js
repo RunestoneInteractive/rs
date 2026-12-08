@@ -5,7 +5,7 @@
 "use strict";
 
 import { outerWidth, animate } from "./domutil.js";
-import { isSubchapterPage } from "./bookfuncs.js";
+import { isSubchapterPage } from "./page-progress.js";
 import "../css/user-highlights.css";
 
 /*

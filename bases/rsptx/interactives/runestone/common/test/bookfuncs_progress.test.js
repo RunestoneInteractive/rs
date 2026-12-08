@@ -18,7 +18,7 @@ import {
     isSubchapterPage,
     NON_CONTENT_PAGES,
     PageProgressBar,
-} from "../js/bookfuncs.js";
+} from "../js/page-progress.js";
 
 /** The markup a book emits for the progress bar. */
 function progressMarkup() {

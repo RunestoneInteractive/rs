@@ -15,7 +15,7 @@
  * 4.   provide a Selenium based unit test
  */
 
-import { pageProgressTracker } from "./bookfuncs.js";
+import { pageProgressTracker } from "./page-progress.js";
 import { getDataValue } from "./domutil.js";
 //import "./../styles/runestone.css";
 

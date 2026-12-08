@@ -17,7 +17,7 @@ import {
     AD_DISMISS_MS,
     AD_LAST_PAGEVIEW_KEY,
     AD_VISIT_GAP_MS,
-} from "../js/bookfuncs.js";
+} from "../js/donation-ads.js";
 
 // The appeals that need no server data, and the one that does.
 const MISSION = 0;

@@ -12,7 +12,7 @@
 ==========================================*/
 
 import RunestoneBase from "../../common/js/runestonebase.js";
-import { looksLikeLatexMath } from "../../common/js/bookfuncs.js";
+import { looksLikeLatexMath } from "../../common/js/latex-detect.js";
 import "./../css/shortanswer.css";
 
 export default class ShortAnswer extends RunestoneBase {

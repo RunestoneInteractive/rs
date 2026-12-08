@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 
-import { applyEbookConfigOverride } from "../js/bookfuncs.js";
+import { applyEbookConfigOverride } from "../js/ebook-config.js";
 
 describe("applyEbookConfigOverride", () => {
     let saved;
