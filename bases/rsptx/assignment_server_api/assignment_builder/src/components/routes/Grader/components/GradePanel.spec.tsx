@@ -1,5 +1,6 @@
 import type { GraderStudentAnswer } from "@store/grader/grader.logic.api";
 import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
 import { vi } from "vitest";
 
 import { renderWithMantine, screen } from "@/test/renderWithMantine";
@@ -17,7 +18,7 @@ const student: GraderStudentAnswer = {
   max_points: 10
 };
 
-const renderPanel = () => {
+const renderPanel = (props: Partial<ComponentProps<typeof GradePanel>> = {}) => {
   const onAutoAdvanceChange = vi.fn();
 
   renderWithMantine(
@@ -39,6 +40,7 @@ const renderPanel = () => {
       onRetry={vi.fn()}
       autoAdvance={false}
       onAutoAdvanceChange={onAutoAdvanceChange}
+      {...props}
     />
   );
 
@@ -54,11 +56,46 @@ describe("GradePanel", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Ada Lovelace");
   });
 
+  it("titles the panel with the student's name as a heading", () => {
+    renderPanel();
+
+    expect(screen.getByRole("heading", { name: "Ada Lovelace", level: 3 })).toBeInTheDocument();
+  });
+
   it("labels and updates the auto-advance switch", async () => {
     const { onAutoAdvanceChange } = renderPanel();
 
     await userEvent.click(screen.getByLabelText("Auto-advance after save"));
 
     expect(onAutoAdvanceChange).toHaveBeenCalledWith(true);
+  });
+
+  it("offers Undo save only when a save can be undone", async () => {
+    const onUndo = vi.fn();
+
+    renderPanel({ onUndo });
+    await userEvent.click(screen.getByRole("button", { name: "Undo save" }));
+
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out Undo save without a save to undo", () => {
+    renderPanel();
+
+    expect(screen.queryByRole("button", { name: "Undo save" })).not.toBeInTheDocument();
+  });
+
+  it("names the J and K shortcuts on Prev and Next while they are on", () => {
+    renderPanel();
+
+    expect(screen.getByRole("button", { name: "Previous student (K)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next student (J)" })).toBeInTheDocument();
+  });
+
+  it("leaves the shortcuts out of Prev and Next while they are off", () => {
+    renderPanel({ singleKeyShortcuts: false });
+
+    expect(screen.getByRole("button", { name: "Previous student" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next student" })).toBeInTheDocument();
   });
 });

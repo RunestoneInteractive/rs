@@ -29,23 +29,43 @@ const student: GraderStudentAnswer = {
   max_points: 2
 };
 
+const renderPane = () =>
+  renderWithMantine(
+    <SubmissionPane
+      assignmentId={1}
+      questionId={2}
+      questionName="Question"
+      questionType="mchoice"
+      courseTimezone="America/New_York"
+      student={student}
+    />
+  );
+
 describe("SubmissionPane", () => {
-  it("puts the accessible attempt name and value on the slider thumb", async () => {
-    renderWithMantine(
-      <SubmissionPane
-        assignmentId={1}
-        questionId={2}
-        questionName="Question"
-        questionType="mchoice"
-        courseTimezone="America/New_York"
-        student={student}
-      />
-    );
+  it("names the slider thumb and gives the attempt number as its value", async () => {
+    renderPane();
 
-    const slider = await screen.findByRole("slider", { name: "Attempt 2 of 2" });
+    const slider = await screen.findByRole("slider", { name: "Attempt" });
 
-    expect(slider).toHaveAttribute("aria-valuenow", "1");
-    expect(document.querySelector("[aria-valuetext]:not([role='slider'])")).toBeNull();
+    expect(slider).toHaveAttribute("aria-valuenow", "2");
+    expect(slider).toHaveAttribute("aria-valuemin", "1");
+    expect(slider).toHaveAttribute("aria-valuemax", "2");
+  });
+
+  it("marks the attempt on screen as current in the attempt list", async () => {
+    renderPane();
+
+    const first = await screen.findByRole("button", { name: /#1/ });
+    const second = screen.getByRole("button", { name: /#2/ });
+
+    expect(second).toHaveAttribute("aria-current", "true");
+    expect(first).not.toHaveAttribute("aria-current");
+
+    await userEvent.click(first);
+
+    expect(first).toHaveAttribute("aria-current", "true");
+    expect(second).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("slider", { name: "Attempt" })).toHaveAttribute("aria-valuenow", "1");
   });
 
   it("renders attempt timestamps in the course timezone", async () => {

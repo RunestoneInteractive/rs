@@ -239,7 +239,7 @@ test(
         );
         await scoreInput.fill("3");
 
-        const pill = page.getByRole("status").filter({ hasText: /^(Unsaved|Saving…|Saved)$/ });
+        const pill = page.getByTestId("save-status");
 
         await expect(pill).toBeVisible();
         await expect(pill).toHaveText(/Saved/, { timeout: 5_000 });
