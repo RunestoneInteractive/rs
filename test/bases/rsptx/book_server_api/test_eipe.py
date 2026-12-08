@@ -131,9 +131,34 @@ async def test_restore_name():
     assert eipe.restore_name(code, "count") == (
         "def count(n):\n    if n < 2:\n        return n\n    return count (n - 1)"
     )
-    # only calls are renamed, not other words that start the same way
+    # the name itself is renamed, not other words that start the same way
     assert eipe.restore_name("functions = 1\nfunc_x = func", "g") == (
-        "functions = 1\nfunc_x = func"
+        "functions = 1\nfunc_x = g"
+    )
+
+
+async def test_restore_name_leaves_strings_and_attributes():
+    code = (
+        "def func(items):\n"
+        "    # func( in a comment\n"
+        "    label = 'func('\n"
+        "    return list(map(func, items)), obj.func(1), label\n"
+    )
+    assert eipe.restore_name(code, "echo") == (
+        "def echo(items):\n"
+        "    # func( in a comment\n"
+        "    label = 'func('\n"
+        "    return list(map(echo, items)), obj.func(1), label\n"
+    )
+
+
+async def test_function_header_keeps_nested_defaults():
+    code = "def f(xs=(1, 2), limit=3, *, key=max):\n    return xs\n"
+    assert eipe.function_header(code) == ("f", "xs=(1, 2), limit=3, *, key=max")
+    # starter code that doesn't parse still gets a header
+    assert eipe.function_header("def g(a, b):\n    # write code here\n") == (
+        "g",
+        "a, b",
     )
 
 
@@ -173,6 +198,13 @@ async def test_generates_code_with_the_questions_header(env):
         "demo",
     )
     assert json.loads(entry.act)["code"] == "def biggest(nums):\n    return max(nums)"
+
+
+async def test_padding_cannot_get_past_the_limit(env):
+    response = await post("Returns the largest." + " " * 100_000)
+    assert response.json()["status"] == "generated"
+    (entry,) = env.logged
+    assert json.loads(entry.act)["explanation"] == "Returns the largest."
 
 
 async def test_uses_the_users_own_course_token(env):
