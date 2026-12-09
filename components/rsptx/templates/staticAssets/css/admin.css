@@ -627,6 +627,31 @@ tr.duplicate {
     border: 1px solid var(--rs-color-border-subtle);
 }
 
+/* ---------- Students online (students_online.html) ---------- */
+.students-online .online-window-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.students-online .online-window-form label {
+    margin-bottom: 0;
+}
+
+.students-online .online-window-form .form-select {
+    width: auto;
+}
+
+.students-online .online-count {
+    font-size: 1.2em;
+}
+
+.students-online .last-active-time {
+    color: var(--rs-color-text-muted);
+}
+
 /* ---------- Delete course (course_delete.html) ---------- */
 .course-delete .page-header h1 {
     color: var(--rs-color-danger);

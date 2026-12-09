@@ -263,6 +263,43 @@ async def fetch_course_access_for_user(user_id: int) -> Dict[str, datetime.datet
         return {row.course_name: row.last_access for row in res}
 
 
+async def fetch_recently_active_students(
+    course_id: int, since: datetime.datetime
+) -> List[Dict[str, Any]]:
+    """Return the students in ``course_id`` active at or after ``since``.
+
+    Read from ``user_courses.last_access``, so a student's time can lag their
+    real last action by up to ``_ACCESS_RESOLUTION``. The course's instructors
+    and TAs are left out.
+
+    :param course_id: The course's ``courses.id``.
+    :param since: The start of the window, naive UTC.
+    :return: One dict per student (``username``, ``first_name``,
+             ``last_name``, ``last_access``), most recently active first.
+    """
+    instructors = select(CourseInstructor.instructor).where(
+        CourseInstructor.course == course_id
+    )
+    query = (
+        select(
+            AuthUser.username,
+            AuthUser.first_name,
+            AuthUser.last_name,
+            UserCourse.last_access,
+        )
+        .join(AuthUser, UserCourse.user_id == AuthUser.id)
+        .where(
+            UserCourse.course_id == course_id,
+            UserCourse.last_access >= since,
+            UserCourse.user_id.not_in(instructors),
+        )
+        .order_by(UserCourse.last_access.desc(), AuthUser.last_name)
+    )
+    async with async_session() as session:
+        rows = (await session.execute(query)).all()
+        return [dict(row._mapping) for row in rows]
+
+
 async def fetch_recent_instructor_courses(
     instructor_id: int, limit: int = 10
 ) -> List[Dict[str, Any]]:

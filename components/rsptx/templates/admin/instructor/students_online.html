@@ -1,0 +1,72 @@
+{% extends "admin/_admin_base.html" %}
+
+{% block title %}
+Students Online
+{% endblock %}
+
+{% block content %}
+<div class="admin-page students-online">
+    <a href="/admin/instructor/menu" class="back-link">Back to Instructor Dashboard</a>
+
+    <div class="page-header">
+        <h1>Students Online</h1>
+    </div>
+
+    <div class="course-info">
+        <h3>{{ course.course_name }}</h3>
+        <p>Base Course: {{ course.base_course }}</p>
+    </div>
+
+    <form method="get" action="/admin/instructor/students_online" class="online-window-form">
+        <label for="minutes">Show students active in the:</label>
+        <select id="minutes" name="minutes" class="form-select">
+            {% for value, label in windows.items() %}
+            <option value="{{ value }}" {% if value == minutes %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Refresh</button>
+    </form>
+
+    <h2 class="online-count" aria-live="polite">
+        {{ students | length }} student{% if students | length != 1 %}s{% endif %}
+        active in the {{ windows[minutes] | lower }}
+    </h2>
+
+    {% if students %}
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Username</th>
+                <th scope="col">Last active</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for student in students %}
+            <tr>
+                <td>{{ student.last_name }}, {{ student.first_name }}</td>
+                <td>{{ student.username }}</td>
+                <td>{{ student.ago }} <span class="last-active-time">({{ course_datetime_tag(student.last_access, course.timezone) }})</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No students have been active in this course in the {{ windows[minutes] | lower }}.</p>
+    {% endif %}
+
+    <p class="hint-text">
+        Activity is recorded every few minutes, so a student's last active time
+        may be up to 5 minutes behind what they are doing right now.
+    </p>
+</div>
+{% endblock %}
+
+{% block page_js %}
+{% include 'common/localize_times.html' %}
+<script>
+    document.getElementById("minutes").addEventListener("change", function () {
+        this.form.submit();
+    });
+</script>
+{% endblock %}

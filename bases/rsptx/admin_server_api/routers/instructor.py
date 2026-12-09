@@ -49,6 +49,7 @@ from rsptx.db.crud import (
     fetch_library_books,
     fetch_membership,
     fetch_one_assignment,
+    fetch_recently_active_students,
     fetch_question,
     fetch_timed_assessments,
     fetch_users_for_course,
@@ -143,6 +144,73 @@ async def get_instructor_menu(
     }
 
     return templates.TemplateResponse(request, "admin/instructor/menu.html", context)
+
+
+# The windows offered on the Students Online page, in minutes, with their labels.
+ONLINE_WINDOWS = {
+    15: "Last 15 minutes",
+    60: "Last hour",
+    240: "Last 4 hours",
+    1440: "Last 24 hours",
+    10080: "Last 7 days",
+}
+DEFAULT_ONLINE_WINDOW = 15
+
+
+def _time_ago(then: datetime.datetime, now: datetime.datetime) -> str:
+    """Describe how long ago ``then`` was, e.g. ``"12 min ago"``."""
+    minutes = int((now - then).total_seconds() // 60)
+    if minutes < 1:
+        return "just now"
+    if minutes < 60:
+        return f"{minutes} min ago"
+    hours = minutes // 60
+    if hours < 24:
+        return f"{hours} hr ago"
+    days = hours // 24
+    return f"{days} day{'s' if days != 1 else ''} ago"
+
+
+@router.get("/students_online")
+@instructor_role_required()
+@with_course()
+async def get_students_online(
+    request: Request,
+    minutes: int = DEFAULT_ONLINE_WINDOW,
+    user=Depends(auth_manager),
+    response_class=HTMLResponse,
+    course=None,
+):
+    """
+    List the students who have been active in the course recently.
+
+    ``minutes`` picks the window; anything not in ``ONLINE_WINDOWS`` falls back
+    to the default.
+    """
+    if minutes not in ONLINE_WINDOWS:
+        minutes = DEFAULT_ONLINE_WINDOW
+    now = canonical_utcnow()
+    students = await fetch_recently_active_students(
+        course.id, now - datetime.timedelta(minutes=minutes)
+    )
+    for student in students:
+        student["ago"] = _time_ago(student["last_access"], now)
+
+    templates = get_shared_templates()
+    context = {
+        "course": course,
+        "user": user,
+        "request": request,
+        "is_instructor": True,
+        "student_page": False,
+        "students": students,
+        "minutes": minutes,
+        "windows": ONLINE_WINDOWS,
+        "settings": settings,
+    }
+    return templates.TemplateResponse(
+        request, "admin/instructor/students_online.html", context
+    )
 
 
 @router.get("/manage_students")
