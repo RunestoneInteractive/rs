@@ -7,7 +7,7 @@ import { renderRunestoneComponent } from "@/componentFuncs";
 import styles from "../AnswerViews.module.css";
 
 import { RunestoneGraderPreviewProps } from "./types";
-import { restoreDataForAttempt } from "./utils";
+import { restoreDataForAttempt, turnOffShuffling } from "./utils";
 
 export const RunestoneGraderPreview: React.FC<RunestoneGraderPreviewProps> = ({
   htmlsrc,
@@ -33,6 +33,7 @@ export const RunestoneGraderPreview: React.FC<RunestoneGraderPreviewProps> = ({
     } catch {}
 
     ref.current.innerHTML = htmlsrc;
+    turnOffShuffling(ref.current);
 
     const useFetch = !attempt;
     const opts: Record<string, unknown> = {
