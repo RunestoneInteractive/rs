@@ -92,6 +92,29 @@ test(
 );
 
 test(
+  "the split view scrolls on a wide, short screen",
+  { tag: ["@p2", "@grader", "@responsive"] },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 700 });
+    const target = await findGradableQuestion(page.request);
+
+    await gotoSplitView(page, target);
+
+    const main = page.locator("main");
+    const feedback = page.getByLabel("Comment");
+
+    await expect(feedback).toBeAttached();
+    await expect
+      .poll(() => main.evaluate((element) => element.scrollHeight - element.clientHeight))
+      .toBeGreaterThan(0);
+
+    await main.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+    await expect(feedback).toBeVisible();
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  }
+);
+
+test(
   "J and K move through students without writing grades",
   { tag: ["@p1", "@grader", "@a11y"] },
   async ({ page }) => {
