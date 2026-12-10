@@ -34,6 +34,7 @@ from rsptx.db.crud import (
     fetch_library_book,
     update_user,
     fetch_lti_version,
+    is_course_grader,
 )
 from rsptx.configuration import settings
 from rsptx.logging import rslogger
@@ -82,7 +83,10 @@ async def index(request: Request, user=Depends(auth_manager)):
     is_lti1p1_course = await fetch_lti_version(course.id) == "1.1"
     course_list = await fetch_courses_for_user(user.id)
     course_list.sort(key=lambda x: x.id, reverse=True)
-    user_is_instructor = await is_instructor(request)
+    user_is_instructor = await is_instructor(request, user)
+    user_is_delegated_grader = not user_is_instructor and await is_course_grader(
+        course.id, user.id
+    )
     if user_is_instructor:
         # if the user is an instructor, we need to show all assignments
         assignments = await fetch_assignments(course.course_name, fetch_all=True)
@@ -170,6 +174,7 @@ async def index(request: Request, user=Depends(auth_manager)):
         "student_page": True,
         "course_list": course_list,
         "is_instructor": "true" if user_is_instructor else "false",
+        "is_delegated_grader": user_is_delegated_grader,
         "has_discussion_group": book.social_url if book else None,
         "lti1p1": is_lti1p1_course,
         "now": now,

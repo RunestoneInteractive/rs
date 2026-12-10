@@ -66,7 +66,10 @@ export const StudentListSidebar: React.FC<Props> = ({
       if (hideFullCredit && a.score != null && a.score >= a.max_points) return false;
       if (hideUnanswered && a.attempts === 0) return false;
       if (!q) return true;
-      return studentDisplayName(a).toLowerCase().includes(q) || a.sid.toLowerCase().includes(q);
+      return (
+        studentDisplayName(a).toLowerCase().includes(q) ||
+        (!a.anonymous && a.sid.toLowerCase().includes(q))
+      );
     });
   }, [answers, filter, hideFullCredit, hideUnanswered]);
 
@@ -253,8 +256,8 @@ export const StudentListSidebar: React.FC<Props> = ({
                   )}
                 </div>
                 <div className={styles.itemMeta}>
-                  <span className={styles.itemSid}>{a.sid}</span>
-                  <span>·</span>
+                  {!a.anonymous && <span className={styles.itemSid}>{a.sid}</span>}
+                  {!a.anonymous && <span>·</span>}
                   <span>{a.score != null ? `${a.score}/${a.max_points}` : "—"}</span>
                 </div>
               </div>
