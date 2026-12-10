@@ -274,10 +274,12 @@ export const GraderAssignmentsPage: React.FC = () => {
   return (
     <>
       {viewToggle}
+      {/* The page around this grid is already the "Assignments" region; a
+          second region of the same name could not be told apart from it. */}
       <section
         className={styles.grid}
         data-tour="grader-assignment-picker"
-        aria-label="Assignments"
+        aria-label="Assignment list"
       >
         {assignments.map((a, idx) => (
           <button

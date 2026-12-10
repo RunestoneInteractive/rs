@@ -22,7 +22,7 @@ test(
 
     await expect(page.getByText("Assignment grader", { exact: true })).toBeVisible();
 
-    const picker = page.getByRole("region", { name: "Assignments" });
+    const picker = page.getByRole("region", { name: "Assignment list" });
 
     await expect(picker).toBeVisible();
     await expect(picker.getByRole("button").first()).toBeVisible();
@@ -44,7 +44,7 @@ test(
 
     await gotoApp(page, "/grader");
     await page
-      .getByRole("region", { name: "Assignments" })
+      .getByRole("region", { name: "Assignment list" })
       .getByRole("button", { name: cardNamed(target.assignmentName) })
       .first()
       .click();
@@ -250,7 +250,7 @@ test(
     await popover.getByRole("button", { name: /done/i }).click();
     await expect(popover).not.toBeVisible();
     await expect(page).toHaveURL(/\/grader$/);
-    await expect(page.getByRole("region", { name: "Assignments" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Assignment list" })).toBeVisible();
     expect(writes).toEqual([]);
   }
 );

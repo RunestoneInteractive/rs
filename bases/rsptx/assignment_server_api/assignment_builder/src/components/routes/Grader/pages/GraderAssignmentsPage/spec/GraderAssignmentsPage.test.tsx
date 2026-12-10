@@ -153,4 +153,13 @@ describe("GraderAssignmentsPage cards", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Assignment 02 No due date / })).toBeInTheDocument();
   });
+
+  it("names the card grid apart from the Assignments page around it", () => {
+    mockUseGetAssignmentsQuery.mockReturnValue({ data: makeAssignments(1), isLoading: false });
+
+    renderWithMantine(<GraderAssignmentsPage />);
+
+    expect(screen.getByRole("region", { name: "Assignment list" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Assignments" })).not.toBeInTheDocument();
+  });
 });
