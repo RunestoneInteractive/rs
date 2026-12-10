@@ -3,6 +3,9 @@
 // title, author(s), description, or base course name (the `data-search`
 // attribute built in the template holds all four fields, lower-cased).
 
+// From /staticAssets/js/match_announcer.js, loaded before this file.
+const announceMatches = createMatchAnnouncer("search_status");
+
 function search_book() {
     let input = document.getElementById("searchbar").value.toLowerCase();
     let words = input.split(/\s+/).filter((w) => w.length > 0);
@@ -44,4 +47,6 @@ function search_book() {
         noResults.style.display =
             words.length > 0 && totalMatches === 0 ? "block" : "none";
     }
+
+    announceMatches(words.length > 0, totalMatches);
 }

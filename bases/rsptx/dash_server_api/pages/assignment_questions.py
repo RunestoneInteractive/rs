@@ -25,6 +25,7 @@ from dash import (
 from dash.exceptions import PreventUpdate
 
 from rsptx.dash_server_api.auth import current_context, sign_course, verify_course
+from rsptx.dash_server_api.controls import dropdown_field
 from rsptx.dash_server_api.db import engine
 from rsptx.dash_server_api.figures import (
     chart_block,
@@ -47,7 +48,7 @@ dash.register_page(
     __name__,
     path="/assignment-questions",
     name="Assignment progress",
-    title="Assignment Progress",
+    title="Assignment Progress — Runestone Academy",
     description=(
         "For each exercise in an assignment: how many students got it right on "
         "the first try, right eventually, never right, or never tried. For each "
@@ -85,18 +86,14 @@ def layout(assignment=None, **kwargs):
             dcc.Store(id="ap-request"),
             html.Div(
                 [
-                    html.Div(
-                        [
-                            html.Label("Assignment", htmlFor="ap-assignment"),
-                            dcc.Dropdown(
-                                id="ap-assignment",
-                                options=assignments,
-                                value=chosen,
-                                placeholder="Choose an assignment",
-                                clearable=False,
-                            ),
-                        ],
-                        className="dash-field",
+                    dropdown_field(
+                        "ap-assignment",
+                        "Assignment",
+                        "assignment",
+                        options=assignments,
+                        value=chosen,
+                        placeholder="Choose an assignment",
+                        clearable=False,
                     ),
                     html.Div(
                         [
@@ -131,6 +128,13 @@ dash.clientside_callback(
     ClientsideFunction(namespace="rs", function_name="updatedAt"),
     Output("ap-updated", "children"),
     Input("ap-results", "children"),
+)
+
+dash.clientside_callback(
+    ClientsideFunction(namespace="rs", function_name="announceResults"),
+    Output("ap-status", "children", allow_duplicate=True),
+    Input("ap-results", "children"),
+    prevent_initial_call=True,
 )
 
 

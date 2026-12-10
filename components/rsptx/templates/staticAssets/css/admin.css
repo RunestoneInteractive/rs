@@ -53,9 +53,16 @@
     border-left: 4px solid var(--rs-color-primary);
 }
 
+/* An h2 right under the page h1 on pages whose heading levels have been
+   fixed; an h3 on the rest.  The size keeps both alike. */
+.course-info h2,
 .course-info h3 {
     margin: 0 0 5px 0;
     color: var(--rs-color-text-strong);
+    font-size: 1.75rem;
+    /* Course names have no spaces to break at; at 320px wide the name
+       pushed the page out sideways. */
+    overflow-wrap: anywhere;
 }
 
 .course-info p {
@@ -179,6 +186,16 @@
     box-shadow: none;
 }
 
+/* Busy rather than disabled, so it keeps keyboard focus
+   (assessment_reset.js). */
+.danger-btn[aria-disabled="true"],
+.danger-btn[aria-disabled="true"]:hover {
+    background: var(--rs-color-secondary);
+    cursor: progress;
+    transform: none;
+    box-shadow: none;
+}
+
 /* ---------- Alerts ---------- */
 .alert {
     padding: 12px 15px;
@@ -250,7 +267,12 @@
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.panel h3 {
+/* Panel headings are h3s on most pages and h2s on add_instructor.html and
+   assessment_reset.html, where the panels sit right under the page h1.
+   (lti_config.html's panel h2s have their own, left-aligned rule.) */
+.panel h3,
+.instructor-admin .panel h2,
+.assessment-reset .panel h2 {
     margin: 0 0 15px 0;
     color: var(--rs-color-text-strong);
     font-size: 1.4em;
@@ -388,7 +410,10 @@
     border-left: 4px solid #f39c12;
 }
 
-.warning-box h4 {
+/* The plain box's title (an h2 on assessment_reset.html) and the danger
+   box's subheadings (course_delete.html). */
+.warning-box h2,
+.warning-box h3 {
     margin: 0 0 10px 0;
     color: var(--rs-color-warning-text);
     font-size: 1.1em;
@@ -418,14 +443,15 @@
     padding: 20px;
 }
 
-.warning-box--danger h3 {
+/* The danger box's title is its h2 (it sits right under the page h1). */
+.warning-box--danger h2 {
     margin: 0 0 15px 0;
     color: var(--rs-color-danger-text);
     font-size: 1.4em;
     font-weight: bold;
 }
 
-.warning-box--danger h4,
+.warning-box--danger h3,
 .warning-box--danger p,
 .warning-box--danger ul {
     color: var(--rs-color-danger-text);
@@ -486,6 +512,14 @@ tr.duplicate {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
+/* The h2 around each toggle button is there for screen-reader heading
+   navigation only.  The button inherits line-height, so undo the heading's
+   1.2 along with its margin. */
+.instructor-menu .accordion-heading {
+    margin: 0;
+    line-height: inherit;
+}
+
 .instructor-menu .accordion-header {
     background: linear-gradient(135deg, var(--rs-color-primary), var(--rs-color-primary-hover));
     color: white;
@@ -516,15 +550,25 @@ tr.duplicate {
     transform: rotate(90deg);
 }
 
+/* An open section is height: auto, so there is no fixed cap to cut off
+   cards when they stack on a narrow screen (it was max-height: 600px).
+   interpolate-size animates to auto; browsers without it open and close
+   without the animation.  visibility: hidden takes a closed section's links
+   out of the Tab order and away from screen readers; it switches only after
+   the closing animation ends. */
 .instructor-menu .accordion-content {
-    max-height: 0;
+    height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease;
+    visibility: hidden;
+    interpolate-size: allow-keywords;
+    transition: height 0.3s ease, visibility 0s linear 0.3s;
     background: var(--rs-color-surface-subtle);
 }
 
 .instructor-menu .accordion-content.active {
-    max-height: 600px;
+    height: auto;
+    visibility: visible;
+    transition: height 0.3s ease, visibility 0s;
 }
 
 .instructor-menu .accordion-body {
@@ -554,7 +598,7 @@ tr.duplicate {
     box-shadow: 0 4px 8px rgba(0, 86, 179, 0.2);
 }
 
-.instructor-menu .menu-item h4 {
+.instructor-menu .menu-item h3 {
     margin: 0 0 8px 0;
     color: var(--rs-color-primary);
     font-size: 16px;
@@ -589,23 +633,7 @@ tr.duplicate {
 }
 
 /* ---------- Manage instructors/TAs (add_instructor.html) ---------- */
-.instructor-admin #instructor-list {
-    min-height: 200px;
-    border: 1px solid var(--rs-color-surface-muted);
-    border-radius: 6px;
-    padding: 10px 15px 10px 30px;
-    background: var(--rs-color-surface-subtle);
-}
-
-.instructor-admin #instructor-list li {
-    cursor: pointer;
-}
-
-.instructor-admin #instructor-list li.selected {
-    background: var(--rs-color-border-subtle);
-    font-weight: bold;
-}
-
+/* #instructor-list is a .form-control list box like #student-list. */
 .instructor-admin #student-search {
     margin-bottom: 10px;
 }
@@ -667,6 +695,11 @@ tr.duplicate {
     margin-top: 30px;
 }
 
+/* An h2 since the heading levels were fixed; keeps its old h3 size. */
+.course-delete .confirmation-section h2 {
+    font-size: 1.75rem;
+}
+
 .course-delete .confirmation-input {
     margin: 20px 0;
 }
@@ -697,6 +730,23 @@ tr.duplicate {
     min-width: 250px;
 }
 
+/* ---------- Reset assessment (assessment_reset.html) ---------- */
+.assessment-reset .field-error {
+    margin: 8px 0 0;
+    color: var(--rs-color-danger-text);
+    font-weight: 600;
+}
+
+.assessment-reset .empty-note {
+    margin: 0;
+    color: var(--rs-color-text-subtle);
+}
+
+.assessment-reset .reset-progress,
+.assessment-reset .reset-message {
+    margin: 15px 0 0;
+}
+
 /* ---------- Create course (create_course.html) ---------- */
 .designer-container {
     background: var(--rs-color-white);
@@ -717,9 +767,13 @@ tr.duplicate {
     margin: 0;
 }
 
+/* The step titles are h2s; weight and line-height undo the heading
+   defaults so they look as they did when they were divs. */
 .designer-container .step-title {
     color: var(--rs-color-accent-magenta);
     font-size: 1.3em;
+    font-weight: normal;
+    line-height: inherit;
     margin-top: 30px;
     margin-bottom: 10px;
 }
@@ -732,8 +786,36 @@ tr.duplicate {
     margin-bottom: 10px;
 }
 
+/* The filter input is inside its label, which is inline-block and so only
+   as wide as "Quick Book Filter".  A block label lets the input be wide
+   enough for its placeholder, and still shrink on a narrow screen. */
+.designer-container .filter-title {
+    display: block;
+}
+
+.designer-container .filter-title .form-control {
+    width: 24em;
+    max-width: 100%;
+}
+
 .designer-container .form-section {
     margin-bottom: 25px;
+}
+
+/* Steps 3 and 5 are fieldsets whose legend holds the step's h2.  Drop the
+   browser's fieldset box so they line up with the other steps. */
+.designer-container fieldset.form-section {
+    border: 0;
+    padding: 0;
+    margin-left: 0;
+    margin-right: 0;
+    min-width: 0;
+}
+
+.designer-container fieldset.form-section > legend {
+    padding: 0;
+    margin: 0;
+    width: 100%;
 }
 
 .designer-container .domain-row {
@@ -774,6 +856,13 @@ tr.duplicate {
     font-weight: 600;
 }
 
+/* The Instructions boxes' titles: h3s under the card's h2, at the size they
+   had as h5s. */
+.copy-assignments .alert h3 {
+    margin: 0 0 10px;
+    font-size: 1.25rem;
+}
+
 .copy-assignments .card-body {
     padding: 20px;
 }
@@ -804,6 +893,21 @@ tr.duplicate {
     color: #333;
 }
 
+/* Busy rather than disabled, so it keeps keyboard focus while a copy runs
+   (copy_assignments.js). */
+.copy-assignments .btn[aria-disabled="true"],
+.copy-assignments .btn[aria-disabled="true"]:hover {
+    background: var(--rs-color-text-faint);
+    border-color: var(--rs-color-text-faint);
+    color: var(--rs-color-white);
+    cursor: progress;
+}
+
+.copy-assignments .copy-progress,
+.copy-assignments .copy-result .alert {
+    margin: 15px 0 0;
+}
+
 /* The source-course picker. Scrolls rather than paginates: it is a shortlist to
    choose from, and searching is the way through a long one. */
 .copy-assignments .course-results {
@@ -814,18 +918,26 @@ tr.duplicate {
     border-radius: 6px;
 }
 
+/* The radio group, framed by .course-results rather than by itself. */
+.copy-assignments .course-results fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+/* One course: a label around its radio, so the whole row picks it.  Relative
+   so its screen-reader-only commas stay inside it rather than widening the
+   page. */
 .copy-assignments .course-row {
+    position: relative;
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 10px;
     width: 100%;
+    margin: 0;
     padding: 10px 14px;
-    background: none;
-    border: none;
     border-bottom: 1px solid #eee;
-    text-align: left;
-    font: inherit;
     cursor: pointer;
 }
 
@@ -833,26 +945,53 @@ tr.duplicate {
     border-bottom: none;
 }
 
+.copy-assignments .course-row input[type="radio"] {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0.2rem 0 0;
+    cursor: pointer;
+}
+
+.copy-assignments .course-row-body {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
 .copy-assignments .course-row:hover,
-.copy-assignments .course-row:focus-visible {
+.copy-assignments .course-row:has(input:focus-visible) {
     background: #f4f8ff;
 }
 
-.copy-assignments .course-row.selected {
+.copy-assignments .course-row:has(input:checked) {
     background: #e8f0fe;
     box-shadow: inset 3px 0 0 #1a73e8;
 }
 
+/* Course names often have no spaces to break at; without this a long one
+   ran past the row and made the list scroll sideways at 320px.  break-word
+   with a max-width, not `anywhere`: a flex item may shrink to its min-content
+   width, which `anywhere` makes one letter, so "fopp" broke to "fop / p"
+   beside its badges.  This way the badges wrap to the next line first, and a
+   name breaks only when it is wider than the whole row. */
 .copy-assignments .course-row-title {
+    max-width: 100%;
     font-weight: 600;
     color: #333;
+    overflow-wrap: break-word;
 }
 
 /* Pushed to its own line so the course name and its badges stay together. */
 .copy-assignments .course-row-meta {
     flex-basis: 100%;
+    max-width: 100%;
     font-size: 13px;
     color: #666;
+    overflow-wrap: break-word;
 }
 
 .copy-assignments .course-badge {

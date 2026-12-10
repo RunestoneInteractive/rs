@@ -1,6 +1,6 @@
 {% extends "admin/_admin_base.html" %}
 
-{% block title %}Create My Course{% endblock %}
+{% block title %}Create My Course — Runestone Academy{% endblock %}
 
 {% block content %}
 <div class="admin-page admin-page--medium designer-container">
@@ -12,10 +12,11 @@
         <p><strong>For Instructors ONLY</strong> If you are an independent learner you DO NOT need to build your own course.<br>
         If you are a student and think that building your own course will show you the answers, YOU ARE WRONG.</p>
     </div>
-    <div id="formerrors" class="alert alert-danger" style="display: none;"></div>
+    {# tabindex lets create_course.js move focus here when the form has errors. #}
+    <div id="formerrors" class="alert alert-danger" tabindex="-1" style="display: none;"></div>
     <form id="designerForm" method="post">
         <div class="form-section">
-            <div class="step-title">Step 1: Tell Us About Your Institution</div>
+            <h2 class="step-title">Step 1: Tell Us About Your Institution</h2>
             <label for="institution">Institution (required)</label>
             <input type="text" class="form-control" name="institution" id="institution" onchange="suggestedCourseName()" required maxlength="512" value="{{ submitted.institution if submitted is defined else '' }}">
             <label for="state">United States - State</label>
@@ -93,7 +94,7 @@
 
         </div>
         <div class="form-section">
-            <div class="step-title">Step 2: Set Your Course Level</div>
+            <h2 class="step-title">Step 2: Set Your Course Level</h2>
             <label for="courselevel">Course Level (required)</label>
             <select id="courselevel" class="form-control" name="courselevel" required>
                 {% set selected_level = submitted.courselevel if submitted is defined else 'unknown' %}
@@ -106,17 +107,21 @@
                 <option value="middle" {% if selected_level == 'middle' %}selected{% endif %}>Middle School</option>
             </select>
         </div>
-        <div class="form-section">
-            <div class="step-title">Step 3: Choose a Book</div>
+        {# Steps 3 and 5 are fieldsets: the legend names the radio group and
+           the checkbox group for screen readers, and holds the step's h2. #}
+        <fieldset class="form-section">
+            <legend><h2 class="step-title">Step 3: Choose a Book</h2></legend>
                 <p>Note: books that are labelled <span class="out_of_print"> (Limited Support)</span> will only get critical security and bug fixes. There are newer, fully supported, alternatives for you to use in every case. Please use one of those.</p>
                 <div class="form-section">
                     <label class="filter-title">Quick Book Filter
                     <input type="text" id="bookFilter" class="form-control" placeholder="Type to filter books by title, author, or section...">
                     </label>
                 </div>
+                {# Filter match count for screen readers (see match_announcer.js). #}
+                <p id="bookFilterStatus" class="visually-hidden" role="status"></p>
             <div id="bookList">
             {% for section in sections|sort %}
-                <h4 class="book-section">{{ section }}</h4>
+                <h3 class="book-section">{{ section }}</h3>
                 {% for course in course_list %}
                     {% if course.shelf_section == section %}
                         <div class="radio book-entry" data-title="{{ course.title|lower }}"  data-subtitle="{{ course.subtitle|lower }}" data-authors="{{ course.authors|lower }}" data-section="{{ section|lower }}">
@@ -131,31 +136,32 @@
                 {% endfor %}
             {% endfor %}
             </div>
-        </div>
+        </fieldset>
         <div class="form-section">
-            <div class="step-title">Step 4: Set Your Course Name</div>
+            <h2 class="step-title">Step 4: Set Your Course Name</h2>
             <label for="projectname">Course Name</label>
             <input type="text" class="form-control" name="projectname" id="projectname" required
                    maxlength="512" pattern="[A-Za-z0-9_\-]+"
                    title="Letters, digits, hyphens, and underscores only -- no spaces."
+                   aria-describedby="projectname-hint"
                    value="{{ submitted.projectname if submitted is defined else '' }}">
-            <small class="form-text text-muted">Letters, digits, hyphens, and underscores only &mdash; no spaces.</small>
+            <small class="form-text text-muted" id="projectname-hint">Letters, digits, hyphens, and underscores only &mdash; no spaces.</small>
         </div>
-        <div class="form-section">
-            <div class="step-title">Step 5: Set Course Options & Start Date</div>
+        <fieldset class="form-section">
+            <legend><h2 class="step-title">Step 5: Set Course Options & Start Date</h2></legend>
             <label><input type="checkbox" name="loginreq" value="true" {% if submitted is defined and submitted.loginreq == 'true' %}checked{% else %}checked{% endif %}> Require a username to access this course.</label><br>
             <label><input type="checkbox" name="allowpairs" value="true" {% if submitted is defined and submitted.allowpairs == 'true' %}checked{% endif %}> Enable <strong>experimental</strong> pair programming features.</label><br>
             <label><input type="checkbox" name="instructor" value="yes" {% if submitted is defined and submitted.instructor == 'yes' %}checked{% else %}checked{% endif %}> Make me the Instructor of this course.</label><br>
             <label for="startdate">Term start date</label>
             <input type="date" name="startdate" id="startdate" class="form-control" required value="{{ submitted.startdate if submitted is defined else current_date }}" aria-describedby="startdate-hint">
             <small class="form-text text-muted" id="startdate-hint">Set this to the first day students will be able to do work in the course. Student work before this date will not be counted.</small>
-        </div>
+        </fieldset>
         <div class="form-section">
-            <div class="step-title">Step 6: (Optional !!): Support Runestone Academy</div>
+            <h2 class="step-title">Step 6: (Optional !!): Support Runestone Academy</h2>
             <label><input type="checkbox" name="invoice" value="true" id="invoice-me" {% if submitted is defined and submitted.invoice == 'true' %}checked{% endif %}> Please invoice my school or department for a small support fee of $10 per registered student.</label>
         </div>
         <div class="form-section">
-            <div class="step-title">Step 7: Create My Course</div>
+            <h2 class="step-title">Step 7: Create My Course</h2>
             <input type="submit" class="btn btn-primary" value="Submit">
         </div>
     </form>
@@ -163,5 +169,6 @@
 {% endblock %}
 
 {% block page_js %}
+<script src="/staticAssets/js/match_announcer.js"></script>
 <script src="/staticAssets/js/admin/create_course.js"></script>
 {% endblock %}

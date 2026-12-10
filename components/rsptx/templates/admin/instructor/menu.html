@@ -11,43 +11,46 @@ Instructor Dashboard
     </div>
 
     <div class="course-info">
-        <h3>{{ course.course_name }}</h3>
+        <h2>{{ course.course_name }}</h2>
         <div class="course-info-row">
             <span>Base Course: {{ course.base_course }}</span>
             <span class="course-link"><a href="/ns/course/index">Take me to My Course</a>.</span>
         </div>
     </div>
 
+    {# Each section: an h2 holding the toggle button (so screen-reader users
+       can jump between sections), then the content it shows and hides.
+       menu.js keeps aria-expanded in step with the open state. #}
     <!-- Assignments & Grading Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Assignments & Grading</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/assignment/instructor/gradebook" class="menu-item">
-                    <h4>Grade Book</h4>
+                    <h3>Grade Book</h3>
                     <p>View and manage student grades for all assignments</p>
                 </a>
                 <a href="/assignment/instructor/builder" class="menu-item">
-                    <h4>Assignment Builder</h4>
+                    <h3>Assignment Builder</h3>
                     <p>Create and edit assignments with questions</p>
                 </a>
                 <a href="/assignment/instructor/grader" class="menu-item">
-                    <h4>Grader</h4>
+                    <h3>Grader</h3>
                     <p>Grade student submissions and provide feedback</p>
                 </a>
                 <a href="/admin/instructor/copy_assignments" class="menu-item">
-                    <h4>Copy Assignments</h4>
+                    <h3>Copy Assignments</h3>
                     <p>Copy assignments from shared courses</p>
                 </a>
                 <a href="/admin/instructor/assessment_reset" class="menu-item">
-                    <h4>Reset Student Exam</h4>
+                    <h3>Reset Student Exam</h3>
                     <p>Reset timed exams for individual students</p>
                 </a>
                 <a href="/assignment/peer/instructor" class="menu-item">
-                    <h4>Peer Instruction Dashboard</h4>
+                    <h3>Peer Instruction Dashboard</h3>
                     <p>Manage peer assignment reviews</p>
                 </a>
 
@@ -57,22 +60,22 @@ Instructor Dashboard
 
     <!-- Student Management Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Student Management</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/admin/instructor/manage_students" class="menu-item">
-                    <h4>Manage Students</h4>
+                    <h3>Manage Students</h3>
                     <p>Add, remove students and reset passwords</p>
                 </a>
                 <a href="/assignment/instructor/except" class="menu-item">
-                    <h4>Manage Accommodations</h4>
+                    <h3>Manage Accommodations</h3>
                     <p>Set deadline extensions and special accommodations</p>
                 </a>
                 <a href="/admin/instructor/students_online" class="menu-item">
-                    <h4>Students Online</h4>
+                    <h3>Students Online</h3>
                     <p>See which students are currently active</p>
                 </a>
             </div>
@@ -81,30 +84,30 @@ Instructor Dashboard
 
     <!-- Course Analytics Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Course Analytics</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="{{ settings.author_server_url }}/logfiles" class="menu-item">
-                    <h4>Download Course Data</h4>
+                    <h3>Download Course Data</h3>
                     <p>Export student activity and assignment data</p>
                 </a>
                 <a href="/admin/analytics/subchapoverview" class="menu-item" >
-                    <h4>Chapter Activity</h4>
+                    <h3>Chapter Activity</h3>
                     <p>View student engagement by chapter and subchapter</p>
                 </a>
                 <a href="/admin/analytics/assignmentoverview" class="menu-item">
-                    <h4>Assignment Summary Report</h4>
+                    <h3>Assignment Summary Report</h3>
                     <p>View per-question stats and student scores for any assignment</p>
                 </a>
                 <a href="/dash/chapter-questions" class="menu-item">
-                    <h4>📊 Question Outcomes by Page</h4>
+                    <h3>📊 Question Outcomes by Page</h3>
                     <p>See how many students got each question on a page right the first time, eventually, or never</p>
                 </a>
                 <a href="/dash/assignment-questions" class="menu-item">
-                    <h4>📊 Assignment Progress</h4>
+                    <h3>📊 Assignment Progress</h3>
                     <p>See how the class is doing on each exercise and reading in an assignment</p>
                 </a>
             </div>
@@ -113,30 +116,30 @@ Instructor Dashboard
 
     <!-- Course Administration Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Course Administration</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/admin/instructor/course_settings" class="menu-item">
-                    <h4>Course Settings</h4>
+                    <h3>Course Settings</h3>
                     <p>Configure course options and preferences</p>
                 </a>
                 <a href="/admin/instructor/add_instructor" class="menu-item">
-                    <h4>Manage Teaching Assistants</h4>
+                    <h3>Manage Teaching Assistants</h3>
                     <p>Add or remove teaching assistants for your course</p>
                 </a>
                 <a href="/assignment/instructor/invoice_request" class="menu-item">
-                    <h4>Invoice Request</h4>
+                    <h3>Invoice Request</h3>
                     <p>Request billing for course usage</p>
                 </a>
                 <a href="/admin/instructor/course_delete" class="menu-item">
-                    <h4>⛔️ Delete</h4>
+                    <h3>⛔️ Delete</h3>
                     <p>Remove this course and all its data.</p>
                 </a>
                 <a href="/admin/instructor/create_course" class="menu-item">
-                    <h4>⚙️ Create a New Course</h4>
+                    <h3>⚙️ Create a New Course</h3>
                     <p>Set up a new course with all the necessary configurations.</p>
                 </a>
 
@@ -146,18 +149,18 @@ Instructor Dashboard
 
     <!-- System Integration Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>External Tools</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="/assignment/instructor/add_token" class="menu-item">
-                    <h4>Manage API Tokens</h4>
+                    <h3>Manage API Tokens</h3>
                     <p>Add and manage API tokens for external services</p>
                 </a>
                 <a href="/admin/instructor/lti_config" class="menu-item">
-                    <h4>Connect my Learning Management System</h4>
+                    <h3>Connect my Learning Management System</h3>
                     <p>Configure Learning Tools Interoperability settings</p>
                 </a>
             </div>
@@ -166,36 +169,36 @@ Instructor Dashboard
 
     <!-- Help & Support Accordion -->
     <div class="accordion">
-        <button class="accordion-header" onclick="toggleAccordion(this)">
+        <h2 class="accordion-heading"><button class="accordion-header" aria-expanded="false" onclick="toggleAccordion(this)">
             <span>Help & Support</span>
-            <span class="accordion-icon">►</span>
-        </button>
+            <span class="accordion-icon" aria-hidden="true">►</span>
+        </button></h2>
         <div class="accordion-content">
             <div class="accordion-body">
                 <a href="https://guide.runestone.academy" target="_blank" class="menu-item">
-                    <h4>Instructor Guide <span title="Opens in new tab">&#8599;</span></h4>
+                    <h3>Instructor Guide <span title="Opens in new tab">&#8599;</span></h3>
                     <p>Complete guide for using Runestone as an instructor</p>
                 </a>
                 <a href="https://pretextbook.org/doc/guide/html/guide-toc.html" class="menu-item" target="_blank">
-                    <h4>PreTeXt documentation for Authors <span title="Opens in new tab">&#8599;</span></h4>
+                    <h3>PreTeXt documentation for Authors <span title="Opens in new tab">&#8599;</span></h3>
                     <p>Your first stop for any questions about PreTeXt</p>
                 </a>
                 <a href="https://discord.gg/f3Qmbk9P3U" target="_blank" class="menu-item">
-                    <h4>Community Forum <span title="Opens in new tab">&#8599;</span></h4>
+                    <h3>Community Forum <span title="Opens in new tab">&#8599;</span></h3>
                     <p>Connect with other instructors and get help fast on our Discord</p>
                 </a>
                 <a href="https://runestone-monorepo.readthedocs.io/en/latest/index.html" target="_blank" class="menu-item">
-                    <h4>Developer Docs <span title="Opens in new tab">&#8599;</span></h4>
+                    <h3>Developer Docs <span title="Opens in new tab">&#8599;</span></h3>
                     <p>Technical documentation on building and running Runestone</p>
                 </a>
                 <a href="/admin/problem/report" target="_blank"
                     class="menu-item">
-                    <h4>Report Issues <span title="Opens in new tab">&#8599;</span></h4>
+                    <h3>Report Issues <span title="Opens in new tab">&#8599;</span></h3>
                     <p>Report bugs or request new features</p>
                 </a>
                 <a href="https://blog.runestone.academy" target="_blank"
                     class="menu-item">
-                    <h4>Runestone Blog <span title="Opens in new tab">&#8599;</span></h4>
+                    <h3>Runestone Blog <span title="Opens in new tab">&#8599;</span></h3>
                     <p>Stay updated with the latest news and updates from Runestone</p>
                 </a>
             </div>

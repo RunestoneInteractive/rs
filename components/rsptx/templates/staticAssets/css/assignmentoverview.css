@@ -3,14 +3,22 @@
    Extends subchapoverview.css (loaded first in the template).
    ============================================================ */
 
-/* Assignment selector — wider than chapter selector */
-#assignment-select {
-    min-width: 320px;
+/* Assignment selector — wider than chapter selector, but never wider than
+   the screen.  The group may shrink below the select's width for that. */
+.control-group {
+    min-width: 0;
 }
 
-/* Generate Report and Download Submissions side by side */
+#assignment-select {
+    width: 20rem;
+    max-width: 100%;
+}
+
+/* Generate Report and Download Submissions side by side, or stacked when
+   there isn't room. */
 .control-group--action {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
 }

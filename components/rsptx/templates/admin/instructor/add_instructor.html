@@ -1,6 +1,6 @@
 {% extends "admin/_admin_base.html" %}
 
-{% block title %}Add Instructor{% endblock %}
+{% block title %}Manage Instructors/TAs — Runestone Academy{% endblock %}
 
 {% block content %}
 <div class="admin-page admin-page--medium instructor-admin">
@@ -12,13 +12,20 @@
 
     <div class="panel-grid">
         <div class="panel">
-            <h3>Current Instructors</h3>
-            <ul id="instructor-list"></ul>
+            <h2 id="current-instructors-heading">Current Instructors</h2>
+            {# A list box, like the student list, so an instructor can be
+               chosen with the keyboard; the panel heading is its label. #}
+            <select id="instructor-list" class="form-control" size="10"
+                    aria-labelledby="current-instructors-heading"></select>
             <button id="remove-instructor-btn" class="btn btn-danger" disabled>Remove Selected</button>
         </div>
         <div class="panel">
-            <h3>Add a New Instructor</h3>
-            <input type="text" id="student-search" class="form-control" placeholder="Search students...">
+            <h2>Add a New Instructor</h2>
+            <label for="student-search">Search students</label>
+            <input type="text" id="student-search" class="form-control">
+            {# Match count for screen readers (see match_announcer.js). #}
+            <p id="student-search-status" class="visually-hidden" role="status"></p>
+            <label for="student-list">Choose a student</label>
             <select id="student-list" class="form-control" size="10"></select>
             <button id="add-instructor-btn" class="btn btn-success" disabled>Add as Instructor</button>
         </div>
@@ -37,5 +44,6 @@
 {% endblock %}
 
 {% block page_js %}
+<script src="/staticAssets/js/match_announcer.js"></script>
 <script src="/staticAssets/js/admin/add_instructor.js"></script>
 {% endblock %}
