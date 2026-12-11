@@ -27,6 +27,22 @@ describe("StudentMultiSelect", () => {
     expect(screen.getByRole("textbox", { name: "Students" })).toBeInTheDocument();
   });
 
+  it("shows an error under the list, announced and describing the group", () => {
+    renderWithMantine(
+      <StudentMultiSelect
+        selected={[]}
+        onChange={vi.fn()}
+        label="Students"
+        error="Select at least one student."
+      />
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Select at least one student.");
+    expect(screen.getByRole("group", { name: "Students" })).toHaveAccessibleDescription(
+      "Select at least one student."
+    );
+  });
+
   it("announces how many students a search leaves, and nothing before a search", async () => {
     renderSelect();
     const status = screen.getByRole("status");

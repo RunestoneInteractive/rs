@@ -11,6 +11,8 @@ interface StudentMultiSelectProps {
   onChange: (sids: string[]) => void;
   label?: string;
   height?: number;
+  /** A message about the selection, shown under the list and announced. */
+  error?: string | null;
 }
 
 const displayName = (s: RosterStudent) => {
@@ -23,12 +25,14 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
   selected,
   onChange,
   label = "Students",
-  height = 220
+  height = 220,
+  error = null
 }) => {
   const { data: roster, isLoading, isError } = useGetCourseRosterQuery();
   const [search, setSearch] = useState("");
   const searchInputId = useId();
   const labelId = useId();
+  const errorId = useId();
 
   const students = useMemo(() => {
     const list = roster ?? [];
@@ -103,6 +107,7 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
         style={{ maxHeight: height }}
         role="group"
         aria-labelledby={labelId}
+        aria-describedby={error ? errorId : undefined}
       >
         {isLoading ? (
           <Center p="md">
@@ -128,6 +133,11 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
           ))
         )}
       </div>
+      {error && (
+        <p id={errorId} role="alert" className={styles.multiSelectError}>
+          {error}
+        </p>
+      )}
     </div>
   );
 };
