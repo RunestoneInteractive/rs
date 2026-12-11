@@ -100,8 +100,9 @@ test(
           "href",
           `/assignment/student/studentreport?id=${encodeURIComponent(student.sid)}`
         );
+        // The name starts with the score, so match the part after it.
         const cell = page.getByRole("button", {
-          name: `Show details for ${student.name} on ${assignmentName}`
+          name: `, ${student.name}, ${assignmentName}, `
         });
 
         await cell.scrollIntoViewIfNeeded();

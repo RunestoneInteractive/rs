@@ -1,6 +1,6 @@
-import { SegmentedControl, Tooltip } from "@mantine/core";
+import { SegmentedControl, Tooltip, VisuallyHidden } from "@mantine/core";
 import { useSetGradebookUnitsMutation } from "@store/grader/grader.logic.api";
-import React from "react";
+import React, { useId } from "react";
 
 import { notify } from "@/components/ui/notify";
 
@@ -25,6 +25,7 @@ export const GradebookUnitsToggle: React.FC<GradebookUnitsToggleProps> = ({
   disabled = false
 }) => {
   const [setUnits, { isLoading }] = useSetGradebookUnitsMutation();
+  const descriptionId = useId();
 
   const apply = async (value: string) => {
     const nextShowPoints = value === "points";
@@ -42,15 +43,25 @@ export const GradebookUnitsToggle: React.FC<GradebookUnitsToggleProps> = ({
     }
   };
 
+  // The tooltip opens for keyboard focus too, and the same warning is the
+  // toggle's description, since a screen reader does not read the tooltip.
   return (
-    <Tooltip label={UNITS_TOOLTIP} position="bottom" multiline w={280}>
+    <Tooltip
+      label={UNITS_TOOLTIP}
+      position="bottom"
+      multiline
+      w={280}
+      events={{ hover: true, focus: true, touch: false }}
+    >
       <div>
+        <VisuallyHidden id={descriptionId}>{UNITS_TOOLTIP}</VisuallyHidden>
         <SegmentedControl
           size="xs"
           value={showPoints ? "points" : "percent"}
           onChange={apply}
           disabled={disabled || isLoading}
           aria-label="Show grades as percentages or points"
+          aria-describedby={descriptionId}
           data={[
             { label: "%", value: "percent" },
             { label: "Points", value: "points" }

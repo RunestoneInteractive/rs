@@ -48,8 +48,13 @@ export const GraderGradebookPage: React.FC = () => {
   const { data, isLoading, isError, refetch } = useGetGradebookQuery();
   const [studentQuery, setStudentQuery] = useState("");
   const [selectedAssignmentIds, setSelectedAssignmentIds] = useState<string[]>([]);
+  // Each dialog keeps what it last showed after it closes. Clearing it would
+  // unmount the modal at once, and the modal could then not hand focus back to
+  // the button that opened it.
   const [openCell, setOpenCell] = useState<OpenCell | null>(null);
+  const [cellDialogOpened, setCellDialogOpened] = useState(false);
   const [lateAssignment, setLateAssignment] = useState<GradebookAssignment | null>(null);
+  const [lateDialogOpened, setLateDialogOpened] = useState(false);
   const [sort, setSort] = useState<GradebookSort>({ column: "student", direction: "asc" });
 
   const lookup = useMemo(() => buildCellLookup(data?.cells ?? []), [data?.cells]);
@@ -125,7 +130,8 @@ export const GraderGradebookPage: React.FC = () => {
       (column === "student" ||
         (sort.column === "assignment" && sort.assignmentId === assignmentId));
 
-    return active ? (sort.direction === "asc" ? " ↑" : " ↓") : "";
+    // The header's aria-sort already tells a screen reader the order.
+    return active ? <span aria-hidden="true">{sort.direction === "asc" ? " ↑" : " ↓"}</span> : null;
   };
 
   if (!data && isLoading) {
@@ -260,7 +266,10 @@ export const GraderGradebookPage: React.FC = () => {
                       : "none"
                   }
                 >
-                  <UnstyledButton onClick={toggleStudentSort} aria-label="Sort by student">
+                  {/* A screen reader names the column after everything in its
+                      header cell, so each button there is named by its visible
+                      text and nothing more. */}
+                  <UnstyledButton onClick={toggleStudentSort}>
                     Student{sortIndicator("student")}
                   </UnstyledButton>
                 </Table.Th>
@@ -277,10 +286,7 @@ export const GraderGradebookPage: React.FC = () => {
                     }
                   >
                     <div className={styles.gradebookHeaderActions}>
-                      <UnstyledButton
-                        onClick={() => toggleAssignmentSort(a.id)}
-                        aria-label={`Sort by ${a.name} score`}
-                      >
+                      <UnstyledButton onClick={() => toggleAssignmentSort(a.id)}>
                         <span className={styles.gradebookColName}>
                           {a.name}
                           {sortIndicator("assignment", a.id)}
@@ -292,8 +298,11 @@ export const GraderGradebookPage: React.FC = () => {
                       {a.kind !== "practice" && (
                         <UnstyledButton
                           className={styles.gradebookLateButton}
-                          onClick={() => setLateAssignment(a)}
-                          aria-label={`Show students with late work for ${a.name}`}
+                          onClick={() => {
+                            setLateAssignment(a);
+                            setLateDialogOpened(true);
+                          }}
+                          aria-label="Late work"
                           title="Show students with late work"
                         >
                           <Icon name="clock" size={13} />
@@ -311,7 +320,7 @@ export const GraderGradebookPage: React.FC = () => {
             <Table.Tbody>
               {sortedStudents.map((student) => (
                 <Table.Tr key={student.sid}>
-                  <Table.Td className={styles.gradebookStudentCell}>
+                  <Table.Th scope="row" className={styles.gradebookStudentCell}>
                     <div>{student.sort_name ?? student.name}</div>
                     {student.email && <div className={styles.cellSubtle}>{student.email}</div>}
                     <Anchor
@@ -321,10 +330,20 @@ export const GraderGradebookPage: React.FC = () => {
                     >
                       {student.sid}
                     </Anchor>
-                  </Table.Td>
+                  </Table.Th>
                   {assignments.map((a) => {
                     const cell = getCell(lookup, student.sid, a.id);
-                    const score = formatScore(displayScore(cell?.score, a.points, showPoints));
+                    const shown = displayScore(cell?.score, a.points, showPoints);
+                    const score = formatScore(shown);
+                    // The name starts with the score on screen, so a screen reader
+                    // reads the grade and a speech user can say what they see.
+                    const cellLabel = [
+                      shown == null ? "No score" : score,
+                      student.name,
+                      a.name,
+                      ...(cell?.manual_total ? ["total entered by hand"] : []),
+                      "show details"
+                    ].join(", ");
 
                     return (
                       <Table.Td key={a.id} className={styles.gradebookNumCell}>
@@ -335,8 +354,11 @@ export const GraderGradebookPage: React.FC = () => {
                             className={`${styles.gradebookCellButton} ${
                               cell?.manual_total ? styles.gradebookCellManual : ""
                             }`}
-                            onClick={() => setOpenCell({ assignment: a, student })}
-                            aria-label={`Show details for ${student.name} on ${a.name}`}
+                            onClick={() => {
+                              setOpenCell({ assignment: a, student });
+                              setCellDialogOpened(true);
+                            }}
+                            aria-label={cellLabel}
                             title={
                               cell?.manual_total
                                 ? "Manual total — click for the question breakdown"
@@ -360,7 +382,9 @@ export const GraderGradebookPage: React.FC = () => {
             </Table.Tbody>
             <Table.Tfoot>
               <Table.Tr className={styles.gradebookAvgRow}>
-                <Table.Th className={styles.gradebookStudentCell}>Class average</Table.Th>
+                <Table.Th scope="row" className={styles.gradebookStudentCell}>
+                  Class average
+                </Table.Th>
                 {assignments.map((a) => (
                   <Table.Td key={a.id} className={styles.gradebookNumCell}>
                     {formatScore(
@@ -378,16 +402,16 @@ export const GraderGradebookPage: React.FC = () => {
       )}
 
       <GradebookCellDialog
-        opened={!!openCell}
-        onClose={() => setOpenCell(null)}
+        opened={cellDialogOpened}
+        onClose={() => setCellDialogOpened(false)}
         assignment={openCell?.assignment ?? null}
         student={openCell?.student ?? null}
         score={openCellScore?.score ?? null}
         manual={!!openCellScore?.manual_total}
       />
       <GradebookLateWorkDialog
-        opened={!!lateAssignment}
-        onClose={() => setLateAssignment(null)}
+        opened={lateDialogOpened}
+        onClose={() => setLateDialogOpened(false)}
         assignment={lateAssignment}
       />
     </>

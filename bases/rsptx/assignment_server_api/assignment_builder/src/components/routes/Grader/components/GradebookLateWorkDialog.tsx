@@ -20,7 +20,12 @@ export const GradebookLateWorkDialog: React.FC<GradebookLateWorkDialogProps> = (
     skip: !opened || !assignment || assignment.kind === "practice"
   });
 
-  if (!assignment || assignment.kind === "practice") return null;
+  // Until an assignment is picked the modal is mounted closed and empty, as the
+  // same Modal element the full return renders. Mantine records the focused
+  // button only when a mounted modal opens, and hands focus back to it on close.
+  if (!assignment || assignment.kind === "practice") {
+    return <Modal opened={false} onClose={onClose} />;
+  }
 
   return (
     <Modal

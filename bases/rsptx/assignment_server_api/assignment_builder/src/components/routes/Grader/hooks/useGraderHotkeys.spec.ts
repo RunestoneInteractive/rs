@@ -66,6 +66,39 @@ describe("useGraderHotkeys", () => {
     add.mockRestore();
   });
 
+  describe("with single-key shortcuts turned off", () => {
+    it("ignores the letters and ?, but keeps the arrow keys", () => {
+      const handlers: GraderHotkeyHandlers = {
+        next: vi.fn(),
+        prev: vi.fn(),
+        nextAttempt: vi.fn(),
+        focusGrade: vi.fn(),
+        focusComment: vi.fn(),
+        toggleHideFullCredit: vi.fn(),
+        openHelp: vi.fn()
+      };
+
+      renderHook(() => useGraderHotkeys(handlers, { singleKeyShortcuts: false }));
+
+      for (const key of ["j", "k", "g", "c", "h", "?"]) {
+        expect(fireKeyDown(key).defaultPrevented).toBe(false);
+      }
+      expect(handlers.next).not.toHaveBeenCalled();
+      expect(handlers.prev).not.toHaveBeenCalled();
+      expect(handlers.focusGrade).not.toHaveBeenCalled();
+      expect(handlers.focusComment).not.toHaveBeenCalled();
+      expect(handlers.toggleHideFullCredit).not.toHaveBeenCalled();
+      expect(handlers.openHelp).not.toHaveBeenCalled();
+
+      fireKeyDown("ArrowDown");
+      fireKeyDown("ArrowUp");
+      fireKeyDown("ArrowRight");
+      expect(handlers.next).toHaveBeenCalledOnce();
+      expect(handlers.prev).toHaveBeenCalledOnce();
+      expect(handlers.nextAttempt).toHaveBeenCalledOnce();
+    });
+  });
+
   describe("navigation keys — non-input target", () => {
     it("calls next on j key", () => {
       const handlers: GraderHotkeyHandlers = { next: vi.fn() };

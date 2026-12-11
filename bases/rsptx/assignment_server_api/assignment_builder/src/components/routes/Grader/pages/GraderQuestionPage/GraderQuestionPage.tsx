@@ -276,24 +276,27 @@ export const GraderQuestionPage: React.FC = () => {
   const gradePanelRef = useRef<GradePanelHandle>(null);
   const submissionRef = useRef<SubmissionPaneHandle>(null);
 
-  useGraderHotkeys({
-    next: async () => {
-      cancelPendingAdvance();
-      await autoSave.flush();
-      nav.next();
+  useGraderHotkeys(
+    {
+      next: async () => {
+        cancelPendingAdvance();
+        await autoSave.flush();
+        nav.next();
+      },
+      prev: async () => {
+        cancelPendingAdvance();
+        await autoSave.flush();
+        nav.prev();
+      },
+      nextAttempt: () => submissionRef.current?.nextAttempt(),
+      prevAttempt: () => submissionRef.current?.prevAttempt(),
+      focusGrade: () => gradePanelRef.current?.focusGrade(),
+      focusComment: () => gradePanelRef.current?.focusComment(),
+      toggleHideFullCredit: () => setHideFullCredit((v) => !v),
+      openHelp: () => setHelp(true)
     },
-    prev: async () => {
-      cancelPendingAdvance();
-      await autoSave.flush();
-      nav.prev();
-    },
-    nextAttempt: () => submissionRef.current?.nextAttempt(),
-    prevAttempt: () => submissionRef.current?.prevAttempt(),
-    focusGrade: () => gradePanelRef.current?.focusGrade(),
-    focusComment: () => gradePanelRef.current?.focusComment(),
-    toggleHideFullCredit: () => setHideFullCredit((v) => !v),
-    openHelp: () => setHelp(true)
-  });
+    { singleKeyShortcuts: prefs.singleKeyShortcuts }
+  );
 
   const selectSid = async (nextSid: string) => {
     if (nextSid === activeSid) return;
