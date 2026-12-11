@@ -136,13 +136,15 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
         </div>
         {totalAttempts > 1 && (
           <Slider
-            value={activeAttempt}
-            onChange={setActiveAttempt}
-            min={0}
-            max={totalAttempts - 1}
+            // The value is the attempt number, so the slider reads and shows
+            // the same number as the label above it.
+            value={activeAttempt + 1}
+            onChange={(attempt) => setActiveAttempt(attempt - 1)}
+            min={1}
+            max={totalAttempts}
             step={1}
             className={styles.attemptSlider}
-            thumbLabel={`Attempt ${activeAttempt + 1} of ${totalAttempts}`}
+            thumbLabel="Attempt"
           />
         )}
       </div>
@@ -182,6 +184,7 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
                   type="button"
                   key={h.id}
                   className={`${styles.historyItem} ${active ? styles.active : ""}`}
+                  aria-current={active ? "true" : undefined}
                   onClick={() => setActiveAttempt(idx)}
                   title={timestamp || ""}
                 >

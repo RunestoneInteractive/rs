@@ -5,10 +5,13 @@ import { renderWithMantine, screen, waitFor } from "@/test/renderWithMantine";
 
 import { RegradeWizard } from "./RegradeWizard";
 
-const { mockPreview, mockRun } = vi.hoisted(() => ({
+const { mockPreview, mockRun, mockNotify } = vi.hoisted(() => ({
   mockPreview: vi.fn(),
-  mockRun: vi.fn()
+  mockRun: vi.fn(),
+  mockNotify: { success: vi.fn(), error: vi.fn() }
 }));
+
+vi.mock("@/components/ui/notify", () => ({ notify: mockNotify }));
 
 vi.mock("@store/grader/grader.logic.api", () => ({
   useRegradePreviewMutation: () => [mockPreview, { isLoading: false }],
@@ -103,4 +106,105 @@ it("defaults resend off and includes it in the preview and run requests", async 
       expect.objectContaining({ resend_all_scores_via_lti: true })
     )
   );
+});
+
+it("hands focus to each new step's opening line, which names the step", async () => {
+  const { container } = renderWithMantine(
+    <RegradeWizard
+      visible
+      onHide={vi.fn()}
+      assignmentId={42}
+      questions={[question]}
+      selectedQuestionIds={[7]}
+    />
+  );
+
+  // The stepper's own step buttons do nothing; the opening line names the step.
+  expect(container.ownerDocument.querySelector(".mantine-Stepper-root")).toHaveAttribute(
+    "aria-hidden",
+    "true"
+  );
+  expect(screen.getByText(/^Step 1 of 2: Options\./)).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+  await waitFor(() =>
+    expect(screen.getByText(/^Step 2 of 2: Preview\./).closest("p")).toHaveFocus()
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  await waitFor(() =>
+    expect(screen.getByText(/^Step 1 of 2: Options\./).closest("p")).toHaveFocus()
+  );
+});
+
+describe("after running the regrade", () => {
+  const runRegrade = async (onHide = vi.fn()) => {
+    renderWithMantine(
+      <RegradeWizard
+        visible
+        onHide={onHide}
+        assignmentId={42}
+        questions={[question]}
+        selectedQuestionIds={[7]}
+      />
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Run regrade" }));
+    return onHide;
+  };
+
+  it("says how many grades changed", async () => {
+    mockRun.mockReturnValue({ unwrap: () => Promise.resolve({ ...report, changed: 2 }) });
+
+    const onHide = await runRegrade();
+
+    await waitFor(() =>
+      expect(mockNotify.success).toHaveBeenCalledWith("Regrade finished. 2 grades changed.")
+    );
+    expect(onHide).toHaveBeenCalled();
+  });
+
+  it("reports errors as an error", async () => {
+    mockRun.mockReturnValue({ unwrap: () => Promise.resolve({ ...report, errors: 1 }) });
+
+    await runRegrade();
+
+    await waitFor(() =>
+      expect(mockNotify.error).toHaveBeenCalledWith(
+        "Regrade finished with 1 error. No grades changed."
+      )
+    );
+    expect(mockNotify.success).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open and says so when the regrade fails", async () => {
+    mockRun.mockReturnValue({ unwrap: () => Promise.reject(new Error("boom")) });
+
+    const onHide = await runRegrade();
+
+    await waitFor(() =>
+      expect(mockNotify.error).toHaveBeenCalledWith("Couldn't run the regrade. Try again.")
+    );
+    expect(onHide).not.toHaveBeenCalled();
+  });
+});
+
+it("stays on the options when the preview fails, and says so", async () => {
+  mockPreview.mockReturnValue({ unwrap: () => Promise.reject(new Error("boom")) });
+
+  renderWithMantine(
+    <RegradeWizard
+      visible
+      onHide={vi.fn()}
+      assignmentId={42}
+      questions={[question]}
+      selectedQuestionIds={[7]}
+    />
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+
+  await waitFor(() =>
+    expect(mockNotify.error).toHaveBeenCalledWith("Couldn't preview the regrade. Try again.")
+  );
+  expect(screen.getByText(/^Step 1 of 2: Options\./)).toBeInTheDocument();
 });

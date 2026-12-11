@@ -5,13 +5,19 @@ import type { Assignment } from "@/types/assignment";
 
 import { ReleaseGradesControl } from "./ReleaseGradesControl";
 
-const { mockOpenConfirmModal, mockUseGetAssignmentsQuery, mockSetReleased, mockNotify } =
-  vi.hoisted(() => ({
-    mockOpenConfirmModal: vi.fn(),
-    mockUseGetAssignmentsQuery: vi.fn(),
-    mockSetReleased: vi.fn(),
-    mockNotify: { success: vi.fn(), error: vi.fn() }
-  }));
+const {
+  mockOpenConfirmModal,
+  mockUseGetAssignmentsQuery,
+  mockSetReleased,
+  mockMutationState,
+  mockNotify
+} = vi.hoisted(() => ({
+  mockOpenConfirmModal: vi.fn(),
+  mockUseGetAssignmentsQuery: vi.fn(),
+  mockSetReleased: vi.fn(),
+  mockMutationState: { isLoading: false },
+  mockNotify: { success: vi.fn(), error: vi.fn() }
+}));
 
 vi.mock("@mantine/modals", async (importOriginal) => {
   const original = await importOriginal<typeof import("@mantine/modals")>();
@@ -24,7 +30,7 @@ vi.mock("@store/assignment/assignment.logic.api", () => ({
 }));
 
 vi.mock("@store/grader/grader.logic.api", () => ({
-  useSetAssignmentReleasedMutation: () => [mockSetReleased, { isLoading: false }]
+  useSetAssignmentReleasedMutation: () => [mockSetReleased, mockMutationState]
 }));
 
 vi.mock("@/components/ui/notify", () => ({ notify: mockNotify }));
@@ -37,6 +43,7 @@ const setAssignments = (assignments: Assignment[] | undefined) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockMutationState.isLoading = false;
   mockSetReleased.mockReturnValue({ unwrap: () => Promise.resolve({}) });
 });
 
@@ -47,18 +54,16 @@ describe("ReleaseGradesControl", () => {
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
-  it("shows a hidden, unchecked switch when grades are not released", () => {
+  it("shows an unchecked switch when grades are not released", () => {
     setAssignments([makeAssignment({ released: false })]);
     renderWithMantine(<ReleaseGradesControl assignmentId={42} />);
-    expect(screen.getByText("Grades hidden")).toBeInTheDocument();
-    expect(screen.getByRole("switch")).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Grades released" })).not.toBeChecked();
   });
 
-  it("shows a released, checked switch when grades are released", () => {
+  it("shows a checked switch when grades are released", () => {
     setAssignments([makeAssignment({ released: true })]);
     renderWithMantine(<ReleaseGradesControl assignmentId={42} />);
-    expect(screen.getByText("Grades released")).toBeInTheDocument();
-    expect(screen.getByRole("switch")).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Grades released" })).toBeChecked();
   });
 
   it("opens a release confirmation and releases on confirm", async () => {
@@ -93,6 +98,19 @@ describe("ReleaseGradesControl", () => {
     await config.onConfirm();
 
     expect(mockSetReleased).toHaveBeenCalledWith({ assignment_id: 42, released: false });
+  });
+
+  it("stays focusable while saving, and ignores presses meanwhile", async () => {
+    setAssignments([makeAssignment({ released: false })]);
+    mockMutationState.isLoading = true;
+    renderWithMantine(<ReleaseGradesControl assignmentId={42} />);
+
+    const toggle = screen.getByRole("switch", { name: "Grades released" });
+
+    // The confirm dialog returns focus here as the save starts.
+    expect(toggle).toBeEnabled();
+    await userEvent.click(toggle);
+    expect(mockOpenConfirmModal).not.toHaveBeenCalled();
   });
 
   it("notifies an error when the mutation rejects", async () => {

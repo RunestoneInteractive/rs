@@ -339,6 +339,8 @@
 
 .splitActions {
   display: flex;
+  /* At narrow widths each button takes its own line rather than being cut off. */
+  flex-wrap: wrap;
   gap: var(--rs-space-2);
   justify-content: flex-end;
   margin-bottom: var(--rs-space-2);
@@ -400,6 +402,19 @@
 }
 .cellLink {
   color: var(--rs-brand-600);
+}
+/* The name link in a clickable table row; the row's hover already marks it. */
+.rowLink {
+  color: inherit;
+  text-decoration: none;
+}
+.rowLink:hover {
+  text-decoration: underline;
+}
+.rowLink:focus-visible {
+  outline: 2px solid var(--rs-brand-500);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 .studentNameCell {
   display: flex;
@@ -477,8 +492,20 @@
   line-height: 14px;
   padding: 0;
 }
+/* A wizard step's opening line takes focus only so a screen reader reads it. */
+.stepIntro:focus {
+  outline: none;
+}
 .dateFilterPopper {
   z-index: var(--rs-z-popover);
+}
+/* react-datepicker's own month arrows are #ccc, under the 3:1 a control needs. */
+.dateFilterCalendar :global(.react-datepicker__navigation-icon::before) {
+  border-color: var(--rs-text-muted);
+}
+.dateFilterCalendar
+  :global(.react-datepicker__navigation:hover .react-datepicker__navigation-icon::before) {
+  border-color: var(--rs-brand-600);
 }
 
 .chip {
@@ -560,6 +587,10 @@
   min-width: 0;
 }
 .gradePaneName {
+  /* A heading that keeps the look of the text around it. */
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
   font-weight: var(--rs-font-weight-bold);
   white-space: nowrap;
   overflow: hidden;
@@ -1023,6 +1054,18 @@
   justify-content: space-between;
   width: 100%;
 }
+/* A live region stays in the page while empty, so it takes no space then. */
+.dialogStatus {
+  margin: 0 0 var(--rs-space-2);
+  font-size: var(--rs-font-size-sm);
+  color: var(--rs-text);
+}
+.dialogStatus:empty {
+  margin: 0;
+}
+.dialogStatusError {
+  color: var(--rs-danger-text);
+}
 .divider {
   border: 0;
   border-top: 1px solid var(--rs-border-solid);
@@ -1052,6 +1095,21 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--rs-space-2);
+}
+/* A heading that keeps the look of the bold text it replaced. A long
+   question name wraps, rather than squeezing the button beside it. */
+.sectionCardTitle {
+  min-width: 0;
+  margin: 0 var(--rs-space-2) 0 0;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  font-weight: var(--rs-font-weight-bold);
+  color: var(--rs-text-strong);
+  overflow-wrap: anywhere;
+}
+.sectionCardTitle + * {
+  flex-shrink: 0;
 }
 
 .dialogHeader {
@@ -1369,7 +1427,8 @@
   width: 6px;
   height: 6px;
   border-radius: var(--rs-radius-full);
-  background: var(--rs-warning);
+  /* The darker amber reaches the 3:1 contrast a meaningful mark needs. */
+  background: var(--rs-warning-text);
 }
 .manualTotalForm {
   min-width: 220px;

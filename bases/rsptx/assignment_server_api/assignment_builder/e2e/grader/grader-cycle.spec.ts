@@ -129,7 +129,7 @@ test(
       await expect(scoreInput).toBeVisible();
       await scoreInput.fill(String(MANUAL_SCORE));
 
-      const pill = page.getByRole("status").filter({ hasText: /^(Unsaved|Saving…|Saved)$/ });
+      const pill = page.getByTestId("save-status");
 
       await expect(pill).toHaveText(/Saved/, { timeout: 10_000 });
 

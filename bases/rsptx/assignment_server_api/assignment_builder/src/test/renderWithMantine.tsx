@@ -4,10 +4,15 @@ import { Notifications } from "@mantine/notifications";
 import { render, RenderOptions, RenderResult } from "@testing-library/react";
 import React from "react";
 
-import { mantineTheme } from "@/theme/mantineTheme";
+import { mantineCssVariablesResolver, mantineTheme } from "@/theme/mantineTheme";
 
 const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <MantineProvider theme={mantineTheme} defaultColorScheme="light" env="test">
+  <MantineProvider
+    theme={mantineTheme}
+    cssVariablesResolver={mantineCssVariablesResolver}
+    defaultColorScheme="light"
+    env="test"
+  >
     <ModalsProvider>
       <Notifications />
       {children}

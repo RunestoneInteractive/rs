@@ -1,4 +1,5 @@
 import type { GraderQuestionsResponse } from "@store/grader/grader.logic.api";
+import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fireEvent, renderWithMantine, screen, waitFor } from "@/test/renderWithMantine";
@@ -21,6 +22,16 @@ vi.mock("@store/grader/grader.logic.api", async (importOriginal) => {
 });
 
 vi.mock("react-router-dom", () => ({
+  // No router here: a plain anchor shows where the link goes.
+  Link: ({
+    to,
+    children,
+    ...props
+  }: { to: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
   useNavigate: () => mockNavigate,
   useParams: () => mockParams
 }));
@@ -76,6 +87,30 @@ describe("GraderQuestionsPage table pagination", () => {
     expect(screen.getByText("Question 11")).toBeInTheDocument();
     expect(screen.queryByText("Question 01")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Rows per page" })).toHaveValue("10");
+  });
+
+  it("links each question name to its grading page", () => {
+    renderWithMantine(<GraderQuestionsPage />);
+
+    expect(screen.getByRole("link", { name: "Question 01" })).toHaveAttribute(
+      "href",
+      "/grader/1/questions/1"
+    );
+  });
+
+  it("announces how many questions the filters leave", () => {
+    renderWithMantine(<GraderQuestionsPage />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("30 of 30 questions shown.");
+  });
+
+  it("returns focus to the select-all checkbox after clearing the selection", () => {
+    renderWithMantine(<GraderQuestionsPage />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all questions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+
+    expect(screen.getByRole("checkbox", { name: "Select all questions" })).toHaveFocus();
   });
 
   it("names the question selection column", () => {
@@ -138,5 +173,36 @@ describe("GraderQuestionsPage table pagination", () => {
     renderWithMantine(<GraderQuestionsPage />);
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/grader", { replace: true }));
+  });
+});
+
+describe("GraderQuestionsPage cards", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockParams.assignmentId = "1";
+    mockUseGetGraderQuestionsQuery.mockReturnValue({
+      data: makeQuestions(2),
+      isLoading: false
+    });
+  });
+
+  it("describes each card with its type and numbers", () => {
+    renderWithMantine(<GraderQuestionsPage />);
+
+    const card = screen.getByRole("button", { name: "Grade Question 01" });
+
+    expect(card).toHaveAccessibleDescription(
+      /^Multiple choice 10 students attempted 1\.2 attempts \/ student Average score 3\.5 \/ 5 70% correct$/
+    );
+  });
+
+  it("hands focus between Select all and Clear selection", () => {
+    renderWithMantine(<GraderQuestionsPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(screen.getByRole("button", { name: "Clear selection" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(screen.getByRole("button", { name: "Select all" })).toHaveFocus();
   });
 });

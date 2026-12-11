@@ -57,10 +57,17 @@ const HEADER_JUSTIFY: Record<DataGridAlign, string | undefined> = {
   right: "flex-end"
 };
 
+const ROW_CONTROLS = "a, button, input, select, textarea, label";
+
 export interface DataGridProps<T> {
   data: T[];
   columns: ColumnDef<T, unknown>[];
   getRowId?: (row: T, index: number) => string;
+  /**
+   * A mouse shortcut: a click anywhere in a row that is not on a control of its own.
+   * Rows are not focusable, so the row must also hold a link or button that does
+   * the same thing, for keyboard and screen reader users.
+   */
   onRowClick?: (row: T) => void;
   enableGlobalFilter?: boolean;
   globalFilterPlaceholder?: string;
@@ -209,7 +216,6 @@ export function DataGrid<T>({
     pageSize: initialPageSize
   });
   const [internalSelection, setInternalSelection] = useState<RowSelectionState>({});
-  const [keyboardRowId, setKeyboardRowId] = useState<string | null>(null);
 
   const sorting = controlledSorting ?? internalSorting;
   const setSorting = onSortingChange ?? setInternalSorting;
@@ -255,7 +261,6 @@ export function DataGrid<T>({
   const filteredRowCount = table.getFilteredRowModel().rows.length;
   const announcesFilterResults =
     showFilterResultsStatus && (enableGlobalFilter || enableColumnFilters);
-  const tabbableRowId = rows.some((row) => row.id === keyboardRowId) ? keyboardRowId : rows[0]?.id;
 
   // Column filters shrink the table from the inside, so a page index that came
   // from somewhere else (a restored preference, say) can point past the last
@@ -361,53 +366,18 @@ export function DataGrid<T>({
           rows.map((row) => (
             <Table.Tr
               key={row.id}
-              onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-              onFocus={
+              onClick={
                 onRowClick
                   ? (event) => {
-                      if (event.target === event.currentTarget) setKeyboardRowId(row.id);
+                      // The link, checkbox or button that was clicked does its own work.
+                      const control = (event.target as Element).closest(ROW_CONTROLS);
+
+                      if (control && event.currentTarget.contains(control)) return;
+                      onRowClick(row.original);
                     }
                   : undefined
               }
-              onKeyDown={
-                onRowClick
-                  ? (event) => {
-                      if (event.target !== event.currentTarget) return;
-
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        onRowClick(row.original);
-                        return;
-                      }
-
-                      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-
-                      const rowElements = Array.from(
-                        event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
-                          "tr[data-clickable-row='true']"
-                        ) ?? []
-                      );
-                      const currentIndex = rowElements.indexOf(event.currentTarget);
-
-                      if (currentIndex < 0 || rowElements.length === 0) return;
-
-                      event.preventDefault();
-                      const nextIndex =
-                        event.key === "Home"
-                          ? 0
-                          : event.key === "End"
-                            ? rowElements.length - 1
-                            : event.key === "ArrowDown"
-                              ? Math.min(currentIndex + 1, rowElements.length - 1)
-                              : Math.max(currentIndex - 1, 0);
-
-                      rowElements[nextIndex].focus();
-                    }
-                  : undefined
-              }
-              tabIndex={onRowClick ? (row.id === tabbableRowId ? 0 : -1) : undefined}
               data-clickable-row={onRowClick ? "true" : undefined}
-              className={onRowClick ? styles.clickableRow : undefined}
               style={onRowClick ? { cursor: "pointer" } : undefined}
               data-selected={row.getIsSelected() || undefined}
             >

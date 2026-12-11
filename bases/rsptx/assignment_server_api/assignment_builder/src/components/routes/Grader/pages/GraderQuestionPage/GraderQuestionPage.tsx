@@ -115,6 +115,11 @@ export const GraderQuestionPage: React.FC = () => {
 
   const { prefs, updatePrefs } = useGraderPrefs();
   const notifIdRef = useRef<string | null>(null);
+  const gradePanelRef = useRef<GradePanelHandle>(null);
+  // The latest save. The grade panel offers to undo it while its student is
+  // on screen, beside the fields, where a keyboard user already is; the
+  // toast offers it until the next save.
+  const [undoableSave, setUndoableSave] = useState<AutoSavedInfo | null>(null);
   const [revertGrade] = useSaveGradeMutation();
 
   const advanceTimerRef = useRef<number | null>(null);
@@ -151,6 +156,7 @@ export const GraderQuestionPage: React.FC = () => {
   const undoSave = useCallback(
     async (info: AutoSavedInfo) => {
       cancelPendingAdvance();
+      setUndoableSave(null);
       if (notifIdRef.current) {
         notify.hide(notifIdRef.current);
         notifIdRef.current = null;
@@ -171,6 +177,9 @@ export const GraderQuestionPage: React.FC = () => {
       navRef.current.goTo(info.sid);
 
       autoSaveRef.current?.revertTo(info.previous);
+      // The Undo just pressed is gone. The points field, now showing the
+      // restored score, takes focus rather than the top of the page.
+      gradePanelRef.current?.focusGrade();
     },
     [cancelPendingAdvance, isDemo, revertGrade, aid]
   );
@@ -183,12 +192,16 @@ export const GraderQuestionPage: React.FC = () => {
           ? `${row.first_name ?? ""} ${row.last_name ?? ""}`.trim()
           : info.sid;
 
+      setUndoableSave(info);
       if (notifIdRef.current) {
         notify.hide(notifIdRef.current);
       }
       notifIdRef.current = notify.success({
         icon: <Icon name="check-circle" className={styles.toastIcon} />,
-        autoClose: 5000,
+        // Stays until the next save replaces it or the grader closes it. An
+        // Undo that vanished after a few seconds was out of reach of anyone
+        // who couldn't get to it in time (WCAG 2.2.1).
+        autoClose: false,
         onClose: () => {
           notifIdRef.current = null;
         },
@@ -226,6 +239,23 @@ export const GraderQuestionPage: React.FC = () => {
   );
 
   useEffect(() => () => cancelPendingAdvance(), [cancelPendingAdvance, qid]);
+
+  // The panel's Undo belongs to the student whose grade it saved.
+  useEffect(() => {
+    setUndoableSave(null);
+  }, [activeSid, qid]);
+
+  // The toast's Undo restores a grade on this question, so it goes when the
+  // grader leaves the question.
+  useEffect(
+    () => () => {
+      if (notifIdRef.current) {
+        notify.hide(notifIdRef.current);
+        notifIdRef.current = null;
+      }
+    },
+    [qid]
+  );
 
   const autoSave = useAutoSaveGrade({
     sid: student?.sid,
@@ -273,27 +303,29 @@ export const GraderQuestionPage: React.FC = () => {
   const [hideUnanswered, setHideUnanswered] = useState(false);
   const [showRegrade, setShowRegrade] = useState(false);
   const [showExtraTime, setShowExtraTime] = useState(false);
-  const gradePanelRef = useRef<GradePanelHandle>(null);
   const submissionRef = useRef<SubmissionPaneHandle>(null);
 
-  useGraderHotkeys({
-    next: async () => {
-      cancelPendingAdvance();
-      await autoSave.flush();
-      nav.next();
+  useGraderHotkeys(
+    {
+      next: async () => {
+        cancelPendingAdvance();
+        await autoSave.flush();
+        nav.next();
+      },
+      prev: async () => {
+        cancelPendingAdvance();
+        await autoSave.flush();
+        nav.prev();
+      },
+      nextAttempt: () => submissionRef.current?.nextAttempt(),
+      prevAttempt: () => submissionRef.current?.prevAttempt(),
+      focusGrade: () => gradePanelRef.current?.focusGrade(),
+      focusComment: () => gradePanelRef.current?.focusComment(),
+      toggleHideFullCredit: () => setHideFullCredit((v) => !v),
+      openHelp: () => setHelp(true)
     },
-    prev: async () => {
-      cancelPendingAdvance();
-      await autoSave.flush();
-      nav.prev();
-    },
-    nextAttempt: () => submissionRef.current?.nextAttempt(),
-    prevAttempt: () => submissionRef.current?.prevAttempt(),
-    focusGrade: () => gradePanelRef.current?.focusGrade(),
-    focusComment: () => gradePanelRef.current?.focusComment(),
-    toggleHideFullCredit: () => setHideFullCredit((v) => !v),
-    openHelp: () => setHelp(true)
-  });
+    { singleKeyShortcuts: prefs.singleKeyShortcuts }
+  );
 
   const selectSid = async (nextSid: string) => {
     if (nextSid === activeSid) return;
@@ -409,6 +441,7 @@ export const GraderQuestionPage: React.FC = () => {
                 hasPrev={nav.hasPrev}
                 hasNext={nav.hasNext}
                 positionLabel={positionLabel}
+                singleKeyShortcuts={prefs.singleKeyShortcuts}
                 onScoreChange={() => {}}
                 onCommentChange={() => {}}
                 onScoreBlur={() => {}}
@@ -459,6 +492,14 @@ export const GraderQuestionPage: React.FC = () => {
                 hasPrev={nav.hasPrev}
                 hasNext={nav.hasNext}
                 positionLabel={positionLabel}
+                singleKeyShortcuts={prefs.singleKeyShortcuts}
+                onUndo={
+                  // Not while an edit is pending: undoing the save before it
+                  // would discard that edit.
+                  undoableSave?.sid === student.sid && !autoSave.isDirty
+                    ? () => undoSave(undoableSave)
+                    : undefined
+                }
                 onScoreChange={autoSave.setScore}
                 onCommentChange={autoSave.setComment}
                 onScoreBlur={autoSave.flush}

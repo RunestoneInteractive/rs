@@ -1,4 +1,4 @@
-import { createTheme, MantineColorsTuple } from "@mantine/core";
+import { createTheme, CSSVariablesResolver, MantineColorsTuple } from "@mantine/core";
 
 const brand: MantineColorsTuple = [
   "#eef2ff",
@@ -29,6 +29,37 @@ const slate: MantineColorsTuple = [
 const SANS_FONT_STACK = "var(--rs-font-sans)";
 
 const MONO_FONT_STACK = "var(--rs-font-mono)";
+
+/**
+ * Mantine's light-scheme dimmed text (gray-6) and placeholders (gray-5) fall
+ * short of the 4.5:1 contrast WCAG asks of text. Both take the app's own muted
+ * text color instead, which meets it on the white and slate-50 surfaces. The
+ * text of gray "light" badges and buttons (gray-6 on a gray tint) takes a
+ * darker slate for the same reason. Blue "light" badges and buttons (blue-6 on
+ * a blue tint, 3.2:1) take the app's info text blue.
+ *
+ * Mantine's red (red-6) is 3.3:1 against white, whether it is the text of a
+ * subtle, light or outline red button, the fill behind white text on a filled
+ * one, or an input's error message. Each takes the app's own danger reds
+ * instead: the danger red where it meets white, the darker danger text where
+ * it sits on a red tint or is hovered.
+ */
+export const mantineCssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: {
+    "--mantine-color-dimmed": "var(--rs-text-muted)",
+    "--mantine-color-placeholder": "var(--rs-text-muted)",
+    "--mantine-color-gray-light-color": "var(--rs-neutral-600)",
+    "--mantine-color-blue-light-color": "var(--rs-info-text)",
+    "--mantine-color-red-filled": "var(--rs-danger)",
+    "--mantine-color-red-filled-hover": "var(--rs-danger-text)",
+    "--mantine-color-red-outline": "var(--rs-danger)",
+    "--mantine-color-red-light-color": "var(--rs-danger-text)",
+    "--mantine-color-red-text": "var(--rs-danger-text)",
+    "--mantine-color-error": "var(--rs-danger-text)"
+  },
+  dark: {}
+});
 
 export const mantineTheme = createTheme({
   primaryColor: "brand",
@@ -75,7 +106,10 @@ export const mantineTheme = createTheme({
         radius: "lg",
         shadow: "xl",
         overlayProps: { blur: 2 },
-        transitionProps: { transition: "pop", duration: 200 }
+        transitionProps: { transition: "pop", duration: 200 },
+        // The close button is an icon alone; without a label a screen reader
+        // announces only "button". A dialog may still pass a more specific one.
+        closeButtonProps: { "aria-label": "Close" }
       }
     },
     Tooltip: {
