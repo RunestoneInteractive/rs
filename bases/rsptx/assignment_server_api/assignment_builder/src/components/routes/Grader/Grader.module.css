@@ -1054,6 +1054,18 @@
   justify-content: space-between;
   width: 100%;
 }
+/* A live region stays in the page while empty, so it takes no space then. */
+.dialogStatus {
+  margin: 0 0 var(--rs-space-2);
+  font-size: var(--rs-font-size-sm);
+  color: var(--rs-text);
+}
+.dialogStatus:empty {
+  margin: 0;
+}
+.dialogStatusError {
+  color: var(--rs-danger-text);
+}
 .divider {
   border: 0;
   border-top: 1px solid var(--rs-border-solid);
@@ -1083,6 +1095,21 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--rs-space-2);
+}
+/* A heading that keeps the look of the bold text it replaced. A long
+   question name wraps, rather than squeezing the button beside it. */
+.sectionCardTitle {
+  min-width: 0;
+  margin: 0 var(--rs-space-2) 0 0;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  font-weight: var(--rs-font-weight-bold);
+  color: var(--rs-text-strong);
+  overflow-wrap: anywhere;
+}
+.sectionCardTitle + * {
+  flex-shrink: 0;
 }
 
 .dialogHeader {

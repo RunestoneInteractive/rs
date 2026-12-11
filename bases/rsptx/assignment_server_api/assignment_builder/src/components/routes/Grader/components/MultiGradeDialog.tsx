@@ -8,7 +8,8 @@ import {
   Radio,
   Table,
   Textarea,
-  TextInput
+  TextInput,
+  VisuallyHidden
 } from "@mantine/core";
 import {
   GraderQuestionStats,
@@ -18,7 +19,7 @@ import {
   useRecomputeTotalsMutation,
   useSaveGradeMutation
 } from "@store/grader/grader.logic.api";
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 
@@ -34,6 +35,29 @@ interface MultiGradeDialogProps {
   questions: GraderQuestionStats[];
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+interface DialogStatus {
+  text: string;
+  error: boolean;
+}
+
+const saveReport = (saved: number, total: number, suffix = ""): DialogStatus =>
+  saved === total
+    ? { text: `Saved ${plural(saved, "grade")}${suffix}.`, error: false }
+    : {
+        text: `Saved ${saved} of ${plural(total, "grade")}${suffix}. ${total - saved} couldn't be saved. Try again.`,
+        error: true
+      };
+
+// A button that is busy, or has nothing to do, looks disabled but keeps
+// focus: a disabled button would drop keyboard focus out of the dialog the
+// moment it was pressed. Its click handler ignores presses meanwhile.
+const inactiveProps = (inactive: boolean) => ({
+  "data-disabled": inactive || undefined,
+  "aria-disabled": inactive || undefined
+});
+
 const studentLabel = (a: GraderStudentAnswer) => {
   const name = `${a.first_name ?? ""} ${a.last_name ?? ""}`.trim();
 
@@ -45,14 +69,17 @@ interface SectionProps {
   question: GraderQuestionStats;
   allowedSids: Set<string> | null;
   onSaved: (sids: string[]) => void;
+  onReport: (status: DialogStatus | null) => void;
 }
 
 const QuestionGradeSection: React.FC<SectionProps> = ({
   assignmentId,
   question,
   allowedSids,
-  onSaved
+  onSaved,
+  onReport
 }) => {
+  const headingId = useId();
   const { data, isLoading } = useGetGraderAnswersQuery({
     assignmentId,
     questionId: question.id
@@ -83,8 +110,9 @@ const QuestionGradeSection: React.FC<SectionProps> = ({
     setEdits((p) => ({ ...p, [sid]: { ...p[sid], comment } }));
 
   const saveSection = async () => {
-    if (editedSids.length === 0) return;
+    if (editedSids.length === 0 || saving) return;
     setSaving(true);
+    onReport(null);
     const saved: string[] = [];
 
     for (const sid of editedSids) {
@@ -104,28 +132,34 @@ const QuestionGradeSection: React.FC<SectionProps> = ({
         }).unwrap();
         saved.push(sid);
       } catch {
-        // best-effort; skip failed rows
+        // Counted below and reported with the result.
       }
     }
     setEdits({});
     setSaving(false);
+    onReport(saveReport(saved.length, editedSids.length, ` for ${question.name}`));
     if (saved.length) onSaved(saved);
   };
+
+  const saveLabel = editedSids.length
+    ? `Save ${plural(editedSids.length, "change")}`
+    : "Save changes";
 
   return (
     <div className={styles.sectionCard}>
       <div className={styles.sectionCardHead}>
-        <strong title={question.name} className={styles.textStrong}>
+        {/* A heading, which also names this question's table and Save button. */}
+        <h3 id={headingId} className={styles.sectionCardTitle}>
           {question.name} <span className={styles.cellSubtle}>/ {maxPoints} pts</span>
-        </strong>
+        </h3>
         <Button
-          leftSection={<Icon name="save" size={14} />}
+          leftSection={saving ? <Loader size={14} /> : <Icon name="save" size={14} />}
           size="xs"
-          disabled={editedSids.length === 0 || saving}
-          loading={saving}
+          {...inactiveProps(editedSids.length === 0 || saving)}
           onClick={saveSection}
         >
-          Save {editedSids.length || ""} change{editedSids.length === 1 ? "" : "s"}
+          {saveLabel}
+          <VisuallyHidden> for {question.name}</VisuallyHidden>
         </Button>
       </div>
 
@@ -137,7 +171,12 @@ const QuestionGradeSection: React.FC<SectionProps> = ({
         <p className={`${styles.textSubtle} ${styles.sectionEmpty}`}>No matching submissions.</p>
       ) : (
         <div className={styles.sectionTableScroll}>
-          <Table className={styles.multiGradeGrid} verticalSpacing="xs" stickyHeader>
+          <Table
+            className={styles.multiGradeGrid}
+            verticalSpacing="xs"
+            stickyHeader
+            aria-labelledby={headingId}
+          >
             <Table.Thead>
               <Table.Tr>
                 <Table.Th style={{ minWidth: 160 }}>Student</Table.Th>
@@ -205,6 +244,10 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
   const [sameComment, setSameComment] = useState("");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [affected, setAffected] = useState<Set<string>>(new Set());
+  // The outcome of the last save or recompute, shown and announced inside the
+  // dialog: a toast would sit outside it, where some screen readers do not
+  // announce while the dialog is open.
+  const [status, setStatus] = useState<DialogStatus | null>(null);
 
   const { data: roster } = useGetCourseRosterQuery();
   const [save] = useSaveGradeMutation();
@@ -220,6 +263,7 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
     setSameScore(null);
     setSameComment("");
     setSelectedSids([]);
+    setStatus(null);
     onHide();
   };
 
@@ -232,7 +276,7 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
     });
 
   const applySame = async () => {
-    if (sameScore == null) return;
+    if (sameScore == null || progress) return;
     const targetSids =
       selectedSids.length > 0 ? selectedSids : (roster ?? []).map((s) => s.username);
 
@@ -241,7 +285,10 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
     const comment = sameComment.trim();
     const total = targetSids.length * questions.length;
     let done = 0;
+    let saved = 0;
 
+    // Cleared first, so the same message twice in a row is still announced.
+    setStatus(null);
     setProgress({ done, total });
     const savedSids: string[] = [];
 
@@ -257,8 +304,9 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
             assignmentId
           }).unwrap();
           savedSids.push(sid);
+          saved += 1;
         } catch {
-          // best-effort
+          // Counted below and reported with the result.
         }
         done += 1;
         setProgress({ done, total });
@@ -266,14 +314,25 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
     }
     addAffected(savedSids);
     setProgress(null);
+    setStatus(saveReport(saved, total));
   };
 
   const recomputeNow = async () => {
-    await recompute({
-      assignment_id: assignmentId,
-      sids: Array.from(affected)
-    }).unwrap();
-    setAffected(new Set());
+    if (affected.size === 0 || recomputing) return;
+    setStatus(null);
+    try {
+      await recompute({
+        assignment_id: assignmentId,
+        sids: Array.from(affected)
+      }).unwrap();
+      setStatus({
+        text: `Recomputed totals for ${plural(affected.size, "student")}.`,
+        error: false
+      });
+      setAffected(new Set());
+    } catch {
+      setStatus({ text: "Couldn't recompute totals. Try again.", error: true });
+    }
   };
 
   return (
@@ -333,8 +392,8 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
                 />
               </div>
               <Button
-                leftSection={<Icon name="check" size={14} />}
-                disabled={sameScore == null || !!progress}
+                leftSection={progress ? <Loader size={14} /> : <Icon name="check" size={14} />}
+                {...inactiveProps(sameScore == null || !!progress)}
                 onClick={applySame}
               >
                 Apply
@@ -343,6 +402,7 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
             {progress && (
               <div>
                 <Progress
+                  aria-label="Saving grades"
                   value={progress.total ? Math.round((progress.done / progress.total) * 100) : 0}
                 />
                 <small className={styles.textMuted}>
@@ -362,24 +422,34 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
                 question={q}
                 allowedSids={allowedSids}
                 onSaved={addAffected}
+                onReport={setStatus}
               />
             ))}
           </div>
         )}
 
-        <div className={styles.dialogActionsSpread}>
-          <Button variant="subtle" onClick={close}>
-            Close
-          </Button>
-          <Button
-            leftSection={<Icon name="calculator" size={14} />}
-            variant="outline"
-            disabled={affected.size === 0 || recomputing}
-            loading={recomputing}
-            onClick={recomputeNow}
+        <div>
+          <p
+            role="status"
+            className={`${styles.dialogStatus} ${status?.error ? styles.dialogStatusError : ""}`}
           >
-            Recompute totals{affected.size ? ` (${affected.size})` : ""}
-          </Button>
+            {status?.text}
+          </p>
+          <div className={styles.dialogActionsSpread}>
+            <Button variant="subtle" onClick={close}>
+              Close
+            </Button>
+            <Button
+              leftSection={
+                recomputing ? <Loader size={14} /> : <Icon name="calculator" size={14} />
+              }
+              variant="outline"
+              {...inactiveProps(affected.size === 0 || recomputing)}
+              onClick={recomputeNow}
+            >
+              Recompute totals{affected.size ? ` (${affected.size})` : ""}
+            </Button>
+          </div>
         </div>
       </div>
     </Modal>

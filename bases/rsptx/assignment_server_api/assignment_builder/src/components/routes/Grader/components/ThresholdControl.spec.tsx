@@ -91,17 +91,70 @@ describe("ThresholdControl", () => {
     expect(mockNotify.success).toHaveBeenCalled();
   });
 
-  it("rejects an out-of-range percentage without calling the mutation", async () => {
+  it("reports an out-of-range percentage on the field without calling the mutation", async () => {
     setAssignments([makeAssignment({ threshold_pct: null })]);
     renderWithMantine(<ThresholdControl assignmentId={42} />);
 
     await openPopover();
-    await userEvent.type(screen.getByLabelText("Threshold percentage"), "150");
+    const field = screen.getByLabelText("Threshold percentage");
+
+    await userEvent.type(field, "150");
     await userEvent.click(screen.getByRole("button", { name: "Set threshold" }));
 
     expect(mockOpenConfirmModal).not.toHaveBeenCalled();
     expect(mockSetThreshold).not.toHaveBeenCalled();
-    expect(mockNotify.error).toHaveBeenCalled();
+    expect(mockNotify.error).not.toHaveBeenCalled();
+    expect(field).toHaveValue("150%");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/Enter a percentage from 0 to 100\./);
+    expect(field).toHaveFocus();
+  });
+
+  it("clears the field's error once the value changes", async () => {
+    setAssignments([makeAssignment({ threshold_pct: null })]);
+    renderWithMantine(<ThresholdControl assignmentId={42} />);
+
+    await openPopover();
+    const field = screen.getByLabelText("Threshold percentage");
+
+    await userEvent.click(screen.getByRole("button", { name: "Set threshold" }));
+    expect(field).toHaveAttribute("aria-invalid", "true");
+
+    await userEvent.type(field, "8");
+    expect(field).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("describes the field with what the threshold does", async () => {
+    setAssignments([makeAssignment({ threshold_pct: null })]);
+    renderWithMantine(<ThresholdControl assignmentId={42} />);
+
+    await openPopover();
+
+    expect(screen.getByLabelText("Threshold percentage")).toHaveAccessibleDescription(
+      "Students scoring above this percentage receive full points on recompute."
+    );
+  });
+
+  it("closes to the Threshold button before confirming, where the confirmation returns", async () => {
+    setAssignments([makeAssignment({ threshold_pct: null })]);
+    renderWithMantine(<ThresholdControl assignmentId={42} />);
+
+    await openPopover();
+    await userEvent.type(screen.getByLabelText("Threshold percentage"), "80");
+    await userEvent.click(screen.getByRole("button", { name: "Set threshold" }));
+
+    expect(mockOpenConfirmModal).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /Threshold/ })).toHaveFocus();
+  });
+
+  it("returns focus to the Threshold button after clearing", async () => {
+    setAssignments([makeAssignment({ threshold_pct: 0.9 })]);
+    renderWithMantine(<ThresholdControl assignmentId={42} />);
+
+    await openPopover();
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(screen.getByRole("button", { name: /Threshold/ })).toHaveFocus();
   });
 
   it("notifies an error when the mutation rejects", async () => {
