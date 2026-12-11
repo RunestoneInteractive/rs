@@ -1,7 +1,8 @@
-import { Checkbox, SegmentedControl, Select, Tooltip } from "@mantine/core";
+import { Checkbox, SegmentedControl, Tooltip } from "@mantine/core";
 import React, { FC } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { Select } from "@/components/ui/Pickers";
 
 import styles from "./ParsonsExercise.module.css";
 

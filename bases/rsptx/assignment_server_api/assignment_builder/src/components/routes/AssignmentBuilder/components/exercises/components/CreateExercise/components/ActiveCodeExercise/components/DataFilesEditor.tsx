@@ -7,7 +7,6 @@ import {
   Group,
   Loader,
   Modal,
-  MultiSelect,
   Stack,
   Text,
   TextInput,
@@ -18,6 +17,7 @@ import { modals } from "@mantine/modals";
 import { FC, useCallback, useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { MultiSelect } from "@/components/ui/Pickers";
 import {
   useCreateDatafileMutation,
   useDeleteDatafileMutation,

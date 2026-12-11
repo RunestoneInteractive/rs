@@ -50,7 +50,19 @@ module.exports = {
     "import/no-extraneous-dependencies": "off",
     "import/no-unresolved": "off",
     "import/extensions": "off",
-    "no-restricted-imports": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        paths: [
+          {
+            name: "@mantine/core",
+            importNames: ["Select", "MultiSelect"],
+            message:
+              "Use Select or MultiSelect from @/components/ui/Pickers, which mark the field as a combobox for screen readers."
+          }
+        ]
+      }
+    ],
     "import/order": [
       "warn",
       {

@@ -1,4 +1,5 @@
 import { createTheme, CSSVariablesResolver, MantineColorsTuple } from "@mantine/core";
+import type { MouseEvent } from "react";
 
 const brand: MantineColorsTuple = [
   "#eef2ff",
@@ -61,6 +62,28 @@ export const mantineCssVariablesResolver: CSSVariablesResolver = () => ({
   dark: {}
 });
 
+/**
+ * Mantine skips a picker's clear button when tabbing and hides it from screen
+ * readers, so only a mouse could empty a field once a value was chosen. These
+ * props make the button reachable and named. A press from the keyboard leaves
+ * focus on the button, which goes away with the value, so focus goes back to
+ * the field; a click keeps focus where it was.
+ *
+ * Every Select, MultiSelect and TagsInput takes them through the theme with a
+ * general name. A field can name its button more precisely by passing them
+ * with its own name.
+ */
+export const pickerClearButtonProps = (name = "Clear selection") => ({
+  tabIndex: undefined,
+  "aria-hidden": undefined,
+  "aria-label": name,
+  onClick: (event: MouseEvent<HTMLButtonElement>) => {
+    if (document.activeElement === event.currentTarget) {
+      event.currentTarget.closest(".mantine-Input-wrapper")?.querySelector("input")?.focus();
+    }
+  }
+});
+
 export const mantineTheme = createTheme({
   primaryColor: "brand",
   primaryShade: { light: 6, dark: 5 },
@@ -116,6 +139,17 @@ export const mantineTheme = createTheme({
       defaultProps: {
         transitionProps: { duration: 150 }
       }
+    },
+    // The app's own Select and MultiSelect, in components/ui/Pickers, also
+    // mark the field as a combobox; a theme default can't.
+    Select: {
+      defaultProps: { clearButtonProps: pickerClearButtonProps() }
+    },
+    MultiSelect: {
+      defaultProps: { clearButtonProps: pickerClearButtonProps() }
+    },
+    TagsInput: {
+      defaultProps: { clearButtonProps: pickerClearButtonProps() }
     },
     Popover: {
       defaultProps: {

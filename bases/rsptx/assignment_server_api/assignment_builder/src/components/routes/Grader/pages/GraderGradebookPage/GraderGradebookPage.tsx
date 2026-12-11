@@ -3,7 +3,6 @@ import {
   Button,
   Center,
   Loader,
-  MultiSelect,
   Table,
   Text,
   TextInput,
@@ -14,6 +13,7 @@ import { gradebookCsvFilename, useGetGradebookQuery } from "@store/grader/grader
 import React, { useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { MultiSelect } from "@/components/ui/Pickers";
 import { Toolbar } from "@/components/ui/Toolbar/Toolbar";
 
 import { ErrorState } from "../../../AssignmentBuilder/components/ErrorState/ErrorState";

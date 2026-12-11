@@ -1,7 +1,8 @@
-import { NumberInput, Select, Switch, TagsInput, TextInput } from "@mantine/core";
+import { NumberInput, Switch, TagsInput, TextInput } from "@mantine/core";
 import { useGetSectionsForChapterQuery } from "@store/dataset/dataset.logic.api";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 
+import { Select } from "@/components/ui/Pickers";
 import { difficultyOptions } from "@/config/exerciseTypes";
 import { useExercisesSelector } from "@/hooks/useExercisesSelector";
 import { createExerciseId } from "@/utils/exercise";

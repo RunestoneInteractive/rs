@@ -6,7 +6,6 @@ import {
   Loader,
   NumberInput,
   Paper,
-  Select,
   Stack,
   Table,
   Text,
@@ -22,6 +21,7 @@ import {
 import { useMemo, useState } from "react";
 
 import { StudentMultiSelect } from "@/components/routes/Grader/components/StudentMultiSelect";
+import { Select } from "@/components/ui/Pickers";
 import { notify } from "@/components/ui/notify";
 
 import styles from "./Accommodations.module.css";

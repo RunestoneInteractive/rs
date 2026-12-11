@@ -62,7 +62,7 @@ describe("GraderAssignmentsPage table pagination", () => {
 
     expect(screen.getByText("Assignment 11")).toBeInTheDocument();
     expect(screen.queryByText("Assignment 01")).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Rows per page" })).toHaveValue("10");
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveValue("10");
   });
 
   it("persists the page and page size when they change", () => {
@@ -71,7 +71,7 @@ describe("GraderAssignmentsPage table pagination", () => {
     fireEvent.click(screen.getByRole("button", { name: "2" }));
     expect(localStorage.getItem("grader.assignmentsTable_pageIndex")).toBe("1");
 
-    fireEvent.click(screen.getByRole("textbox", { name: "Rows per page" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Rows per page" }));
     fireEvent.click(screen.getByRole("option", { name: "10" }));
 
     expect(localStorage.getItem("grader.assignmentsTable_pageSize")).toBe("10");

@@ -4,7 +4,6 @@ import {
   Loader,
   NumberInput,
   Pagination,
-  Select,
   Table,
   Text,
   TextInput,
@@ -28,6 +27,8 @@ import {
   useReactTable
 } from "@tanstack/react-table";
 import React, { RefCallback, useEffect, useMemo, useState } from "react";
+
+import { Select } from "@/components/ui/Pickers";
 
 import styles from "./DataGrid.module.css";
 import { Icon } from "./Icon";

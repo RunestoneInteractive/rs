@@ -220,7 +220,7 @@ describe("AssignmentList", () => {
 
     expect(screen.getByRole("button", { name: "Assignment 11" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Assignment 01" })).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Rows per page" })).toHaveValue("10");
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveValue("10");
   });
 
   it("persists the page and page size when they change", () => {
@@ -234,7 +234,7 @@ describe("AssignmentList", () => {
 
     expect(localStorage.getItem("assignmentList_pageIndex")).toBe("1");
 
-    fireEvent.click(screen.getByRole("textbox", { name: "Rows per page" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Rows per page" }));
     fireEvent.click(screen.getByRole("option", { name: "50" }));
 
     expect(localStorage.getItem("assignmentList_pageSize")).toBe("50");

@@ -220,7 +220,7 @@ describe("DataGrid", () => {
 
   it("labels the rows-per-page select", () => {
     renderGrid();
-    expect(screen.getByRole("textbox", { name: "Rows per page" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toBeInTheDocument();
   });
 
   it("announces the empty state through a status role with the default copy", () => {

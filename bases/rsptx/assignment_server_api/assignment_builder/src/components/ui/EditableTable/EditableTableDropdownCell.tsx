@@ -1,6 +1,6 @@
-import { Select } from "@mantine/core";
 import { useState } from "react";
 
+import { Select } from "@/components/ui/Pickers";
 import { useTableDropdownOptions } from "@/hooks/useTableDropdownOptions";
 import {
   DraggingExerciseDropdownColumns,

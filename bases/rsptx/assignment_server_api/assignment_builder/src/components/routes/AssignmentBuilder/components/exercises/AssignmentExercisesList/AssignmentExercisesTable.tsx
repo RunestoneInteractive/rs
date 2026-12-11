@@ -7,7 +7,7 @@ import {
 import { ExerciseTypeTag } from "@components/ui/ExerciseTypeTag";
 import { Icon } from "@components/ui/Icon";
 import { notify } from "@components/ui/notify";
-import { ActionIcon, Button, Group, Popover, Select, Stack, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Button, Group, Popover, Stack, Text, Tooltip } from "@mantine/core";
 import {
   useHasApiKeyQuery,
   useReorderAssignmentExercisesMutation,
@@ -15,6 +15,7 @@ import {
 } from "@store/assignmentExercise/assignmentExercise.logic.api";
 import { RefCallback, useMemo, useState } from "react";
 
+import { Select } from "@/components/ui/Pickers";
 import { difficultyOptions } from "@/config/exerciseTypes";
 import { useExercisesSelector } from "@/hooks/useExercisesSelector";
 import { useJwtUser } from "@/hooks/useJwtUser";

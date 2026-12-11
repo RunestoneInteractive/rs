@@ -47,7 +47,7 @@ describe("EditDropdownValueHeader", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit Autograde for all exercises" }));
     expect(await screen.findByRole("button", { name: "Apply" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("textbox"));
+    await userEvent.click(screen.getByRole("combobox"));
     await userEvent.click(await screen.findByRole("option", { name: "All or nothing" }));
 
     expect(screen.getByRole("button", { name: "Apply" })).toBeInTheDocument();

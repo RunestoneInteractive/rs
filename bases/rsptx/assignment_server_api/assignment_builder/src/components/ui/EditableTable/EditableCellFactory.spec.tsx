@@ -42,7 +42,7 @@ describe("EditableCellFactory", () => {
       rowLabel: "Question One"
     });
 
-    const select = screen.getByRole("textbox", { name: "Autograde for Question One" });
+    const select = screen.getByRole("combobox", { name: "Autograde for Question One" });
 
     expect(select).toHaveAttribute("id", "autograde-11");
   });

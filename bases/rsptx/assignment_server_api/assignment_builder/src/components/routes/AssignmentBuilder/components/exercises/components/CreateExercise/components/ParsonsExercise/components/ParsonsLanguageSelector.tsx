@@ -1,7 +1,7 @@
-import { Select } from "@mantine/core";
 import { FC, useMemo } from "react";
 import { useSelector } from "react-redux";
 
+import { Select } from "@/components/ui/Pickers";
 import { datasetSelectors } from "@/store/dataset/dataset.logic";
 
 interface ParsonsLanguageSelectorProps {

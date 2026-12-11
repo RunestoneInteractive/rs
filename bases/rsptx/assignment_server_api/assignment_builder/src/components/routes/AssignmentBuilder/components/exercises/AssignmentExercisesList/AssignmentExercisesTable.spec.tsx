@@ -185,7 +185,7 @@ describe("AssignmentExercisesTable", () => {
     renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
 
     expect(
-      screen.getByRole("textbox", { name: "Async mode for exercise_one" })
+      screen.getByRole("combobox", { name: "Async mode for exercise_one" })
     ).toBeInTheDocument();
     expect(screen.getByText("Async mode")).toBeInTheDocument();
     expect(screen.queryByText("Async Mode")).not.toBeInTheDocument();
