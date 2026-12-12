@@ -256,6 +256,9 @@ class Settings(BaseSettings):
         "peer": {
             "openai": os.environ.get("PI_OPENAI_MODEL", "").strip() or "gpt-4o-mini"
         },
+        # Explain in Plain English generates code at temperature 0 (Smith &
+        # Zilles used gpt-4.1-mini), so it also needs a non-GPT-5 model.
+        "eipe": {"openai": "gpt-4.1-mini"},
     }
     # Extra parameters sent with every request to a model, as {model: params}.
     # ``verbosity`` is a GPT-5 option; other models reject it.
