@@ -27,12 +27,13 @@ vi.mock("./components/ExerciseFactory", () => ({
     onCancel
   }: {
     type: string;
-    initialData?: { statement?: string };
+    initialData?: { statement?: string; name?: string };
     onCancel?: () => void;
   }) => (
     <div data-testid="factory">
       {type}
       <span data-testid="factory-statement">{initialData?.statement ?? ""}</span>
+      <span data-testid="factory-name">{initialData?.name ?? ""}</span>
       <button type="button" onClick={() => onCancel?.()}>
         factory-cancel
       </button>
@@ -55,13 +56,16 @@ vi.mock("./components/ImportQuestionJsonModal", () => ({
     initialJson
   }: {
     opened: boolean;
-    onApply: (type: string, data: { statement: string }) => void;
+    onApply: (type: string, data: { statement: string; name: string }) => void;
     initialJson?: string;
   }) =>
     opened ? (
       <div>
         <span data-testid="modal-initial-json">{initialJson ?? ""}</span>
-        <button type="button" onClick={() => onApply("mchoice", { statement: "from-json" })}>
+        <button
+          type="button"
+          onClick={() => onApply("mchoice", { statement: "from-json", name: "replacement-name" })}
+        >
           apply-import
         </button>
       </div>
@@ -165,7 +169,12 @@ describe("CreateExercise", () => {
         onCancel={vi.fn()}
         onSave={vi.fn()}
         isEdit
-        initialData={{ question_type: "mchoice", statement: "original-statement", optionList: [] }}
+        initialData={{
+          question_type: "mchoice",
+          name: "original-name",
+          statement: "original-statement",
+          optionList: []
+        }}
       />
     );
 
@@ -177,5 +186,7 @@ describe("CreateExercise", () => {
 
     expect(screen.getByTestId("modal-initial-json")).toHaveTextContent("from-json");
     expect(screen.getByTestId("modal-initial-json")).not.toHaveTextContent("original-statement");
+    expect(screen.getByTestId("factory-name")).toHaveTextContent("original-name");
+    expect(screen.getByTestId("factory-name")).not.toHaveTextContent("replacement-name");
   });
 });

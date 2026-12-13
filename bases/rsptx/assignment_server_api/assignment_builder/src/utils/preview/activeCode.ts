@@ -65,7 +65,7 @@ const ACTIVECODE_ATTRIBUTES: Record<string, [string, "string" | "bool" | "comma"
   caption: ["data-caption", "string"]
 };
 
-const ADVANCED_OPTION_KEYS: (keyof ActiveCodeAdvancedOptions)[] = [
+export const ACTIVE_CODE_ADVANCED_OPTION_KEYS: (keyof ActiveCodeAdvancedOptions)[] = [
   "visible_prefix_code",
   "visible_suffix_code",
   "iotests",
@@ -80,7 +80,7 @@ export const pickActiveCodeAdvancedOptions = (
 ): ActiveCodeAdvancedOptions => {
   const options: Record<string, unknown> = {};
 
-  for (const key of ADVANCED_OPTION_KEYS) {
+  for (const key of ACTIVE_CODE_ADVANCED_OPTION_KEYS) {
     if (data[key] !== undefined && data[key] !== null) {
       options[key] = data[key];
     }

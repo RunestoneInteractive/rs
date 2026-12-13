@@ -111,6 +111,8 @@ export const CreateExercise = ({
     const next = {
       ...(initialData ?? {}),
       ...merged,
+      // A saved exercise keeps its identity even when the rest of its JSON is replaced.
+      ...(isEdit && initialData?.name ? { name: initialData.name } : {}),
       question_type: type
     } as Partial<CreateExerciseFormType>;
 

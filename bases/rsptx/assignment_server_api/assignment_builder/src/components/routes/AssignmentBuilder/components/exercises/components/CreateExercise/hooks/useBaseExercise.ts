@@ -17,7 +17,6 @@ export type UseBaseExerciseProps<T extends Partial<CreateExerciseFormType>> = {
   onCancel: () => void;
   resetForm?: boolean;
   onFormReset?: () => void;
-  isEdit?: boolean;
 };
 
 const handleOptionIds = (options?: OptionWithId[] | Option[]) => {

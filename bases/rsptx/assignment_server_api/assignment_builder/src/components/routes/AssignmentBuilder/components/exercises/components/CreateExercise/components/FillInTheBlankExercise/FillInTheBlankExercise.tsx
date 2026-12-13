@@ -98,8 +98,7 @@ export const FillInTheBlankExercise: FC<ExerciseComponentProps> = ({
     },
     onCancel,
     resetForm,
-    onFormReset,
-    isEdit
+    onFormReset
   });
 
   const { validation, handleNext, handleStepSelect, handleSave, stepsValidity } =

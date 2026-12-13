@@ -139,8 +139,7 @@ export const ParsonsExercise: FC<ExerciseComponentProps> = ({
     onSave: onSave as (data: Partial<CreateExerciseFormType>) => Promise<void>,
     onCancel,
     resetForm,
-    onFormReset,
-    isEdit
+    onFormReset
   });
 
   const { validation, handleNext, handleStepSelect, handleSave, stepsValidity } =

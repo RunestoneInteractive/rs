@@ -74,8 +74,7 @@ export const ShortAnswerExercise: FC<ExerciseComponentProps> = ({
     onSave: onSave as (data: Partial<CreateExerciseFormType>) => Promise<void>,
     onCancel,
     resetForm,
-    onFormReset,
-    isEdit
+    onFormReset
   });
 
   // Use our centralized navigation and validation hook

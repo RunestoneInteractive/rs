@@ -28,6 +28,26 @@ const lastSettings = (fn: ReturnType<typeof vi.fn>): BaseExerciseSettings =>
   fn.mock.calls.at(-1)?.[0];
 
 describe("BaseExerciseSettingsContent", () => {
+  it("warns that the exercise name becomes permanent after saving", () => {
+    renderWithMantine(<BaseExerciseSettingsContent onSettingsChange={vi.fn()} />);
+
+    expect(
+      screen.getByText("Exercise names cannot be changed after the exercise is saved.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /exercise name/i })).not.toHaveAttribute("readonly");
+  });
+
+  it("makes the name read-only for a saved exercise", () => {
+    renderWithMantine(
+      <BaseExerciseSettingsContent
+        initialData={{ question_id: 42, name: "saved-exercise" }}
+        onSettingsChange={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole("textbox", { name: /exercise name/i })).toHaveAttribute("readonly");
+  });
+
   it("reports defaulted settings on mount", async () => {
     const onSettingsChange = vi.fn();
 
