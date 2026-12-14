@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 
 import { fireEvent, renderWithMantine, screen, waitFor, within } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 import { Assignment } from "@/types/assignment";
 
 import { AssignmentList } from "./AssignmentList";
@@ -455,7 +456,8 @@ describe("AssignmentList", () => {
     expect(duplicate).toHaveFocus();
   });
 
-  it("announces how many assignments match the search", () => {
+  it("announces how many assignments match the search once typing pauses", () => {
+    holdSearchAnnouncements();
     const props = baseProps();
     const { rerender } = renderWithMantine(<AssignmentList {...props} />);
     const status = screen
@@ -463,9 +465,12 @@ describe("AssignmentList", () => {
       .find((region) => region.textContent === "" && !region.closest("table"))!;
 
     rerender(<AssignmentList {...props} globalFilter="a" />);
+    expect(status).toBeEmptyDOMElement();
+    settleSearchAnnouncement();
     expect(status).toHaveTextContent("3 of 3 assignments shown.");
 
     rerender(<AssignmentList {...props} globalFilter="brav" />);
+    settleSearchAnnouncement();
     expect(status).toHaveTextContent("1 of 3 assignments shown.");
   });
 

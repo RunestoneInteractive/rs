@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 
-import { renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { fireEvent, renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 
 import { StudentMultiSelect } from "./StudentMultiSelect";
 
@@ -43,14 +44,19 @@ describe("StudentMultiSelect", () => {
     );
   });
 
-  it("announces how many students a search leaves, and nothing before a search", async () => {
+  it("announces how many students a search leaves once typing pauses, and nothing before", () => {
+    holdSearchAnnouncements();
     renderSelect();
     const status = screen.getByRole("status");
+    const search = screen.getByRole("textbox", { name: "Students" });
 
-    expect(status).toHaveTextContent("");
-    await userEvent.type(screen.getByRole("textbox", { name: "Students" }), "ali");
+    expect(status).toBeEmptyDOMElement();
+    fireEvent.change(search, { target: { value: "ali" } });
+    expect(status).toBeEmptyDOMElement();
+    settleSearchAnnouncement();
     expect(status).toHaveTextContent("1 of 2 students shown.");
-    await userEvent.type(screen.getByRole("textbox", { name: "Students" }), "zz");
+    fireEvent.change(search, { target: { value: "alizz" } });
+    settleSearchAnnouncement();
     expect(status).toHaveTextContent("0 of 2 students shown.");
   });
 });

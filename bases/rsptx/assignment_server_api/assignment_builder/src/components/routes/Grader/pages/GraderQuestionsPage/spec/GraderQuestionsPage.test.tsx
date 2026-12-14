@@ -115,10 +115,10 @@ describe("GraderQuestionsPage table pagination", () => {
     );
   });
 
-  it("announces how many questions the filters leave", () => {
+  it("shows how many questions the filters leave", () => {
     renderWithMantine(<GraderQuestionsPage />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("30 of 30 questions shown.");
+    expect(screen.getByText("30 of 30 questions shown.")).toBeVisible();
   });
 
   it("returns focus to the select-all checkbox after clearing the selection", () => {

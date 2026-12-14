@@ -2,7 +2,8 @@ import type { GraderStudentAnswer } from "@store/grader/grader.logic.api";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-import { renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { fireEvent, renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 
 import { StudentListSidebar } from "./StudentListSidebar";
 
@@ -107,7 +108,8 @@ describe("StudentListSidebar", () => {
     expect(screen.getByText("No students match the filter.")).toBeInTheDocument();
   });
 
-  it("announces filtered result counts and exposes keyboard instructions", async () => {
+  it("announces filtered result counts once typing pauses, and exposes keyboard instructions", () => {
+    holdSearchAnnouncements();
     renderSidebar();
     const filter = screen.getByRole("textbox", { name: "Search students" });
     const listbox = screen.getByRole("listbox", { name: "Students" });
@@ -117,7 +119,11 @@ describe("StudentListSidebar", () => {
     expect(instructionsId).toBeTruthy();
     expect(document.getElementById(instructionsId!)).toHaveTextContent(/Up and Down Arrow keys/);
 
-    await userEvent.type(filter, "Ada");
+    fireEvent.change(filter, { target: { value: "Ada" } });
+
+    expect(screen.getByTestId("student-filter-status")).toHaveTextContent("3 of 3 students shown.");
+
+    settleSearchAnnouncement();
 
     expect(screen.getByTestId("student-filter-status")).toHaveTextContent("1 of 3 students shown.");
   });

@@ -3,6 +3,7 @@ import { RosterStudent, useGetCourseRosterQuery } from "@store/grader/grader.log
 import React, { useId, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 
 import styles from "../Grader.module.css";
 
@@ -46,6 +47,12 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
     if (!term) return students;
     return students.filter((s) => displayName(s).toLowerCase().includes(term));
   }, [students, search]);
+  const searchStatus = useSearchAnnouncement(
+    search.trim() && !isLoading && !isError
+      ? `${filtered.length} of ${students.length} students shown.`
+      : "",
+    search
+  );
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -97,9 +104,7 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
       {/* Announces how many students a search leaves. Empty without a search,
           so opening the list announces nothing. */}
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
-        {search.trim() && !isLoading && !isError
-          ? `${filtered.length} of ${students.length} students shown.`
-          : ""}
+        {searchStatus}
       </VisuallyHidden>
       {/* The label names the checkboxes as a group, as well as the search box. */}
       <div

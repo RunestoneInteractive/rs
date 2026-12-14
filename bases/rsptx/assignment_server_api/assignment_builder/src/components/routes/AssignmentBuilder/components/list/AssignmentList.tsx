@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { usePersistedPagination } from "@/hooks/usePersistedPagination";
 import { useRouteHeadingFocus } from "@/hooks/useRouteHeadingFocus";
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 import { Assignment } from "@/types/assignment";
 import { formatUTCDateForDisplay } from "@/utils/date";
 
@@ -460,10 +461,12 @@ export const AssignmentList = ({
   );
 
   const selectedCount = selectedAssignments.length;
-  const searchStatus =
+  const searchStatus = useSearchAnnouncement(
     !loading && globalFilter.trim()
       ? `${filteredAssignments.length} of ${assignments.length} assignments shown.`
-      : "";
+      : "",
+    globalFilter
+  );
   const selectionStatus =
     selectedCount > 0
       ? `${selectedCount} ${selectedCount === 1 ? "assignment" : "assignments"} selected. Bulk actions are above the table.`

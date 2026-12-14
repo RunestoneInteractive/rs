@@ -3,6 +3,7 @@ import { GraderStudentAnswer, LateStudent } from "@store/grader/grader.logic.api
 import React, { useMemo, useRef } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 import { formatInTimezone } from "@/utils/courseTimezone";
 import { parseUTCDate } from "@/utils/date";
 
@@ -72,6 +73,10 @@ export const StudentListSidebar: React.FC<Props> = ({
       );
     });
   }, [answers, filter, hideFullCredit, hideUnanswered]);
+  const filterStatus = useSearchAnnouncement(
+    `${filtered.length} of ${answers.length} students shown.`,
+    filter
+  );
 
   const listRef = useRef<HTMLUListElement | null>(null);
   const focusableSid = filtered.some((answer) => answer.sid === activeSid)
@@ -216,7 +221,7 @@ export const StudentListSidebar: React.FC<Props> = ({
         aria-atomic="true"
         data-testid="student-filter-status"
       >
-        {filtered.length} of {answers.length} students shown.
+        {filterStatus}
       </VisuallyHidden>
       <VisuallyHidden id={listInstructionsId}>
         Use Up and Down Arrow keys to move between students. Use Home or End to jump to the first or
