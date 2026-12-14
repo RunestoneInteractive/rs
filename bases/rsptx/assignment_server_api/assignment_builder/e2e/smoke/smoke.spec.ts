@@ -154,7 +154,9 @@ test(
     const row = assignmentRow(page, scratchAssignment.name);
 
     await expect(row).toBeVisible();
-    await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await row
+      .getByRole("button", { name: `Delete ${scratchAssignment.name}`, exact: true })
+      .click();
 
     const confirmDialog = page.getByRole("dialog", { name: "Delete assignment" });
 

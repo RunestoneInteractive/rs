@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { fireEvent, renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { fireEvent, renderWithMantine, screen, waitFor, within } from "@/test/renderWithMantine";
 import { Assignment } from "@/types/assignment";
 
 import { AssignmentList } from "./AssignmentList";
@@ -160,7 +160,7 @@ describe("AssignmentList", () => {
 
     const bravoRow = screen.getByRole("button", { name: "Bravo" }).closest("tr")!;
 
-    fireEvent.click(within(bravoRow).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(bravoRow).getByRole("button", { name: "Delete Bravo" }));
 
     expect(await screen.findByText("Delete assignment")).toBeInTheDocument();
     expect(screen.getByText('Delete "Bravo"? This can\'t be undone.')).toBeInTheDocument();
@@ -253,11 +253,11 @@ describe("AssignmentList", () => {
   it("hides the bulk actions bar until a row is selected", () => {
     renderWithMantine(<AssignmentList {...baseProps()} />);
 
-    expect(screen.queryByRole("toolbar", { name: "Bulk actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Bulk actions" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Bravo" }));
 
-    expect(screen.getByRole("toolbar", { name: "Bulk actions" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Bulk actions" })).toBeInTheDocument();
     expect(screen.getByText("1 selected")).toBeInTheDocument();
   });
 
@@ -278,7 +278,7 @@ describe("AssignmentList", () => {
 
     rerender(<AssignmentList {...props} globalFilter="bravo" />);
 
-    expect(screen.queryByRole("toolbar", { name: "Bulk actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Bulk actions" })).not.toBeInTheDocument();
 
     rerender(<AssignmentList {...props} />);
 
@@ -291,10 +291,10 @@ describe("AssignmentList", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all assignments" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
 
-    expect(screen.queryByRole("toolbar", { name: "Bulk actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Bulk actions" })).not.toBeInTheDocument();
   });
 
-  it("applies a bulk visibility change to the selected assignments and clears the selection", () => {
+  it("applies a bulk visibility change to the selected assignments and keeps them selected", () => {
     const props = baseProps();
 
     renderWithMantine(<AssignmentList {...props} />);
@@ -309,7 +309,8 @@ describe("AssignmentList", () => {
       visible_on: null,
       hidden_on: null
     });
-    expect(screen.queryByRole("toolbar", { name: "Bulk actions" })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Bulk actions" })).toBeInTheDocument();
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
   });
 
   it("applies a bulk late-submissions change to the selected assignments", () => {
@@ -322,6 +323,7 @@ describe("AssignmentList", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Don't allow late submissions" }));
 
     expect(props.onBulkEnforceDueChange).toHaveBeenCalledWith([ASSIGNMENTS[2]], true);
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
   });
 
   it("confirms a bulk delete before calling onBulkRemove", async () => {
@@ -331,7 +333,7 @@ describe("AssignmentList", () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all assignments" }));
 
-    const toolbar = screen.getByRole("toolbar", { name: "Bulk actions" });
+    const toolbar = screen.getByRole("group", { name: "Bulk actions" });
 
     fireEvent.click(within(toolbar).getByRole("button", { name: "Delete" }));
 
@@ -343,5 +345,143 @@ describe("AssignmentList", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     expect(props.onBulkRemove).toHaveBeenCalledWith(ASSIGNMENTS);
+  });
+
+  it("names each row's buttons after its assignment", () => {
+    renderWithMantine(<AssignmentList {...baseProps()} />);
+
+    const bravoRow = screen.getByRole("button", { name: "Bravo" }).closest("tr")!;
+
+    for (const name of [
+      "Preview as student: Bravo",
+      "Edit Bravo",
+      "Duplicate Bravo",
+      "Delete Bravo",
+      "Visible. Change visibility of Bravo"
+    ]) {
+      expect(within(bravoRow).getByRole("button", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("moves focus to the next row's Delete button once a deleted assignment leaves", async () => {
+    const props = baseProps();
+    const { rerender } = renderWithMantine(<AssignmentList {...props} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Bravo" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
+    rerender(<AssignmentList {...props} assignments={[ASSIGNMENTS[0], ASSIGNMENTS[2]]} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Delete Charlie" })).toHaveFocus()
+    );
+  });
+
+  it("moves focus to the previous row's Delete button when the last row is deleted", async () => {
+    const props = baseProps();
+    const { rerender } = renderWithMantine(<AssignmentList {...props} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Charlie" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
+    rerender(<AssignmentList {...props} assignments={ASSIGNMENTS.slice(0, 2)} />);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete Bravo" })).toHaveFocus());
+  });
+
+  it("moves focus to the heading when the only assignment is deleted", async () => {
+    const props = { ...baseProps(), assignments: [ASSIGNMENTS[0]] };
+    const { rerender } = renderWithMantine(<AssignmentList {...props} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Alpha" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
+    rerender(<AssignmentList {...props} assignments={[]} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1, name: "Assignments" })).toHaveFocus()
+    );
+  });
+
+  it("moves focus to Select all after a bulk delete", async () => {
+    const props = baseProps();
+    const { rerender } = renderWithMantine(<AssignmentList {...props} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Alpha" }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Bulk actions" })).getByRole("button", {
+        name: "Delete"
+      })
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" })
+    );
+
+    const selectAll = screen.getByRole("checkbox", { name: "Select all assignments" });
+
+    await waitFor(() => expect(selectAll).toHaveFocus());
+
+    rerender(<AssignmentList {...props} assignments={ASSIGNMENTS.slice(1)} />);
+
+    expect(screen.getByRole("checkbox", { name: "Select all assignments" })).toHaveFocus();
+  });
+
+  it("moves focus to Select all when the selection is cleared", () => {
+    renderWithMantine(<AssignmentList {...baseProps()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Bravo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear selection" }));
+
+    expect(screen.getByRole("checkbox", { name: "Select all assignments" })).toHaveFocus();
+  });
+
+  it("keeps focus on a Duplicate button as the copy joins the list", () => {
+    const props = { ...baseProps(), assignments: [ASSIGNMENTS[0]] };
+    const { rerender } = renderWithMantine(<AssignmentList {...props} />);
+    const duplicate = screen.getByRole("button", { name: "Duplicate Alpha" });
+
+    duplicate.focus();
+    rerender(
+      <AssignmentList
+        {...props}
+        assignments={[ASSIGNMENTS[0], makeAssignment({ id: 4, name: "Alpha (Copy)" })]}
+      />
+    );
+
+    expect(screen.getByRole("checkbox", { name: "Select all assignments" })).toBeInTheDocument();
+    expect(duplicate).toHaveFocus();
+  });
+
+  it("announces how many assignments match the search", () => {
+    const props = baseProps();
+    const { rerender } = renderWithMantine(<AssignmentList {...props} />);
+    const status = screen
+      .getAllByRole("status")
+      .find((region) => region.textContent === "" && !region.closest("table"))!;
+
+    rerender(<AssignmentList {...props} globalFilter="a" />);
+    expect(status).toHaveTextContent("3 of 3 assignments shown.");
+
+    rerender(<AssignmentList {...props} globalFilter="brav" />);
+    expect(status).toHaveTextContent("1 of 3 assignments shown.");
+  });
+
+  it("announces how many assignments are selected", () => {
+    renderWithMantine(<AssignmentList {...baseProps()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Bravo" }));
+
+    expect(
+      screen.getByText("1 assignment selected. Bulk actions are above the table.")
+    ).toHaveAttribute("role", "status");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all assignments" }));
+
+    expect(
+      screen.getByText("3 assignments selected. Bulk actions are above the table.")
+    ).toHaveAttribute("role", "status");
   });
 });

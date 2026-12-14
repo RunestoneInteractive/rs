@@ -32,6 +32,7 @@ export const BulkActionsBar = ({
   const [mode, setMode] = useState<VisibilityMode>("visible");
   const [visibleOn, setVisibleOn] = useState<string | null>(null);
   const [hiddenOn, setHiddenOn] = useState<string | null>(null);
+  const [calendarOpened, setCalendarOpened] = useState(false);
 
   const handleModeChange = (newMode: VisibilityMode) => {
     const dates = applyModeDateDefaults(newMode, visibleOn, hiddenOn);
@@ -76,7 +77,9 @@ export const BulkActionsBar = ({
   };
 
   return (
-    <Group className={styles.bar} justify="space-between" role="toolbar" aria-label="Bulk actions">
+    // A group rather than a toolbar: a toolbar promises arrow-key movement
+    // between its buttons, and these are reached with Tab.
+    <Group className={styles.bar} justify="space-between" role="group" aria-label="Bulk actions">
       <Text size="sm" fw={600} className={styles.count}>
         {selectedCount} selected
       </Text>
@@ -87,6 +90,9 @@ export const BulkActionsBar = ({
           withArrow
           trapFocus
           returnFocus
+          // While a date's calendar is open, Escape belongs to the calendar;
+          // closing the popover would drop the unapplied choice.
+          closeOnEscape={!calendarOpened}
           opened={visibilityOpened}
           onChange={setVisibilityOpened}
         >
@@ -102,16 +108,15 @@ export const BulkActionsBar = ({
           </Popover.Target>
           <Popover.Dropdown>
             <Stack gap="sm">
-              <Text fw={600} size="sm">
-                Set visibility for {selectedCount} selected
-              </Text>
               <VisibilityModeFields
+                label={`Set visibility for ${selectedCount} selected`}
                 mode={mode}
                 visibleOn={visibleOn}
                 hiddenOn={hiddenOn}
                 onModeChange={handleModeChange}
                 onVisibleOnChange={handleVisibleOnChange}
                 onHiddenOnChange={handleHiddenOnChange}
+                onCalendarOpenChange={setCalendarOpened}
               />
               <Button size="xs" onClick={handleVisibilityApply}>
                 Apply
@@ -119,7 +124,7 @@ export const BulkActionsBar = ({
             </Stack>
           </Popover.Dropdown>
         </Popover>
-        <Menu position="bottom" withArrow>
+        <Menu position="bottom" withArrow returnFocus>
           <Menu.Target>
             <Button variant="default" size="xs" leftSection={<Icon name="clock" size={14} />}>
               Late submissions

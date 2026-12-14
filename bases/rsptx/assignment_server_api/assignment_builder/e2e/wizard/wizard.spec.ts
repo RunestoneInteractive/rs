@@ -123,6 +123,7 @@ test(
     );
 
     await page.getByRole("radio", { name: "Visible", exact: true }).click();
+    await page.getByRole("button", { name: "Apply" }).click();
 
     expect((await putResponse).ok()).toBe(true);
     await expect(page.getByText("Assignment is now visible")).toBeVisible();

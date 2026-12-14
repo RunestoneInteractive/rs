@@ -38,9 +38,21 @@ import { AssignmentList } from "./components/list/AssignmentList";
 import { AssignmentWizard } from "./components/wizard/AssignmentWizard";
 import { defaultAssignment } from "./defaultAssignment";
 import { useAssignmentForm } from "./hooks/useAssignmentForm";
-import { useAssignmentRouting } from "./hooks/useAssignmentRouting";
+import { EditTab, useAssignmentRouting, WizardStep } from "./hooks/useAssignmentRouting";
 import { useAssignmentState } from "./hooks/useAssignmentState";
 import { useNameValidation } from "./hooks/useNameValidation";
+
+// Each names its screen in the browser tab, matching the screen's heading.
+const WIZARD_STEP_TITLES: Record<WizardStep, string> = {
+  basic: "Basic information",
+  type: "Select assignment type",
+  visibility: "Visibility"
+};
+const EDIT_TAB_TITLES: Record<EditTab, string> = {
+  basic: "Basic info",
+  readings: "Readings",
+  exercises: "Exercises"
+};
 
 export const AssignmentBuilder = () => {
   const dispatch = useDispatch();
@@ -88,6 +100,24 @@ export const AssignmentBuilder = () => {
       dispatch(assignmentActions.setSelectedAssignmentId(parseInt(selectedAssignmentId, 10)));
     }
   }, [selectedAssignmentId, selectedAssignment?.id, dispatch]);
+
+  const screenTitle =
+    mode === "create"
+      ? `New assignment: ${WIZARD_STEP_TITLES[wizardStep]}`
+      : mode === "edit"
+        ? `${selectedAssignment?.name || "Edit assignment"}: ${EDIT_TAB_TITLES[activeTab]}`
+        : "Assignments";
+
+  // The server's page title is shared by every screen of this app, so each
+  // builder screen names itself in the browser tab.
+  useEffect(() => {
+    const previousTitle = document.title;
+
+    document.title = `${screenTitle} — Assignment builder`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [screenTitle]);
 
   // Custom hooks for state management
   const { globalFilter, setGlobalFilter, isCollapsed, setIsCollapsed, handleTypeSelect } =

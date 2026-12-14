@@ -49,6 +49,7 @@ export const setAssignmentVisible = async (page: Page, name: string): Promise<vo
     .getByRole("button", { name: /Change visibility/ })
     .click();
   await page.getByRole("radio", { name: "Visible", exact: true }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Assignment is now visible")).toBeVisible({ timeout: 30_000 });
 };
 

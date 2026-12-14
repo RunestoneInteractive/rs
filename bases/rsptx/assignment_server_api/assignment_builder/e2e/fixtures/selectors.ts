@@ -12,7 +12,7 @@ export const openAssignmentTab = async (
 ): Promise<void> => {
   await page.goto(appPath("/builder"));
   await assignmentRow(page, assignmentName)
-    .getByRole("button", { name: "Edit", exact: true })
+    .getByRole("button", { name: `Edit ${assignmentName}`, exact: true })
     .click();
   await page.getByRole("button", { name: tab }).click();
 };
