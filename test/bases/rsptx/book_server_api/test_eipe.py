@@ -29,12 +29,32 @@ def book_client() -> httpx.AsyncClient:
     )
 
 
-class FakeToken:
-    """An LLMToken whose client records the request and returns ``reply``."""
+SUMMARY = json.dumps({"level": "summary", "steps": []})
 
-    def __init__(self, reply="```python\ndef func(nums):\n    return max(nums)\n```"):
+
+class FakeToken:
+    """
+    An LLMToken whose client records each request. Code requests get
+    ``reply``; level requests (the ones asking for JSON) get ``level``.
+    Either can be an exception to raise.
+    """
+
+    def __init__(
+        self,
+        reply="```python\ndef func(nums):\n    return max(nums)\n```",
+        level=SUMMARY,
+    ):
         self.reply = reply
+        self.level = level
         self.requests = []
+
+    @property
+    def code_requests(self):
+        return [r for r in self.requests if "response_format" not in r]
+
+    @property
+    def level_requests(self):
+        return [r for r in self.requests if "response_format" in r]
 
     def request_params(self, **params):
         return {"model": "gpt-4.1-mini", **params}
@@ -45,9 +65,10 @@ class FakeToken:
         class Completions:
             async def create(self, **request):
                 token.requests.append(request)
-                if isinstance(token.reply, Exception):
-                    raise token.reply
-                message = SimpleNamespace(content=token.reply)
+                reply = token.level if "response_format" in request else token.reply
+                if isinstance(reply, Exception):
+                    raise reply
+                message = SimpleNamespace(content=reply)
                 return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
         class Client:
@@ -180,8 +201,10 @@ async def test_generates_code_with_the_questions_header(env):
     assert response.json() == {
         "status": "generated",
         "code": "def biggest(nums):\n    return max(nums)",
+        "level": "summary",
+        "steps": [],
     }
-    (request,) = env.token.requests
+    (request,) = env.token.code_requests
     assert request["temperature"] == 0
     assert request["messages"][0]["content"] == eipe.SYSTEM_PROMPT
     assert request["messages"][1]["content"] == (
@@ -256,3 +279,87 @@ async def test_llm_failure_is_a_friendly_error(env):
     assert body["status"] == "error"
     assert "Portkey" not in body["message"]
     assert env.logged == []
+
+
+# Line-by-line explanations
+# =========================
+NARRATION = json.dumps(
+    {
+        "level": "line_by_line",
+        "steps": [
+            {"text": "sets best to the first", "code": "best = nums[0]"},
+            {"text": "loops through nums", "code": "for n in nums:"},
+            {"text": "", "code": "if n > best:"},
+            "not a step",
+            {"text": "returns best", "code": "return best"},
+        ],
+    }
+)
+
+
+async def test_parse_level():
+    assert eipe.parse_level(SUMMARY) == ("summary", [])
+    # a summary never carries steps
+    assert eipe.parse_level('{"level": "summary", "steps": [{"text": "x"}]}') == (
+        "summary",
+        [],
+    )
+    level, steps = eipe.parse_level(NARRATION)
+    assert level == "line_by_line"
+    # empty and malformed steps are dropped
+    assert [s["text"] for s in steps] == [
+        "sets best to the first",
+        "loops through nums",
+        "returns best",
+    ]
+    assert eipe.parse_level('{"level": "relational"}') == (None, [])
+    assert eipe.parse_level("[1, 2]") == (None, [])
+
+
+async def test_flags_a_line_by_line_explanation(env):
+    env.token.level = NARRATION
+    explanation = "sets best to the first, loops through nums, returns best"
+    body = (await post(explanation)).json()
+    assert body["status"] == "generated"
+    assert body["level"] == "line_by_line"
+    assert body["steps"][0] == {
+        "text": "sets best to the first",
+        "code": "best = nums[0]",
+    }
+    (request,) = env.token.level_requests
+    assert request["temperature"] == 0
+    # the last system message holds this question's code, then the explanation
+    assert "best = nums[0]" in request["messages"][-2]["content"]
+    assert request["messages"][-1]["content"] == f"Explanation: {explanation}"
+    (entry,) = env.logged
+    logged = json.loads(entry.act)
+    assert logged["level"] == "line_by_line"
+    assert len(logged["steps"]) == 3
+
+
+async def test_level_examples_are_well_formed():
+    for code, explanation, answer in eipe.LEVEL_EXAMPLES:
+        assert answer["level"] in eipe.LEVELS
+        assert eipe.parse_level(json.dumps(answer)) == (
+            answer["level"],
+            answer["steps"],
+        )
+        # each narrated step quotes the explanation and the code
+        for step in answer["steps"]:
+            assert step["text"] in explanation
+            for line in step["code"].splitlines():
+                assert line.strip() in code
+
+
+async def test_judging_failure_still_returns_code(env):
+    env.token.level = RuntimeError("timeout")
+    body = (await post("Returns the largest number.")).json()
+    assert body["status"] == "generated"
+    assert body["level"] is None
+    assert body["steps"] == []
+
+
+async def test_judging_bad_json_still_returns_code(env):
+    env.token.level = "not json"
+    body = (await post("Returns the largest number.")).json()
+    assert (body["status"], body["level"]) == ("generated", None)
