@@ -37,7 +37,8 @@ const MONO_FONT_STACK = "var(--rs-font-mono)";
  * text color instead, which meets it on the white and slate-50 surfaces. The
  * text of gray "light" badges and buttons (gray-6 on a gray tint) takes a
  * darker slate for the same reason. Blue "light" badges and buttons (blue-6 on
- * a blue tint, 3.2:1) take the app's info text blue.
+ * a blue tint, 3.2:1) take the app's info text blue, and green ones (green-6 on
+ * a green tint, 2.2:1) the app's success text green.
  *
  * Mantine's red (red-6) is 3.3:1 against white, whether it is the text of a
  * subtle, light or outline red button, the fill behind white text on a filled
@@ -52,6 +53,7 @@ export const mantineCssVariablesResolver: CSSVariablesResolver = () => ({
     "--mantine-color-placeholder": "var(--rs-text-muted)",
     "--mantine-color-gray-light-color": "var(--rs-neutral-600)",
     "--mantine-color-blue-light-color": "var(--rs-info-text)",
+    "--mantine-color-green-light-color": "var(--rs-success-text)",
     "--mantine-color-red-filled": "var(--rs-danger)",
     "--mantine-color-red-filled-hover": "var(--rs-danger-text)",
     "--mantine-color-red-outline": "var(--rs-danger)",

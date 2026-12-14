@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 
-import { renderWithMantine, screen, waitFor } from "@/test/renderWithMantine";
+import { fireEvent, renderWithMantine, screen, waitFor, within } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 import { ShareableTreeCourse } from "@/types/assignmentSharing";
 
 import { ImportAssignmentModal, buildSelectionKeys, buildTree } from "./ImportAssignmentModal";
@@ -157,6 +158,25 @@ describe("buildSelectionKeys", () => {
     expect(keys["assignment:2"].checked).toBe(false);
   });
 
+  it("checks a course once everything it can still import is checked", () => {
+    // Course 8's only assignment is already here, so it has nothing to take;
+    // a course holding an imported assignment beside others counts the others.
+    const mixed = [
+      {
+        ...courses()[0],
+        assignments: [
+          courses()[0].assignments[0],
+          { ...courses()[0].assignments[1], already_imported: true }
+        ]
+      }
+    ];
+
+    expect(buildSelectionKeys(mixed, new Set([1]))["course:7"]).toEqual({
+      checked: true,
+      partialChecked: false
+    });
+  });
+
   it("leaves a course unchecked when nothing under it is selected", () => {
     const keys = buildSelectionKeys(courses(), new Set());
 
@@ -255,31 +275,39 @@ describe("ImportAssignmentModal", () => {
 
     renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
     await user.click(screen.getByRole("button", { name: "Expand cs101-fall" }));
-    await user.click(screen.getByRole("checkbox", { name: "Select Loops Homework" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select Loops Homework in cs101-fall" }));
     await user.click(screen.getByRole("button", { name: "Import 1 assignment" }));
 
     expect(importMock).toHaveBeenCalledWith(1);
     expect(importCourseMock).not.toHaveBeenCalled();
   });
 
-  it("does not select an assignment already in this course", async () => {
-    // Selecting one would promise something the import then skips, so the count
-    // on the button would contradict what happens.
+  it("offers no checkbox for an assignment already in this course", async () => {
+    // Checking one would do nothing, since the import skips it, and so would
+    // checking a course with nothing else to take.
     const user = userEvent.setup();
 
     renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
-    await user.click(screen.getByRole("checkbox", { name: "Select thinkcspy" }));
+    await user.click(screen.getByRole("button", { name: "Expand thinkcspy" }));
 
-    expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: /Chapter 1 Exercises/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Select thinkcspy" })).not.toBeInTheDocument();
   });
 
-  it("marks an assignment already in this course", async () => {
+  it("marks an assignment already in this course, saying so to screen readers too", async () => {
+    // The badge can't take focus, so its tooltip alone would reach only a mouse.
     const user = userEvent.setup();
 
     renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
     await user.click(screen.getByRole("button", { name: "Expand thinkcspy" }));
 
     expect(screen.getByText("Imported")).toBeInTheDocument();
+    expect(
+      screen.getByText(", already in this course as “Chapter 1 Exercises”")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(", comes with How to Think Like a Computer Scientist")
+    ).toBeInTheDocument();
   });
 
   it("disables import until something is selected", () => {
@@ -306,8 +334,99 @@ describe("ImportAssignmentModal", () => {
 
     renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
     await user.click(screen.getByRole("button", { name: "Expand cs101-fall" }));
-    await user.click(screen.getAllByRole("button", { name: "Preview" })[0]);
+    await user.click(screen.getByRole("button", { name: "Preview Loops Homework" }));
 
     expect(await screen.findByText("q_loop_1")).toBeInTheDocument();
+  });
+
+  it("closes only the preview on Escape, keeping the selection", async () => {
+    const user = userEvent.setup();
+
+    renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
+    await user.click(screen.getByRole("checkbox", { name: "Select cs101-fall" }));
+    await user.click(screen.getByRole("button", { name: "Expand cs101-fall" }));
+    await user.click(screen.getByRole("button", { name: "Preview Loops Homework" }));
+    await screen.findByText("q_loop_1");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByText("q_loop_1")).not.toBeInTheDocument());
+    expect(onHide).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Import 2 assignments" })).toBeInTheDocument();
+  });
+
+  describe("announcing the results", () => {
+    const status = () =>
+      within(screen.getByRole("dialog", { name: "Import assignments" })).getByRole("status");
+
+    it("says nothing when the dialog first fills", () => {
+      holdSearchAnnouncements();
+      renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
+      settleSearchAnnouncement();
+
+      expect(status()).toHaveTextContent("");
+    });
+
+    it("says how many courses a search finds once typing pauses", () => {
+      holdSearchAnnouncements();
+      renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
+      fireEvent.change(screen.getByRole("textbox", { name: "Search courses" }), {
+        target: { value: "cs" }
+      });
+      settleSearchAnnouncement();
+
+      expect(status()).toHaveTextContent("2 courses found.");
+    });
+
+    it("says so when nothing matches", () => {
+      const full = treeHolder.value;
+
+      treeHolder.value = { courses: [], pagination: { total: 0, page: 0, limit: 25, pages: 0 } };
+      onTestFinished(() => {
+        treeHolder.value = full;
+      });
+      holdSearchAnnouncements();
+      renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
+      fireEvent.change(screen.getByRole("textbox", { name: "Search courses" }), {
+        target: { value: "zz" }
+      });
+      settleSearchAnnouncement();
+
+      expect(status()).toHaveTextContent("No courses match your search.");
+    });
+  });
+
+  describe("paging", () => {
+    const status = () =>
+      within(screen.getByRole("dialog", { name: "Import assignments" })).getByRole("status");
+
+    beforeEach(() => {
+      const full = treeHolder.value;
+
+      treeHolder.value = { ...full, pagination: { total: 30, page: 0, limit: 25, pages: 2 } };
+      onTestFinished(() => {
+        treeHolder.value = full;
+      });
+    });
+
+    it("keeps focus on Next once it reaches the last page, and announces the page", async () => {
+      holdSearchAnnouncements();
+      renderWithMantine(<ImportAssignmentModal visible onHide={onHide} />);
+      // Let the dialog place its first focus before moving it.
+      settleSearchAnnouncement();
+
+      const next = screen.getByRole("button", { name: "Next page" });
+
+      next.focus();
+      fireEvent.click(next);
+      settleSearchAnnouncement();
+
+      expect(treeParamsSpy).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
+      expect(next).toHaveFocus();
+      expect(next).toHaveAttribute("aria-disabled", "true");
+      expect(status()).toHaveTextContent("30 courses found, page 2 of 2.");
+
+      fireEvent.click(next);
+      expect(treeParamsSpy).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
+    });
   });
 });

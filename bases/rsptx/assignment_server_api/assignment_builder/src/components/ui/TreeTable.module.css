@@ -80,6 +80,14 @@
   flex-shrink: 0;
 }
 
+/* Keeps a row without a checkbox lined up with its siblings: the box, and
+   the offset before its hidden label. */
+.checkboxPlaceholder {
+  display: inline-block;
+  width: 2rem;
+  flex-shrink: 0;
+}
+
 .headerBar {
   flex-shrink: 0;
   margin-bottom: var(--rs-space-2);

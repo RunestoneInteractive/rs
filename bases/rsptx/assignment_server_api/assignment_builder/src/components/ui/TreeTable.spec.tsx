@@ -67,6 +67,32 @@ describe("TreeTable", () => {
     expect(screen.getByRole("checkbox", { name: "Select Exercise 3" })).toBeInTheDocument();
   });
 
+  it("names a child's checkbox with its parent, which only the indent shows", async () => {
+    renderTree();
+    await userEvent.click(screen.getByRole("button", { name: "Expand chapter-1" }));
+
+    expect(screen.getByRole("checkbox", { name: "Select ex-1 in chapter-1" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select chapter-1" })).toBeInTheDocument();
+  });
+
+  it("leaves out the checkbox of a node that can't be chosen", () => {
+    renderWithMantine(
+      <TreeTable
+        value={[
+          { key: "ex-4", data: { title: "Exercise 4" }, disabled: true } as TreeNode,
+          ...TREE
+        ]}
+        columns={COLUMNS}
+        selectionKeys={{}}
+        onSelect={() => {}}
+        onUnselect={() => {}}
+      />
+    );
+
+    expect(screen.getByText("Exercise 4")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Select ex-4" })).not.toBeInTheDocument();
+  });
+
   it("exposes the expanded state through aria-expanded", async () => {
     renderTree();
 

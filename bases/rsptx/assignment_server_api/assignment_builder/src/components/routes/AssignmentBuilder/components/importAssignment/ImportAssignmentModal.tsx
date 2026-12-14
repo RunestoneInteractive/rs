@@ -1,6 +1,17 @@
 import { SearchInput } from "@components/ui/SearchInput";
 import { TreeTable, TreeTableColumn } from "@components/ui/TreeTable";
-import { Badge, Button, Group, Modal, Stack, Switch, Text, Tooltip } from "@mantine/core";
+import { inactiveButtonProps } from "@components/ui/inactiveButtonProps";
+import {
+  Badge,
+  Button,
+  Group,
+  Modal,
+  Stack,
+  Switch,
+  Text,
+  Tooltip,
+  VisuallyHidden
+} from "@mantine/core";
 import {
   useImportAssignmentMutation,
   useImportCourseAssignmentsMutation,
@@ -9,6 +20,7 @@ import {
 import debounce from "lodash/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 import { ShareableTreeAssignment, ShareableTreeCourse } from "@/types/assignmentSharing";
 import { SelectedKey, TreeNode } from "@/types/treeNode";
 
@@ -27,24 +39,35 @@ interface ImportAssignmentModalProps {
 const courseKey = (course: ShareableTreeCourse) => `course:${course.id}`;
 const assignmentKey = (assignment: ShareableTreeAssignment) => `assignment:${assignment.id}`;
 
+/** Whether an import would take this assignment: one already here is skipped. */
+const canImport = (assignment: ShareableTreeAssignment) => !assignment.already_imported;
+
+/**
+ * An assignment already in this course, and a course with nothing left to
+ * take, have no checkbox: checking one would do nothing.
+ */
 export const buildTree = (courses: ShareableTreeCourse[]): TreeNode[] =>
   courses.map((course) => ({
     key: courseKey(course),
     label: course.course_name,
     data: course,
+    disabled: !course.assignments.some(canImport),
     children: course.assignments.map((assignment) => ({
       key: assignmentKey(assignment),
       label: assignment.name,
-      data: assignment
+      data: assignment,
+      disabled: !canImport(assignment)
     }))
   }));
 
 /**
  * Roll a set of checked assignment ids up into TreeTable's selection map.
  *
- * A course is checked when every assignment under it is, and partially checked
- * when only some are -- the same contract `getSelectedKeys` provides for the
- * exercise picker, which is what makes the two trees behave alike.
+ * A course is checked when every assignment under it that can be imported is,
+ * and partially checked when only some are -- the same contract
+ * `getSelectedKeys` provides for the exercise picker, which is what makes the
+ * two trees behave alike. Assignments already in this course don't count, or a
+ * course holding one could never be checked, nor unchecked with a click.
  */
 export const buildSelectionKeys = (
   courses: ShareableTreeCourse[],
@@ -64,7 +87,7 @@ export const buildSelectionKeys = (
       }
     }
 
-    const total = course.assignments.length;
+    const total = course.assignments.filter(canImport).length;
 
     keys[courseKey(course)] = {
       checked: total > 0 && checkedCount === total,
@@ -98,6 +121,9 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [previewId, setPreviewId] = useState<number | null>(null);
+  // The results are announced only once the instructor changes them, not when
+  // the dialog first fills.
+  const [resultsChanged, setResultsChanged] = useState(false);
 
   const { data, isFetching } = useShareableTreeQuery(
     {
@@ -133,14 +159,21 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
   const handleSearchChange = useCallback(
     (value: string) => {
       setSearch(value);
+      setResultsChanged(true);
       debouncedSetSearch(value);
     },
     [debouncedSetSearch]
   );
 
+  const changePage = (nextPage: number) => {
+    setPage(nextPage);
+    setResultsChanged(true);
+  };
+
   const handleClose = useCallback(() => {
     setSelectedIds(new Set());
     setPreviewId(null);
+    setResultsChanged(false);
     onHide();
   }, [onHide]);
 
@@ -148,7 +181,7 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
   // course would be skipped by the import anyway, so checking it would promise
   // something the count then contradicts.
   const selectableUnder = useCallback(
-    (node: TreeNode) => assignmentsUnder(node).filter((a) => !a.already_imported),
+    (node: TreeNode) => assignmentsUnder(node).filter(canImport),
     []
   );
 
@@ -236,12 +269,17 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
                 <Text size="sm" fw={500}>
                   {course.course_name}
                 </Text>
+                {/* A badge can't take focus, so what its tooltip says is also
+                    given as text for screen readers. */}
                 {course.is_official ? (
-                  <Tooltip label={`Comes with ${course.book_title}`} position="top">
-                    <Badge size="sm" variant="filled">
-                      Official
-                    </Badge>
-                  </Tooltip>
+                  <>
+                    <Tooltip label={`Comes with ${course.book_title}`} position="top">
+                      <Badge size="sm" variant="filled">
+                        Official
+                      </Badge>
+                    </Tooltip>
+                    <VisuallyHidden>{`, comes with ${course.book_title}`}</VisuallyHidden>
+                  </>
                 ) : null}
                 {course.is_mine ? (
                   <Badge size="md" variant="light" color="gray">
@@ -253,6 +291,7 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
           }
 
           const assignment = node.data as ShareableTreeAssignment;
+          const importedAs = assignment.imported_as ? ` as “${assignment.imported_as}”` : "";
 
           return (
             <Group gap="xs" wrap="nowrap">
@@ -260,18 +299,14 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
                 {assignment.name}
               </Text>
               {assignment.already_imported ? (
-                <Tooltip
-                  label={
-                    assignment.imported_as
-                      ? `Already in this course as “${assignment.imported_as}”`
-                      : "Already in this course"
-                  }
-                  position="top"
-                >
-                  <Badge size="sm" variant="light" color="green">
-                    Imported
-                  </Badge>
-                </Tooltip>
+                <>
+                  <Tooltip label={`Already in this course${importedAs}`} position="top">
+                    <Badge size="sm" variant="light" color="green">
+                      Imported
+                    </Badge>
+                  </Tooltip>
+                  <VisuallyHidden>{`, already in this course${importedAs}`}</VisuallyHidden>
+                </>
               ) : null}
             </Group>
           );
@@ -295,7 +330,7 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
           ) : null
       },
       {
-        header: "Questions",
+        header: "Contents",
         width: "7rem",
         render: (node) => (
           <Text size="xs" c="var(--rs-text)">
@@ -319,6 +354,7 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
             <button
               type="button"
               className={styles.nameButton}
+              aria-label={`Preview ${(node.data as ShareableTreeAssignment).name}`}
               onClick={() => setPreviewId((node.data as ShareableTreeAssignment).id)}
             >
               Preview
@@ -332,16 +368,38 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
   const selectedCount = selectedIds.size;
   const isImporting = isImportingOne || isImportingCourse;
   const totalPages = data?.pagination.pages ?? 0;
+  const totalCourses = data?.pagination.total ?? courses.length;
+  const isFirstPage = page === 0;
+  const isLastPage = page >= totalPages - 1;
+
+  let resultsMessage = "";
+
+  if (resultsChanged && data && !isFetching) {
+    resultsMessage = courses.length
+      ? `${totalCourses} course${totalCourses === 1 ? "" : "s"} found${
+          totalPages > 1 ? `, page ${page + 1} of ${totalPages}` : ""
+        }.`
+      : "No courses match your search.";
+  }
+  const announcedResults = useSearchAnnouncement(
+    resultsMessage,
+    JSON.stringify([search, useBaseCourse, onlyMyCourses, page])
+  );
 
   return (
     <Modal
       opened={visible}
       onClose={handleClose}
+      // Escape in the preview closes only the preview, not this dialog too.
+      closeOnEscape={previewId === null}
       title="Import assignments"
       closeButtonProps={{ "aria-label": "Close import assignments dialog" }}
       size="72rem"
     >
       <Stack gap="md">
+        <VisuallyHidden role="status" aria-atomic="true">
+          {announcedResults}
+        </VisuallyHidden>
         <Group justify="space-between" align="center">
           <SearchInput
             value={search}
@@ -357,6 +415,7 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
               onChange={(e) => {
                 setUseBaseCourse(e.currentTarget.checked);
                 setPage(0);
+                setResultsChanged(true);
               }}
             />
             <Switch
@@ -365,6 +424,7 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
               onChange={(e) => {
                 setOnlyMyCourses(e.currentTarget.checked);
                 setPage(0);
+                setResultsChanged(true);
               }}
             />
           </Group>
@@ -391,11 +451,18 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
 
         {totalPages > 1 ? (
           <Group justify="center" gap="sm">
+            {/* Inactive rather than disabled at either end, so the button
+                keeps focus after the move that reaches it. */}
             <Button
               variant="default"
               size="xs"
-              disabled={page === 0}
-              onClick={() => setPage((p) => Math.max(p - 1, 0))}
+              aria-label="Previous page"
+              {...inactiveButtonProps(isFirstPage)}
+              onClick={() => {
+                if (!isFirstPage) {
+                  changePage(page - 1);
+                }
+              }}
             >
               Previous
             </Button>
@@ -405,8 +472,13 @@ export const ImportAssignmentModal = ({ visible, onHide }: ImportAssignmentModal
             <Button
               variant="default"
               size="xs"
-              disabled={page >= totalPages - 1}
-              onClick={() => setPage((p) => p + 1)}
+              aria-label="Next page"
+              {...inactiveButtonProps(isLastPage)}
+              onClick={() => {
+                if (!isLastPage) {
+                  changePage(page + 1);
+                }
+              }}
             >
               Next
             </Button>
