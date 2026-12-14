@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { vi } from "vitest";
 
-import { fireEvent, renderWithMantine, screen } from "@/test/renderWithMantine";
+import { fireEvent, renderWithMantine, screen, within } from "@/test/renderWithMantine";
 import { Assignment, KindOfAssignment } from "@/types/assignment";
 
 import { AssignmentWizard } from "./AssignmentWizard";
@@ -16,6 +16,7 @@ interface HarnessProps {
   onNext?: () => void;
   onComplete?: () => void;
   onTypeSelect?: (type: KindOfAssignment) => void;
+  onShowNameError?: () => void;
 }
 
 const Harness = ({
@@ -27,7 +28,8 @@ const Harness = ({
   onBack = vi.fn(),
   onNext = vi.fn(),
   onComplete = vi.fn(),
-  onTypeSelect = vi.fn()
+  onTypeSelect = vi.fn(),
+  onShowNameError = vi.fn()
 }: HarnessProps) => {
   const { control, watch, setValue } = useForm<Assignment>({
     defaultValues: {
@@ -52,6 +54,7 @@ const Harness = ({
       wizardStep={wizardStep}
       nameError={nameError}
       canProceed={canProceed}
+      onShowNameError={onShowNameError}
       isCreating={isCreating}
       onBack={onBack}
       onNext={onNext}
@@ -76,16 +79,49 @@ describe("AssignmentWizard", () => {
   it("renders the basic info step with name, description and due date fields", () => {
     renderWithMantine(<Harness wizardStep="basic" />);
 
-    expect(screen.getByRole("heading", { name: "Basic information" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Assignment name")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Step 1 of 3: Basic information" })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Assignment name")).toHaveAttribute("aria-required", "true");
     expect(screen.getByLabelText("Description")).toBeInTheDocument();
     expect(screen.getByLabelText("Due date")).toBeInTheDocument();
   });
 
-  it("disables Next on the basic step when canProceed is false", () => {
-    renderWithMantine(<Harness wizardStep="basic" canProceed={false} />);
+  it("keeps Next available, and without a valid name shows the error at the name field", () => {
+    const onNext = vi.fn();
+    const onShowNameError = vi.fn();
 
-    expect(screen.getByRole("button", { name: /Next/ })).toBeDisabled();
+    renderWithMantine(
+      <Harness
+        wizardStep="basic"
+        canProceed={false}
+        onNext={onNext}
+        onShowNameError={onShowNameError}
+      />
+    );
+
+    const next = screen.getByRole("button", { name: /Next/ });
+
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+
+    expect(onShowNameError).toHaveBeenCalledTimes(1);
+    expect(onNext).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Assignment name")).toHaveFocus();
+  });
+
+  it("goes on from the basic step when the name is valid", () => {
+    const onNext = vi.fn();
+    const onShowNameError = vi.fn();
+
+    renderWithMantine(
+      <Harness wizardStep="basic" onNext={onNext} onShowNameError={onShowNameError} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(onShowNameError).not.toHaveBeenCalled();
   });
 
   it("shows the name validation error", () => {
@@ -97,11 +133,25 @@ describe("AssignmentWizard", () => {
   it("renders three type cards and marks the selected one with a check badge", () => {
     renderWithMantine(<Harness wizardStep="type" kind="Timed" />);
 
-    const selected = screen.getByRole("button", { pressed: true });
+    const group = screen.getByRole("radiogroup", { name: "Assignment type" });
 
-    expect(selected).toHaveTextContent("Quiz/Exam");
+    expect(within(group).getByRole("radio", { checked: true })).toHaveTextContent("Quiz/Exam");
+    expect(within(group).getAllByRole("radio", { checked: false })).toHaveLength(2);
     expect(screen.getByTestId("type-check-badge")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { pressed: false }).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("moves to the next type with the arrow keys", () => {
+    const onTypeSelect = vi.fn();
+
+    renderWithMantine(<Harness wizardStep="type" kind="Regular" onTypeSelect={onTypeSelect} />);
+
+    fireEvent.keyDown(screen.getByRole("radio", { name: /Regular/ }), {
+      key: "ArrowDown",
+      code: "ArrowDown"
+    });
+
+    expect(onTypeSelect).toHaveBeenCalledWith("Timed");
+    expect(screen.getByRole("radio", { name: /Quiz\/Exam/ })).toHaveFocus();
   });
 
   it("calls onTypeSelect with the card type when a type card is clicked", () => {
@@ -130,7 +180,18 @@ describe("AssignmentWizard", () => {
   it("renders the active step title as the page h1", () => {
     renderWithMantine(<Harness wizardStep="basic" />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Basic information" })).toHaveFocus();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Step 1 of 3: Basic information" })
+    ).toHaveFocus();
+  });
+
+  it("tells screen readers the step in its heading rather than through the visual stepper", () => {
+    renderWithMantine(<Harness wizardStep="type" />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Step 2 of 3: Select assignment type" })
+    ).toBeInTheDocument();
+    expect(document.querySelector(".mantine-Stepper-root")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("disables Create assignment while the creation request is pending", () => {

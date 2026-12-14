@@ -186,7 +186,14 @@ export const ExerciseLayout = ({
             className={styles.stepper}
           >
             {steps.map((step, index) => (
-              <Stepper.Step key={index} label={step.label} aria-label={step.label} />
+              // The check mark on a finished step and the ring on the current
+              // one are visual only; the name and aria-current say the same.
+              <Stepper.Step
+                key={index}
+                label={step.label}
+                aria-label={index < activeStep ? `${step.label}, completed` : step.label}
+                aria-current={index === activeStep ? "step" : undefined}
+              />
             ))}
           </Stepper>
         </div>

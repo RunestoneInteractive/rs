@@ -54,9 +54,17 @@ export const useNameValidation = ({ assignments, watch }: UseNameValidationProps
     validateAndUpdateState(watch("name"));
   }, [validateAndUpdateState, watch]);
 
+  // Show the error for a name that was never typed in, such as when Next is
+  // pressed on an empty form.
+  const showNameError = useCallback(() => {
+    setIsNameTouched(true);
+    setNameError(validateName(watch("name") ?? ""));
+  }, [validateName, watch]);
+
   return {
     nameError: isNameTouched ? nameError : null,
     canProceed,
-    validateName
+    validateName,
+    showNameError
   };
 };

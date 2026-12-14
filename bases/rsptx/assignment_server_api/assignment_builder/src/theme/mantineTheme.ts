@@ -163,6 +163,13 @@ export const mantineTheme = createTheme({
         transitionProps: { duration: 180 }
       }
     },
+    // The chosen segment was a white pill on a light grey track, 1.1:1; the
+    // outline in the brand color gives it 3:1 or more, as selected cards have.
+    SegmentedControl: {
+      styles: {
+        indicator: { boxShadow: "inset 0 0 0 1px var(--rs-brand-600), var(--sc-shadow, none)" }
+      }
+    },
     Notification: {
       defaultProps: {
         radius: "md",

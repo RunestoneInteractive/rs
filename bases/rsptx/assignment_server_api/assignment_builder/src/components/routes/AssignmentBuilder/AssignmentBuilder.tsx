@@ -131,7 +131,7 @@ export const AssignmentBuilder = () => {
   });
 
   // Name validation
-  const { nameError, canProceed } = useNameValidation({
+  const { nameError, canProceed, showNameError } = useNameValidation({
     assignments,
     watch
   });
@@ -279,6 +279,7 @@ export const AssignmentBuilder = () => {
           wizardStep={wizardStep}
           nameError={nameError}
           canProceed={canProceed}
+          onShowNameError={showNameError}
           isCreating={isCreating}
           onBack={() => {
             if (wizardStep === "visibility") {

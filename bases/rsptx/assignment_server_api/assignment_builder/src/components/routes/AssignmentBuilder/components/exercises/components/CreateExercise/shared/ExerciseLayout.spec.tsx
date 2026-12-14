@@ -215,4 +215,18 @@ describe("ExerciseLayout", () => {
       );
     }
   });
+
+  it("tells screen readers which steps are completed and which is current", () => {
+    renderWithMantine(
+      <ExerciseLayout {...baseProps} activeStep={1}>
+        <div>content</div>
+      </ExerciseLayout>
+    );
+
+    expect(screen.getByRole("button", { name: "First, completed" })).not.toHaveAttribute(
+      "aria-current"
+    );
+    expect(screen.getByRole("button", { name: "Second" })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: "Third" })).not.toHaveAttribute("aria-current");
+  });
 });

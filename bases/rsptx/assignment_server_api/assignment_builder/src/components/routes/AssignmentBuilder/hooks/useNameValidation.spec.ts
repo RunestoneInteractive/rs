@@ -228,4 +228,31 @@ describe("useNameValidation", () => {
       expect(result.current.canProceed).toBe(true);
     });
   });
+
+  describe("showNameError", () => {
+    it("shows the required error for a name that was never typed in", () => {
+      const { watch } = makeWatch("");
+      const { result } = renderHook(() => useNameValidation({ assignments: [], watch }));
+
+      expect(result.current.nameError).toBeNull();
+
+      act(() => result.current.showNameError());
+
+      expect(result.current.nameError).toBe("Assignment name is required");
+      expect(result.current.canProceed).toBe(false);
+    });
+
+    it("shows the duplicate error for an existing name", () => {
+      const { watch } = makeWatch("Homework");
+      const { result } = renderHook(() =>
+        useNameValidation({ assignments: [makeAssignment("homework") as Assignment], watch })
+      );
+
+      act(() => result.current.showNameError());
+
+      expect(result.current.nameError).toBe(
+        "An assignment with this name already exists. Pick another name."
+      );
+    });
+  });
 });

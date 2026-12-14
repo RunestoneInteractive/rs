@@ -3,13 +3,15 @@ import {
   Button,
   Checkbox,
   NumberInput,
+  Radio,
   SegmentedControl,
   Stepper,
   Textarea,
   TextInput,
-  UnstyledButton
+  VisuallyHidden
 } from "@mantine/core";
 import classNames from "classnames";
+import { useEffect, useRef, useState } from "react";
 import { Control, Controller, UseFormSetValue, UseFormWatch } from "react-hook-form";
 
 import stepperStyles from "@/components/ui/WizardStepper.module.css";
@@ -41,6 +43,8 @@ interface AssignmentWizardProps {
   wizardStep: "basic" | "type" | "visibility";
   nameError: string | null;
   canProceed: boolean;
+  /** Shows the name's error, for a Next pressed before the name is valid. */
+  onShowNameError: () => void;
   isCreating?: boolean;
   onBack: () => void;
   onNext: () => void;
@@ -56,6 +60,17 @@ const wizardSteps = [
   { label: "Assignment type" },
   { label: "Visibility" }
 ];
+
+/**
+ * Screen-reader text that opens each step's heading. The visual stepper is
+ * hidden from screen readers: its steps are buttons that do nothing, and it
+ * shows which step is current only by color.
+ */
+const StepPosition = ({ step }: { step: "basic" | "type" | "visibility" }) => (
+  <VisuallyHidden>
+    Step {WIZARD_STEPS.indexOf(step) + 1} of {WIZARD_STEPS.length}:{" "}
+  </VisuallyHidden>
+);
 
 const assignmentTypeCards: {
   type: KindOfAssignment;
@@ -88,6 +103,7 @@ export const AssignmentWizard = ({
   wizardStep,
   nameError,
   canProceed,
+  onShowNameError,
   isCreating = false,
   onBack,
   onNext,
@@ -98,10 +114,32 @@ export const AssignmentWizard = ({
   setValue
 }: AssignmentWizardProps) => {
   const headingRef = useRouteHeadingFocus(window.location.pathname);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const [nameFocusRequest, setNameFocusRequest] = useState(0);
+
+  // Focus the name once its error is on screen, so a screen reader reads the
+  // two together.
+  useEffect(() => {
+    if (nameFocusRequest > 0) {
+      nameInputRef.current?.focus();
+    }
+  }, [nameFocusRequest]);
+
+  // Next stays available, so the keyboard can reach it and pressing it
+  // explains what is missing.
+  const handleBasicNext = () => {
+    if (!canProceed) {
+      onShowNameError();
+      setNameFocusRequest((count) => count + 1);
+      return;
+    }
+    onNext();
+  };
 
   const renderBasicInfo = () => (
     <>
       <h1 ref={headingRef} className={styles.stepTitle} tabIndex={-1}>
+        <StepPosition step="basic" />
         Basic information
       </h1>
       <div className={styles.fields}>
@@ -114,7 +152,12 @@ export const AssignmentWizard = ({
             render={({ field }) => (
               <TextInput
                 {...field}
+                ref={(element) => {
+                  field.ref(element);
+                  nameInputRef.current = element;
+                }}
                 id="wizard-assignment-name"
+                aria-required
                 value={field.value || ""}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -168,7 +211,7 @@ export const AssignmentWizard = ({
         <Button variant="default" leftSection={<Icon name="arrow-left" />} onClick={onBack}>
           Back
         </Button>
-        <Button rightSection={<Icon name="arrow-right" />} onClick={onNext} disabled={!canProceed}>
+        <Button rightSection={<Icon name="arrow-right" />} onClick={handleBasicNext}>
           Next
         </Button>
       </div>
@@ -178,37 +221,44 @@ export const AssignmentWizard = ({
   const renderTypeSelection = () => (
     <>
       <h1 ref={headingRef} className={styles.stepTitle} tabIndex={-1}>
+        <StepPosition step="type" />
         Select assignment type
       </h1>
-      <div className={styles.typeCards}>
-        {assignmentTypeCards.map((card) => {
-          const isSelected = watch("kind") === card.type;
+      <Radio.Group
+        value={watch("kind") ?? null}
+        onChange={(value) => onTypeSelect(value as KindOfAssignment)}
+        label={<VisuallyHidden>Assignment type</VisuallyHidden>}
+      >
+        <div className={styles.typeCards}>
+          {assignmentTypeCards.map((card) => {
+            const isSelected = watch("kind") === card.type;
 
-          return (
-            <UnstyledButton
-              key={card.type}
-              className={classNames(styles.typeCard, {
-                [styles.typeCardSelected]: isSelected
-              })}
-              aria-pressed={isSelected}
-              onClick={() => onTypeSelect(card.type)}
-            >
-              <span className={styles.typeIconTile}>
-                <Icon name={card.icon} size={22} />
-              </span>
-              <span className={styles.typeCardBody}>
-                <span className={styles.typeCardName}>{card.displayName}</span>
-                <span className={styles.typeCardDesc}>{card.description}</span>
-              </span>
-              {isSelected && (
-                <span className={styles.checkBadge} data-testid="type-check-badge">
-                  <Icon name="check" size={13} />
+            return (
+              <Radio.Card
+                key={card.type}
+                value={card.type}
+                withBorder={false}
+                className={classNames(styles.typeCard, {
+                  [styles.typeCardSelected]: isSelected
+                })}
+              >
+                <span className={styles.typeIconTile}>
+                  <Icon name={card.icon} size={22} />
                 </span>
-              )}
-            </UnstyledButton>
-          );
-        })}
-      </div>
+                <span className={styles.typeCardBody}>
+                  <span className={styles.typeCardName}>{card.displayName}</span>
+                  <span className={styles.typeCardDesc}>{card.description}</span>
+                </span>
+                {isSelected && (
+                  <span className={styles.checkBadge} data-testid="type-check-badge">
+                    <Icon name="check" size={13} />
+                  </span>
+                )}
+              </Radio.Card>
+            );
+          })}
+        </div>
+      </Radio.Group>
       {watch("kind") && (
         <div className={styles.typeSettings}>
           {watch("kind") === "Regular" && (
@@ -326,6 +376,7 @@ export const AssignmentWizard = ({
   const renderVisibility = () => (
     <>
       <h1 ref={headingRef} className={styles.stepTitle} tabIndex={-1}>
+        <StepPosition step="visibility" />
         Visibility
       </h1>
       <p className={styles.visibilityIntro}>
@@ -347,7 +398,7 @@ export const AssignmentWizard = ({
   return (
     <div className={styles.wizard}>
       <div className={classNames(styles.stepper, stepperStyles.stepper)}>
-        <Stepper active={WIZARD_STEPS.indexOf(wizardStep)} size="sm">
+        <Stepper active={WIZARD_STEPS.indexOf(wizardStep)} size="sm" aria-hidden="true">
           {wizardSteps.map((step) => (
             <Stepper.Step key={step.label} label={step.label} />
           ))}
