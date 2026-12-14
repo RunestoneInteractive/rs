@@ -32,13 +32,15 @@ export const AssignmentReadingsContainer = ({
   };
 
   const handleRemoveSelected = async () => {
-    if (!selectedReadings.length) return;
+    if (!selectedReadings.length) return false;
 
-    await updateAssignmentExercises({
+    const removed = await updateAssignmentExercises({
       idsToRemove: selectedReadings.map((x) => x.id).filter((id): id is number => id !== undefined),
       isReading: true
     });
+
     setSelectedReadings([]);
+    return Boolean(removed);
   };
 
   if (loading) return <Loader />;

@@ -18,7 +18,7 @@ import {
 } from "@store/dataset/dataset.logic.api";
 import { useGetAvailableReadingsQuery } from "@store/readings/readings.logic.api";
 import sortBy from "lodash/sortBy";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
 
 import { useSelectedAssignment } from "@/hooks/useSelectedAssignment";
@@ -40,7 +40,7 @@ import { defaultAssignment } from "./defaultAssignment";
 import { useAssignmentForm } from "./hooks/useAssignmentForm";
 import { EditTab, useAssignmentRouting, WizardStep } from "./hooks/useAssignmentRouting";
 import { useAssignmentState } from "./hooks/useAssignmentState";
-import { useNameValidation } from "./hooks/useNameValidation";
+import { omitInvalidName, useNameValidation } from "./hooks/useNameValidation";
 
 // Each names its screen in the browser tab, matching the screen's heading.
 const WIZARD_STEP_TITLES: Record<WizardStep, string> = {
@@ -119,6 +119,20 @@ export const AssignmentBuilder = () => {
     };
   }, [screenTitle]);
 
+  // An assignment being edited may keep its own name, so only the others count
+  // as duplicates.
+  const otherAssignments = useMemo(
+    () =>
+      mode === "edit" ? assignments.filter((a) => a.id !== selectedAssignment?.id) : assignments,
+    [mode, assignments, selectedAssignment?.id]
+  );
+
+  const handleAssignmentUpdate = useCallback(
+    (values: Partial<Assignment>) =>
+      updateSelectedAssignment(omitInvalidName(values, otherAssignments)),
+    [otherAssignments, updateSelectedAssignment]
+  );
+
   // Custom hooks for state management
   const { globalFilter, setGlobalFilter, isCollapsed, setIsCollapsed, handleTypeSelect } =
     useAssignmentState();
@@ -127,12 +141,12 @@ export const AssignmentBuilder = () => {
   const { control, watch, setValue, reset, getValues, handleNameChange } = useAssignmentForm({
     selectedAssignment: selectedAssignment || null,
     mode,
-    onAssignmentUpdate: updateSelectedAssignment
+    onAssignmentUpdate: handleAssignmentUpdate
   });
 
   // Name validation
   const { nameError, canProceed, showNameError } = useNameValidation({
-    assignments,
+    assignments: otherAssignments,
     watch
   });
 
@@ -313,6 +327,7 @@ export const AssignmentBuilder = () => {
           onCollapse={() => setIsCollapsed(!isCollapsed)}
           onBack={() => navigateToList()}
           onTabChange={updateEditTab}
+          nameError={nameError}
           onTypeSelect={(type) => handleTypeSelect(type, setValue)}
           watch={watch}
           setValue={setValue}

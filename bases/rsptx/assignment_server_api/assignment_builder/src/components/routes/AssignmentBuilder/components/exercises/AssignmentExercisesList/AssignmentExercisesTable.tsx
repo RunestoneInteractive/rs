@@ -7,18 +7,28 @@ import {
 import { ExerciseTypeTag } from "@components/ui/ExerciseTypeTag";
 import { Icon } from "@components/ui/Icon";
 import { notify } from "@components/ui/notify";
-import { ActionIcon, Button, Group, Popover, Stack, Text, Tooltip } from "@mantine/core";
+import {
+  ActionIcon,
+  Button,
+  Group,
+  Popover,
+  Stack,
+  Text,
+  Tooltip,
+  VisuallyHidden
+} from "@mantine/core";
 import {
   useHasApiKeyQuery,
   useReorderAssignmentExercisesMutation,
   useUpdateAssignmentQuestionsMutation
 } from "@store/assignmentExercise/assignmentExercise.logic.api";
-import { RefCallback, useMemo, useState } from "react";
+import { Ref, RefCallback, useMemo, useState } from "react";
 
 import { Select } from "@/components/ui/Pickers";
 import { difficultyOptions } from "@/config/exerciseTypes";
 import { useExercisesSelector } from "@/hooks/useExercisesSelector";
 import { useJwtUser } from "@/hooks/useJwtUser";
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 import { useSelectedAssignment } from "@/hooks/useSelectedAssignment";
 import { DraggingExerciseColumns } from "@/types/components/editableTableCell";
 import { Exercise } from "@/types/exercises";
@@ -149,7 +159,11 @@ interface AssignmentExercisesTableProps {
     value: string | number
   ) => void;
   scrollSentinelRef?: RefCallback<HTMLElement>;
+  selectAllRef?: Ref<HTMLInputElement>;
 }
+
+const exerciseLabel = (exercise: Exercise) =>
+  exercise.name || exercise.title || `row ${exercise.id}`;
 
 const matchesFilter = (exercise: Exercise, filter: string): boolean => {
   const query = filter.trim().toLowerCase();
@@ -174,7 +188,8 @@ export const AssignmentExercisesTable = ({
   handleMouseDown,
   handleMouseUp,
   handleChange,
-  scrollSentinelRef
+  scrollSentinelRef,
+  selectAllRef
 }: AssignmentExercisesTableProps) => {
   const { username } = useJwtUser();
   const [reorderExercises] = useReorderAssignmentExercisesMutation();
@@ -200,7 +215,7 @@ export const AssignmentExercisesTable = ({
     setSelectedExerciseForCopy(null);
   };
 
-  const getTooltipText = (data: Exercise) =>
+  const getDetails = (data: Exercise) =>
     Object.entries({
       Author: data.author,
       Difficulty: difficultyOptions[data.difficulty as keyof typeof difficultyOptions],
@@ -208,12 +223,17 @@ export const AssignmentExercisesTable = ({
       Chapter: data.chapter
     })
       .filter(([, value]) => value)
-      .map(([key, value]) => `${key}: ${value}`)
-      .join("\n");
+      .map(([key, value]) => `${key}: ${value}`);
 
   const filteredExercises = useMemo(
     () => assignmentExercises.filter((exercise) => matchesFilter(exercise, globalFilter)),
     [assignmentExercises, globalFilter]
+  );
+  const searchStatus = useSearchAnnouncement(
+    globalFilter.trim()
+      ? `${filteredExercises.length} of ${assignmentExercises.length} exercises shown.`
+      : "",
+    globalFilter
   );
 
   const columns = useMemo<EditableColumn<Exercise>[]>(() => {
@@ -224,20 +244,39 @@ export const AssignmentExercisesTable = ({
         hiddenHeaderLabel: "Details",
         width: "3rem",
         align: "center",
-        render: (row) => (
-          <Tooltip
-            label={<span className={styles.tooltipText}>{getTooltipText(row)}</span>}
-            multiline
-            w={220}
-            position="top"
-            events={{ hover: true, focus: true, touch: true }}
-            disabled={!getTooltipText(row)}
-          >
-            <ActionIcon variant="subtle" color="gray" size={40} aria-label="Exercise details">
-              <Icon name="info-circle" />
-            </ActionIcon>
-          </Tooltip>
-        )
+        render: (row) => {
+          const details = getDetails(row);
+          const descriptionId = `exercise-details-${row.id}`;
+
+          // With nothing to show, the button would do nothing.
+          if (!details.length) {
+            return null;
+          }
+          return (
+            <>
+              <Tooltip
+                label={<span className={styles.tooltipText}>{details.join("\n")}</span>}
+                multiline
+                w={220}
+                position="top"
+                events={{ hover: true, focus: true, touch: true }}
+              >
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size={40}
+                  aria-label={`Exercise details for ${exerciseLabel(row)}`}
+                  aria-describedby={descriptionId}
+                >
+                  <Icon name="info-circle" />
+                </ActionIcon>
+              </Tooltip>
+              {/* The tooltip isn't tied to the button, so screen readers get
+                  the details as the button's description. */}
+              <VisuallyHidden id={descriptionId}>{details.join(". ")}</VisuallyHidden>
+            </>
+          );
+        }
       },
       {
         key: "preview",
@@ -251,7 +290,12 @@ export const AssignmentExercisesTable = ({
               htmlsrc={row.htmlsrc}
               questionName={row.name || row.title}
               triggerButton={
-                <ActionIcon variant="subtle" color="gray" size={40} aria-label="Preview exercise">
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  size={40}
+                  aria-label={`Preview exercise ${exerciseLabel(row)}`}
+                >
                   <Icon name="eye" />
                 </ActionIcon>
               }
@@ -271,7 +315,7 @@ export const AssignmentExercisesTable = ({
                 variant="subtle"
                 color="gray"
                 size={40}
-                aria-label="Edit exercise"
+                aria-label={`Edit exercise ${exerciseLabel(row)}`}
                 onClick={() => {
                   setCurrentEditExercise(row);
                   setViewMode("edit", { exerciseId: String(row.question_id) });
@@ -295,7 +339,7 @@ export const AssignmentExercisesTable = ({
                 variant="subtle"
                 color="gray"
                 size={40}
-                aria-label="Copy exercise"
+                aria-label={`Copy exercise ${exerciseLabel(row)}`}
                 onClick={() => handleCopyClick(row)}
               >
                 <Icon name="copy" />
@@ -430,9 +474,10 @@ export const AssignmentExercisesTable = ({
         onSelectionChange={setSelectedExercises}
         onReorder={reorderExercises}
         ariaLabel="Assignment exercises"
-        getRowLabel={(row) => row.name || row.title || `row ${row.id}`}
+        getRowLabel={exerciseLabel}
         containerRef={setContainerEl}
         scrollSentinelRef={scrollSentinelRef}
+        selectAllRef={selectAllRef}
         flush
         emptyMessage={
           <div className={styles.emptyPanel}>
@@ -459,6 +504,9 @@ export const AssignmentExercisesTable = ({
           exercises={filteredExercises}
         />
       </EditableDataTable>
+      <VisuallyHidden role="status" aria-atomic="true">
+        {searchStatus}
+      </VisuallyHidden>
 
       <CopyExerciseModal
         visible={copyModalVisible}

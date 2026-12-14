@@ -2,7 +2,7 @@ import { renderHook, act } from "@testing-library/react";
 
 import { Assignment } from "@/types/assignment";
 
-import { useNameValidation } from "./useNameValidation";
+import { getNameError, omitInvalidName, useNameValidation } from "./useNameValidation";
 
 const makeAssignment = (name: string): Pick<Assignment, "name"> & Partial<Assignment> =>
   ({ name }) as Assignment;
@@ -254,5 +254,40 @@ describe("useNameValidation", () => {
         "An assignment with this name already exists. Pick another name."
       );
     });
+  });
+});
+
+describe("getNameError", () => {
+  const others = [makeAssignment("Homework 1")];
+
+  it("requires a name that isn't only spaces", () => {
+    expect(getNameError("   ", others)).toBe("Assignment name is required");
+  });
+
+  it("rejects another assignment's name in any case", () => {
+    expect(getNameError("homework 1", others)).toBe(
+      "An assignment with this name already exists. Pick another name."
+    );
+  });
+
+  it("accepts a new name", () => {
+    expect(getNameError("Homework 2", others)).toBeNull();
+  });
+});
+
+describe("omitInvalidName", () => {
+  const others = [makeAssignment("Homework 1")];
+
+  it("leaves out an empty name and keeps the other values", () => {
+    expect(omitInvalidName({ name: "", points: 5 }, others)).toEqual({ points: 5 });
+  });
+
+  it("leaves out a duplicate name", () => {
+    expect(omitInvalidName({ name: "Homework 1", points: 5 }, others)).toEqual({ points: 5 });
+  });
+
+  it("keeps a good name, and values with no name at all", () => {
+    expect(omitInvalidName({ name: "Homework 2" }, others)).toEqual({ name: "Homework 2" });
+    expect(omitInvalidName({ points: 5 }, others)).toEqual({ points: 5 });
   });
 });

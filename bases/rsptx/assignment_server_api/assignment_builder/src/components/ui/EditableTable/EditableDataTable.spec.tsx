@@ -1,4 +1,5 @@
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 
 import { renderWithMantine, screen } from "@/test/renderWithMantine";
 
@@ -186,5 +187,28 @@ describe("EditableDataTable", () => {
     const { container: plain } = renderTable();
 
     expect(plain.querySelector("[data-scroll-sentinel]")).toBeNull();
+  });
+
+  it("hands the select-all checkbox to selectAllRef", () => {
+    const selectAllRef = createRef<HTMLInputElement>();
+
+    renderTable({ selectAllRef });
+
+    expect(selectAllRef.current).toBe(screen.getByRole("checkbox", { name: /select all/i }));
+  });
+
+  it("announces a keyboard move by row name and position, not by id", async () => {
+    renderTable({ getRowLabel: (row) => row.name });
+
+    screen.getByRole("button", { name: "Reorder Alpha" }).focus();
+    await userEvent.keyboard(" ");
+
+    expect(await screen.findByText("Picked up Alpha, position 1 of 2.")).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(
+      await screen.findByText("Move cancelled. Alpha stays at position 1 of 2.")
+    ).toBeInTheDocument();
   });
 });

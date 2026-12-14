@@ -1,9 +1,11 @@
 import {
+  Announcements,
   closestCenter,
   DndContext,
   DragEndEvent,
   KeyboardSensor,
   PointerSensor,
+  UniqueIdentifier,
   useSensor,
   useSensors
 } from "@dnd-kit/core";
@@ -18,7 +20,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { Checkbox, Table, VisuallyHidden } from "@mantine/core";
 import classNames from "classnames";
-import { ReactNode, RefCallback, useMemo } from "react";
+import { ReactNode, Ref, RefCallback, useMemo, useRef } from "react";
 
 import { DraggingExerciseColumns } from "@/types/components/editableTableCell";
 
@@ -54,6 +56,8 @@ interface EditableDataTableProps<T extends RowEntity> {
   flush?: boolean;
   children?: ReactNode;
   getRowLabel?: (row: T) => string;
+  /** The "Select all rows" checkbox, for moving focus to it. */
+  selectAllRef?: Ref<HTMLInputElement>;
 }
 
 interface EditableRowProps<T extends RowEntity> {
@@ -139,7 +143,8 @@ export const EditableDataTable = <T extends RowEntity>({
   scrollSentinelRef,
   flush = false,
   children,
-  getRowLabel
+  getRowLabel,
+  selectAllRef
 }: EditableDataTableProps<T>) => {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -180,6 +185,40 @@ export const EditableDataTable = <T extends RowEntity>({
   const rowIds = useMemo(() => data.map((row) => row.id), [data]);
   const columnCount = columns.length + 2;
 
+  const rowLabelOf = (row: T) => getRowLabel?.(row) ?? `row ${row.id}`;
+
+  // dnd-kit's own announcements name rows by their ids ("Draggable item 660
+  // was dropped over droppable area 659"), so say which row moved and where.
+  const labelOf = (id: UniqueIdentifier) => {
+    const row = data.find((item) => item.id === id);
+
+    return row ? rowLabelOf(row) : `row ${id}`;
+  };
+  const positionOf = (id: UniqueIdentifier) =>
+    `position ${data.findIndex((item) => item.id === id) + 1} of ${data.length}`;
+  // Picking a row up also reports it as over its own place, which would
+  // replace "Picked up"; only a change of place is announced.
+  const lastOverIdRef = useRef<UniqueIdentifier | null>(null);
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      lastOverIdRef.current = active.id;
+      return `Picked up ${labelOf(active.id)}, ${positionOf(active.id)}.`;
+    },
+    onDragOver: ({ active, over }) => {
+      if (!over || over.id === lastOverIdRef.current) {
+        return undefined;
+      }
+      lastOverIdRef.current = over.id;
+      return `${labelOf(active.id)} moved to ${positionOf(over.id)}.`;
+    },
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `Dropped ${labelOf(active.id)} at ${positionOf(over.id)}.`
+        : `Dropped ${labelOf(active.id)}. It stays at ${positionOf(active.id)}.`,
+    onDragCancel: ({ active }) =>
+      `Move cancelled. ${labelOf(active.id)} stays at ${positionOf(active.id)}.`
+  };
+
   return (
     <div
       className={classNames(styles.wrap, { [styles.wrapFlush]: flush })}
@@ -194,6 +233,7 @@ export const EditableDataTable = <T extends RowEntity>({
         collisionDetection={closestCenter}
         modifiers={[restrictToVerticalAxis]}
         onDragEnd={handleDragEnd}
+        accessibility={{ announcements }}
       >
         <Table stickyHeader verticalSpacing="xs">
           {ariaLabel && (
@@ -205,6 +245,7 @@ export const EditableDataTable = <T extends RowEntity>({
             <Table.Tr>
               <Table.Th className={styles.controlCell}>
                 <Checkbox
+                  ref={selectAllRef}
                   size="sm"
                   checked={allSelected}
                   indeterminate={someSelected && !allSelected}
@@ -245,7 +286,7 @@ export const EditableDataTable = <T extends RowEntity>({
                     columns={columns}
                     selected={selectedIds.has(row.id)}
                     onToggle={toggleRow}
-                    rowLabel={getRowLabel?.(row) ?? `row ${row.id}`}
+                    rowLabel={rowLabelOf(row)}
                   />
                 ))}
               </SortableContext>

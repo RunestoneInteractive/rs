@@ -1,3 +1,5 @@
+import { createRef } from "react";
+
 import { renderWithMantine, screen } from "@/test/renderWithMantine";
 
 import { TabToolbar } from "./TabToolbar";
@@ -41,5 +43,20 @@ describe("TabToolbar", () => {
     const { container: rest } = renderWithMantine(<TabToolbar title="Exercises" count={0} />);
 
     expect(rest.querySelector("[data-scrolled]")).toBeNull();
+  });
+
+  it("makes the heading focusable from script only when a heading ref is given", () => {
+    const headingRef = createRef<HTMLHeadingElement>();
+    const { unmount } = renderWithMantine(
+      <TabToolbar title="Exercises" count={1} headingRef={headingRef} />
+    );
+
+    expect(headingRef.current).toBe(screen.getByRole("heading", { name: "Exercises" }));
+    expect(headingRef.current).toHaveAttribute("tabindex", "-1");
+
+    unmount();
+    renderWithMantine(<TabToolbar title="Exercises" count={1} />);
+
+    expect(screen.getByRole("heading", { name: "Exercises" })).not.toHaveAttribute("tabindex");
   });
 });

@@ -292,13 +292,13 @@ test(
       );
 
       focusedLabels.push(label);
-      if (label === "Edit exercise") {
+      if (label === `Edit exercise ${exerciseName}`) {
         break;
       }
     }
 
-    expect(focusedLabels).toContain("Exercise details");
-    expect(focusedLabels[focusedLabels.length - 1]).toBe("Edit exercise");
+    expect(focusedLabels).toContain(`Exercise details for ${exerciseName}`);
+    expect(focusedLabels[focusedLabels.length - 1]).toBe(`Edit exercise ${exerciseName}`);
 
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
@@ -322,7 +322,7 @@ test(
       () => document.activeElement?.getAttribute("aria-label") ?? ""
     );
 
-    expect(focusedLabel).toBe("Exercise details");
+    expect(focusedLabel).toBe(`Exercise details for ${name}`);
     await expect(page.getByRole("tooltip")).toBeVisible();
   }
 );

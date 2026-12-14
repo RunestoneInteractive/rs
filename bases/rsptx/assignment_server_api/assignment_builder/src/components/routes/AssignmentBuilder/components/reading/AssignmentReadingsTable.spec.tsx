@@ -1,4 +1,5 @@
 import { renderWithMantine, screen } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 import { Exercise } from "@/types/exercises";
 
 import { AssignmentReadingsTable } from "./AssignmentReadingsTable";
@@ -120,5 +121,25 @@ describe("AssignmentReadingsTable", () => {
     renderWithMantine(<AssignmentReadingsTable {...baseProps} globalFilter="zzz" />);
     expect(screen.getByText("No readings match your search")).toBeInTheDocument();
     expect(screen.getByText("Try a different search term.")).toBeInTheDocument();
+  });
+
+  it("announces how many sections a search leaves once typing pauses", () => {
+    holdSearchAnnouncements();
+    const { rerender } = renderWithMantine(<AssignmentReadingsTable {...baseProps} />);
+
+    expect(screen.queryByText(/sections shown/)).not.toBeInTheDocument();
+
+    rerender(<AssignmentReadingsTable {...baseProps} globalFilter="Welcome" />);
+
+    expect(screen.queryByText(/sections shown/)).not.toBeInTheDocument();
+
+    settleSearchAnnouncement();
+
+    expect(screen.getByText("1 of 2 sections shown.")).toHaveAttribute("role", "status");
+
+    rerender(<AssignmentReadingsTable {...baseProps} globalFilter="zzz" />);
+    settleSearchAnnouncement();
+
+    expect(screen.getByText("0 of 2 sections shown.")).toHaveAttribute("role", "status");
   });
 });

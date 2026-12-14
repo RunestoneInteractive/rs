@@ -7,10 +7,23 @@ import { EditableCellFactory } from "./EditableCellFactory";
 
 vi.mock("@/hooks/useTableDropdownOptions", () => ({
   useTableDropdownOptions: () => ({
-    autograde: [{ value: "pct_correct", label: "Percent correct" }],
+    autograde: [
+      { value: "pct_correct", label: "Percent correct" },
+      { value: "all_or_nothing", label: "All or nothing" }
+    ],
     which_to_grade: [{ value: "best_answer", label: "Best answer" }]
   })
 }));
+
+const factoryProps = {
+  fieldName: "points" as const,
+  itemId: 11,
+  handleMouseDown: vi.fn(),
+  handleChange: vi.fn(),
+  value: 5,
+  questionType: "mchoice",
+  isDragging: false
+};
 
 const renderFactory = (overrides: Partial<React.ComponentProps<typeof EditableCellFactory>> = {}) =>
   renderWithMantine(
@@ -59,5 +72,27 @@ describe("EditableCellFactory", () => {
 
     expect(document.getElementById("points-1")).not.toBeNull();
     expect(document.getElementById("points-2")).not.toBeNull();
+  });
+
+  it("keeps the same input, and so the focus, when its value changes", () => {
+    const { rerender } = renderWithMantine(
+      <EditableCellFactory {...factoryProps} rowLabel="Question One" />
+    );
+    const input = screen.getByRole("textbox", { name: "Points for Question One" });
+
+    rerender(<EditableCellFactory {...factoryProps} rowLabel="Question One" value={6} />);
+
+    expect(screen.getByRole("textbox", { name: "Points for Question One" })).toBe(input);
+  });
+
+  it("shows a dropdown value set from outside the cell", () => {
+    const props = { ...factoryProps, fieldName: "autograde" as const, rowLabel: "Question One" };
+    const { rerender } = renderWithMantine(<EditableCellFactory {...props} value="pct_correct" />);
+
+    rerender(<EditableCellFactory {...props} value="all_or_nothing" />);
+
+    expect(screen.getByRole("combobox", { name: "Autograde for Question One" })).toHaveValue(
+      "All or nothing"
+    );
   });
 });

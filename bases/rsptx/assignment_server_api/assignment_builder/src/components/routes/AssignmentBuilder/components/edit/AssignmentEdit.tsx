@@ -15,7 +15,8 @@ import {
   Textarea,
   TextInput,
   Tooltip,
-  UnstyledButton
+  UnstyledButton,
+  VisuallyHidden
 } from "@mantine/core";
 import { useHasApiKeyQuery } from "@store/assignmentExercise/assignmentExercise.logic.api";
 import classNames from "classnames";
@@ -53,6 +54,8 @@ interface AssignmentEditProps {
   onBack: () => void;
   onTabChange: (tab: "basic" | "readings" | "exercises") => void;
   onTypeSelect: (type: KindOfAssignment) => void;
+  /** Why the name in the field can't be saved, if it can't. */
+  nameError?: string | null;
   watch: (name: string) => unknown;
   setValue: UseFormSetValue<Assignment>;
 }
@@ -68,6 +71,7 @@ export const AssignmentEdit = ({
   onBack,
   onTabChange,
   onTypeSelect,
+  nameError = null,
   watch,
   setValue
 }: AssignmentEditProps) => {
@@ -115,8 +119,10 @@ export const AssignmentEdit = ({
               <TextInput
                 {...field}
                 id="edit-assignment-name"
+                aria-required
                 value={field.value || ""}
                 placeholder="Assignment name"
+                error={nameError || undefined}
               />
             )}
           />
@@ -380,17 +386,21 @@ export const AssignmentEdit = ({
               />
               <CopyButton value={ltiLink} timeout={2000}>
                 {({ copied, copy }) => (
-                  <Tooltip label={copied ? "Copied" : "Copy LTI link"} position="left">
-                    <ActionIcon
-                      variant="subtle"
-                      color={copied ? "green" : "gray"}
-                      size={40}
-                      onClick={copy}
-                      aria-label="Copy LTI link"
-                    >
-                      <Icon name={copied ? "check" : "copy"} />
-                    </ActionIcon>
-                  </Tooltip>
+                  <>
+                    <Tooltip label={copied ? "Copied" : "Copy LTI link"} position="left">
+                      <ActionIcon
+                        variant="subtle"
+                        color={copied ? "green" : "gray"}
+                        size={40}
+                        onClick={copy}
+                        aria-label="Copy LTI link"
+                      >
+                        <Icon name={copied ? "check" : "copy"} />
+                      </ActionIcon>
+                    </Tooltip>
+                    {/* The check mark and the tooltip are visual only. */}
+                    <VisuallyHidden role="status">{copied ? "LTI link copied" : ""}</VisuallyHidden>
+                  </>
                 )}
               </CopyButton>
             </Group>
