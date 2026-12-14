@@ -478,7 +478,7 @@ export const AssignmentEdit = ({
                 variant="subtle"
                 color="gray"
                 size={40}
-                aria-label="Preview as student"
+                aria-label="Preview as student (opens in a new tab)"
                 disabled={!selectedAssignment?.id}
                 onClick={() => {
                   if (!selectedAssignment?.id) return;

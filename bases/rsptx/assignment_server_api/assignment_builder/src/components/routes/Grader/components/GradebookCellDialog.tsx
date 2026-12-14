@@ -8,7 +8,8 @@ import {
   Loader,
   Modal,
   Table,
-  Text
+  Text,
+  VisuallyHidden
 } from "@mantine/core";
 import type {
   GradebookAssignment,
@@ -269,6 +270,7 @@ export const GradebookCellDialog: React.FC<GradebookCellDialogProps> = ({
             <Group gap={4}>
               <Icon name="external-link" size={14} />
               See {student.name}&apos;s answers
+              <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
             </Group>
           </Anchor>
           <Anchor

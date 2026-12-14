@@ -402,7 +402,7 @@ export const AssignmentList = ({
                 variant="subtle"
                 color="gray"
                 size={40}
-                aria-label={`Preview as student: ${row.original.name}`}
+                aria-label={`Preview as student: ${row.original.name} (opens in a new tab)`}
                 onClick={() => {
                   const { protocol, hostname } = window.location;
                   const previewUrl = `${protocol}//${hostname}/assignment/student/doAssignment?assignment_id=${row.original.id}`;

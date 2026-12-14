@@ -354,7 +354,7 @@ describe("AssignmentList", () => {
     const bravoRow = screen.getByRole("button", { name: "Bravo" }).closest("tr")!;
 
     for (const name of [
-      "Preview as student: Bravo",
+      "Preview as student: Bravo (opens in a new tab)",
       "Edit Bravo",
       "Duplicate Bravo",
       "Delete Bravo",
