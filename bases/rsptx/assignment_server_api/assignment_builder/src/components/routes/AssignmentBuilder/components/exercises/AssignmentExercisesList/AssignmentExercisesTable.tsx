@@ -4,6 +4,7 @@ import {
   TableSelectionOverlay,
   getRangeUpdateToastCopy
 } from "@components/ui/EditableTable/TableOverlay";
+import { reorderShownRows } from "@components/ui/EditableTable/reorderShownRows";
 import { ExerciseTypeTag } from "@components/ui/ExerciseTypeTag";
 import { Icon } from "@components/ui/Icon";
 import { notify } from "@components/ui/notify";
@@ -472,7 +473,14 @@ export const AssignmentExercisesTable = ({
         columns={columns}
         selection={selectedExercises}
         onSelectionChange={setSelectedExercises}
-        onReorder={reorderExercises}
+        onReorder={(shownIds) =>
+          reorderExercises(
+            reorderShownRows(
+              assignmentExercises.map((exercise) => exercise.id),
+              shownIds
+            )
+          )
+        }
         ariaLabel="Assignment exercises"
         getRowLabel={exerciseLabel}
         containerRef={setContainerEl}

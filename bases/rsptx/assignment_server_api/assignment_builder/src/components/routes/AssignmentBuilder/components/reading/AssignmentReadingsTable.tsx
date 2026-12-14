@@ -1,6 +1,7 @@
 import { EditableCellFactory } from "@components/ui/EditableTable/EditableCellFactory";
 import { EditableColumn, EditableDataTable } from "@components/ui/EditableTable/EditableDataTable";
 import { TableSelectionOverlay } from "@components/ui/EditableTable/TableOverlay";
+import { reorderShownRows } from "@components/ui/EditableTable/reorderShownRows";
 import { Icon } from "@components/ui/Icon";
 import { VisuallyHidden } from "@mantine/core";
 import { useReorderAssignmentExercisesMutation } from "@store/assignmentExercise/assignmentExercise.logic.api";
@@ -184,7 +185,14 @@ export const AssignmentReadingsTable = ({
         columns={columns}
         selection={selectedReadings}
         onSelectionChange={setSelectedReadings}
-        onReorder={reorderReadings}
+        onReorder={(shownIds) =>
+          reorderReadings(
+            reorderShownRows(
+              assignmentReadings.map((reading) => reading.id),
+              shownIds
+            )
+          )
+        }
         ariaLabel="Assignment readings"
         getRowLabel={(row) => row.name || row.title || `row ${row.id}`}
         containerRef={setContainerEl}

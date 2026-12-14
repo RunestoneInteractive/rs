@@ -1,9 +1,13 @@
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 
-import { renderWithMantine, screen } from "@/test/renderWithMantine";
+import { renderWithMantine, screen, waitFor } from "@/test/renderWithMantine";
+
+import { announce } from "../Announcer";
 
 import { EditableColumn, EditableDataTable } from "./EditableDataTable";
+
+vi.mock("../Announcer", () => ({ announce: vi.fn() }));
 
 interface Row {
   id: number;
@@ -210,5 +214,99 @@ describe("EditableDataTable", () => {
     expect(
       await screen.findByText("Move cancelled. Alpha stays at position 1 of 2.")
     ).toBeInTheDocument();
+  });
+
+  describe("the reorder handle's menu", () => {
+    const THREE_ROWS: Row[] = [...ROWS, { id: 3, name: "Charlie", points: 3 }];
+
+    const ReorderingTable = ({ onReorder }: { onReorder?: (ids: number[]) => void }) => {
+      const [rows, setRows] = useState(THREE_ROWS);
+
+      return (
+        <EditableDataTable
+          data={rows}
+          columns={COLUMNS}
+          selection={[]}
+          onSelectionChange={() => {}}
+          onReorder={(ids) => {
+            onReorder?.(ids);
+            setRows(ids.map((id) => THREE_ROWS.find((row) => row.id === id)!));
+          }}
+          emptyMessage="No rows"
+          getRowLabel={(row) => row.name}
+        />
+      );
+    };
+
+    const rowNames = () =>
+      Array.from(document.querySelectorAll("tbody tr[data-item-id]")).map((row) =>
+        row
+          .querySelector("[data-reorder-handle]")
+          ?.getAttribute("aria-label")
+          ?.replace("Reorder ", "")
+      );
+
+    beforeEach(() => {
+      vi.mocked(announce).mockClear();
+    });
+
+    it("opens with a click, so dragging is not the only way to move a row", async () => {
+      renderWithMantine(<ReorderingTable />);
+      await userEvent.click(screen.getByRole("button", { name: "Reorder Alpha" }));
+
+      expect(await screen.findByRole("menuitem", { name: "Move down" })).toBeEnabled();
+      expect(screen.getByRole("menuitem", { name: "Move to bottom" })).toBeEnabled();
+      expect(screen.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
+      expect(screen.getByRole("menuitem", { name: "Move to top" })).toBeDisabled();
+    });
+
+    it("opens with Enter, leaving Space to pick the row up", async () => {
+      renderWithMantine(<ReorderingTable />);
+      screen.getByRole("button", { name: "Reorder Charlie" }).focus();
+      await userEvent.keyboard("{Enter}");
+
+      expect(await screen.findByRole("menuitem", { name: "Move up" })).toBeEnabled();
+      expect(screen.getByRole("menuitem", { name: "Move down" })).toBeDisabled();
+      await waitFor(() => expect(screen.getByRole("menuitem", { name: "Move up" })).toHaveFocus());
+    });
+
+    it("puts focus on the first move that applies when it opens", async () => {
+      renderWithMantine(<ReorderingTable />);
+      screen.getByRole("button", { name: "Reorder Alpha" }).focus();
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() =>
+        expect(screen.getByRole("menuitem", { name: "Move down" })).toHaveFocus()
+      );
+    });
+
+    it("moves the row, announces where it went, and keeps focus on its handle", async () => {
+      const onReorder = vi.fn();
+
+      renderWithMantine(<ReorderingTable onReorder={onReorder} />);
+      await userEvent.click(screen.getByRole("button", { name: "Reorder Alpha" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "Move down" }));
+
+      expect(onReorder).toHaveBeenCalledWith([2, 1, 3]);
+      expect(rowNames()).toEqual(["Bravo", "Alpha", "Charlie"]);
+      await waitFor(() => expect(announce).toHaveBeenCalledWith("Alpha moved to position 2 of 3."));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Reorder Alpha" })).toHaveFocus()
+      );
+    });
+
+    it("moves the row to either end", async () => {
+      renderWithMantine(<ReorderingTable />);
+      await userEvent.click(screen.getByRole("button", { name: "Reorder Charlie" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "Move to top" }));
+
+      expect(rowNames()).toEqual(["Charlie", "Alpha", "Bravo"]);
+
+      await userEvent.click(screen.getByRole("button", { name: "Reorder Charlie" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: "Move to bottom" }));
+
+      expect(rowNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+      expect(announce).toHaveBeenLastCalledWith("Charlie moved to position 3 of 3.");
+    });
   });
 });
