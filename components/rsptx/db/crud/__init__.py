@@ -489,6 +489,7 @@ __all__ += [
     "fetch_courses_for_user",
     "fetch_current_instructors_for_course",
     "fetch_instructor_courses",
+    "fetch_recently_active_students",
     "is_course_instructor",
     "fetch_users_for_course",
     "update_course_settings",
