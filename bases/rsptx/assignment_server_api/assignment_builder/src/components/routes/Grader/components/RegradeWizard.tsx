@@ -1,4 +1,4 @@
-import { Button, Center, Checkbox, Loader, Modal, Stepper } from "@mantine/core";
+import { Button, Center, Checkbox, Loader, Modal, Stepper, VisuallyHidden } from "@mantine/core";
 import {
   GraderQuestionStats,
   RegradeReport,
@@ -7,10 +7,11 @@ import {
   useRegradePreviewMutation
 } from "@store/grader/grader.logic.api";
 import { ColumnDef } from "@tanstack/react-table";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { DataGrid } from "@/components/ui/DataGrid";
 import stepperStyles from "@/components/ui/WizardStepper.module.css";
+import { notify } from "@/components/ui/notify";
 
 import styles from "../Grader.module.css";
 import { isAutogradeable } from "../state/graderSelectors";
@@ -18,6 +19,22 @@ import { isAutogradeable } from "../state/graderSelectors";
 import { StudentMultiSelect } from "./StudentMultiSelect";
 
 type RegradeItem = RegradeReport["items"][number];
+
+const STEP_LABELS = ["Options", "Preview"];
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+// The dialog closes once the regrade runs, so a notification, which a screen
+// reader announces, says how it went.
+const reportRegrade = ({ changed, errors }: RegradeReport) => {
+  const changes = changed ? `${plural(changed, "grade")} changed` : "No grades changed";
+
+  if (errors) {
+    notify.error(`Regrade finished with ${plural(errors, "error")}. ${changes}.`);
+  } else {
+    notify.success(`Regrade finished. ${changes}.`);
+  }
+};
 
 interface RegradeWizardProps {
   visible: boolean;
@@ -58,6 +75,29 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
   const [preview, { isLoading: previewing }] = useRegradePreviewMutation();
   const [run, { isLoading: running }] = useRegradeMutation();
   const [report, setReport] = useState<RegradeReport | null>(null);
+
+  // Preview and Back each replace the button that was pressed, which would drop
+  // keyboard focus out of the dialog. The new step's opening line takes it, and
+  // tells a screen reader which step this is.
+  const stepIntroRef = useRef<HTMLParagraphElement>(null);
+  const stepChanged = useRef(false);
+
+  useEffect(() => {
+    if (!stepChanged.current) return;
+    stepChanged.current = false;
+    stepIntroRef.current?.focus();
+  }, [step]);
+
+  const goToStep = (next: number) => {
+    stepChanged.current = true;
+    setStep(next);
+  };
+
+  const stepAnnouncement = (
+    <VisuallyHidden>
+      Step {step} of {STEP_LABELS.length}: {STEP_LABELS[step - 1]}.{" "}
+    </VisuallyHidden>
+  );
 
   const selectedQuestions = useMemo(
     () => questions.filter((q) => selectedQuestionIds.includes(q.id)),
@@ -100,18 +140,27 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
   });
 
   const toPreview = async () => {
-    const res = await preview(buildRequest()).unwrap();
+    try {
+      const res = await preview(buildRequest()).unwrap();
 
-    setReport(res);
-    setStep(2);
+      setReport(res);
+      goToStep(2);
+    } catch {
+      notify.error("Couldn't preview the regrade. Try again.");
+    }
   };
 
   const doRun = async () => {
-    const res = await run(buildRequest()).unwrap();
+    try {
+      const res = await run(buildRequest()).unwrap();
 
-    setReport(res);
-    onComplete?.(res);
-    close();
+      setReport(res);
+      reportRegrade(res);
+      onComplete?.(res);
+      close();
+    } catch {
+      notify.error("Couldn't run the regrade. Try again.");
+    }
   };
 
   const hasGradeable = autogradeableIds.length > 0;
@@ -130,14 +179,29 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
       size="720px"
       centered
     >
-      <Stepper active={step - 1} mb="md" size="sm" className={stepperStyles.stepper}>
-        <Stepper.Step label="Options" />
-        <Stepper.Step label="Preview" />
+      {/* Its steps are buttons that do nothing, and only their styling says
+          which is current, so screen readers get the step from each step's
+          opening line instead. */}
+      <Stepper
+        active={step - 1}
+        mb="md"
+        size="sm"
+        className={stepperStyles.stepper}
+        aria-hidden="true"
+      >
+        {STEP_LABELS.map((label) => (
+          <Stepper.Step key={label} label={label} />
+        ))}
       </Stepper>
 
       {step === 1 && (
         <div className={styles.dialogStack}>
-          <p className={styles.dialogIntro}>
+          <p
+            ref={stepIntroRef}
+            tabIndex={-1}
+            className={`${styles.dialogIntro} ${styles.stepIntro}`}
+          >
+            {stepAnnouncement}
             {autogradeable.length} of {selectedQuestions.length} selected question
             {selectedQuestions.length === 1 ? "" : "s"} can be auto-graded.
           </p>
@@ -196,7 +260,14 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
 
       {step === 2 && (
         <div className={styles.dialogStack}>
-          <p className={styles.dialogIntro}>Preview only. Nothing has been saved yet.</p>
+          <p
+            ref={stepIntroRef}
+            tabIndex={-1}
+            className={`${styles.dialogIntro} ${styles.stepIntro}`}
+          >
+            {stepAnnouncement}
+            Preview only. Nothing has been saved yet.
+          </p>
           {previewing || !report ? (
             <Center p="xl">
               <Loader />
@@ -230,7 +301,7 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
         </Button>
         <div className={styles.dialogActions}>
           {step > 1 && (
-            <Button variant="outline" onClick={() => setStep((s) => s - 1)}>
+            <Button variant="outline" onClick={() => goToStep(step - 1)}>
               Back
             </Button>
           )}

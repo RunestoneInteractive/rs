@@ -58,8 +58,10 @@ test(
       await gotoApp(page, "/gradebook");
       await expect(page.getByRole("table", { name: "Gradebook" })).toBeVisible();
 
+      // The name starts with the score, which this test changes, so match the
+      // part after it.
       const cellButton = page.getByRole("button", {
-        name: `Show details for ${student.name} on ${assignmentName}`
+        name: `, ${student.name}, ${assignmentName}, `
       });
 
       await cellButton.scrollIntoViewIfNeeded();

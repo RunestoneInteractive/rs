@@ -12,11 +12,11 @@ describe("useGraderPrefs", () => {
   it("returns default prefs when localStorage is empty", () => {
     const { result } = renderHook(() => useGraderPrefs());
 
-    expect(result.current.prefs).toEqual({ autoAdvance: false });
+    expect(result.current.prefs).toEqual({ autoAdvance: false, singleKeyShortcuts: true });
   });
 
   it("reads persisted prefs from localStorage on mount", () => {
-    const saved: GraderPrefs = { autoAdvance: true };
+    const saved: GraderPrefs = { autoAdvance: true, singleKeyShortcuts: true };
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
 
@@ -30,7 +30,7 @@ describe("useGraderPrefs", () => {
 
     const { result } = renderHook(() => useGraderPrefs());
 
-    expect(result.current.prefs).toEqual({ autoAdvance: false });
+    expect(result.current.prefs).toEqual({ autoAdvance: false, singleKeyShortcuts: true });
   });
 
   it("falls back to defaults when localStorage contains invalid JSON", () => {
@@ -38,7 +38,7 @@ describe("useGraderPrefs", () => {
 
     const { result } = renderHook(() => useGraderPrefs());
 
-    expect(result.current.prefs).toEqual({ autoAdvance: false });
+    expect(result.current.prefs).toEqual({ autoAdvance: false, singleKeyShortcuts: true });
   });
 
   it("updatePrefs merges a partial patch into current prefs", () => {
@@ -60,7 +60,7 @@ describe("useGraderPrefs", () => {
 
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
 
-    expect(stored).toEqual({ autoAdvance: true });
+    expect(stored).toEqual({ autoAdvance: true, singleKeyShortcuts: true });
   });
 
   it("updatePrefs keeps unpatched fields intact", () => {
@@ -127,5 +127,18 @@ describe("useGraderPrefs", () => {
 
     expect(removeSpy).toHaveBeenCalledWith("storage", expect.any(Function));
     removeSpy.mockRestore();
+  });
+
+  it("tells every user of the prefs in this tab about a change", () => {
+    // The shortcuts dialog and the grading page each hold their own copy.
+    const dialog = renderHook(() => useGraderPrefs());
+    const page = renderHook(() => useGraderPrefs());
+
+    act(() => {
+      dialog.result.current.updatePrefs({ singleKeyShortcuts: false });
+    });
+
+    expect(page.result.current.prefs.singleKeyShortcuts).toBe(false);
+    expect(dialog.result.current.prefs.singleKeyShortcuts).toBe(false);
   });
 });

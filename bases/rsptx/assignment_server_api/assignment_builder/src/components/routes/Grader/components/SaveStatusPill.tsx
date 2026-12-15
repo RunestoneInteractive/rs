@@ -49,13 +49,20 @@ interface Props {
 
 export const SaveStatusPill: React.FC<Props> = ({ status, onRetry, errorMessage }) => {
   if (status === "idle") return null;
+  const isError = status === "error";
+
+  // Only a failure is announced. A successful save's toast says who was saved
+  // and offers Undo; announcing "Unsaved", "Saving…" and "Saved" on the way
+  // there only repeated it.
   return (
     <span
+      // A new element for the failure, so the alert is announced as it appears.
+      key={isError ? "error" : "progress"}
       className={`${styles.savePill} ${PILL_CLASS[status]}`}
-      role={status === "error" ? "alert" : "status"}
-      aria-live={status === "error" ? "assertive" : "polite"}
-      aria-atomic="true"
-      title={status === "error" ? errorMessage : undefined}
+      role={isError ? "alert" : undefined}
+      aria-live={isError ? "assertive" : undefined}
+      title={isError ? errorMessage : undefined}
+      data-testid="save-status"
     >
       {status === "saving" && <Loader size={12} />}
       {status === "saved" && <SavedCheckmark />}

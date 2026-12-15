@@ -50,6 +50,21 @@ describe("StudentListSidebar", () => {
     expect(screen.getByText("1 / 3")).toBeInTheDocument();
   });
 
+  it("reads the counter as a sentence and hides the slash form", () => {
+    renderSidebar();
+
+    expect(screen.getByText("1 / 3")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("1 of 3 students graded")).toBeInTheDocument();
+  });
+
+  it("names each status in the legend in words after its count", () => {
+    renderSidebar();
+
+    for (const words of ["1 graded", "1 pending", "1 no submission"]) {
+      expect(screen.getByText((_, el) => el?.textContent === words)).toBeInTheDocument();
+    }
+  });
+
   it("renders one row per student and falls back to the sid when no name is set", () => {
     renderSidebar();
 
@@ -58,6 +73,24 @@ describe("StudentListSidebar", () => {
     expect(options).toHaveLength(3);
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     expect(within(options[2]).getAllByText("s3").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("does not render or search an anonymous student's opaque token", async () => {
+    renderSidebar({
+      answers: [
+        makeAnswer({
+          sid: "opaque-token",
+          student_label: "Student abc12345",
+          anonymous: true
+        })
+      ]
+    });
+
+    expect(screen.getByText("Student abc12345")).toBeInTheDocument();
+    expect(screen.queryByText("opaque-token")).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Search students" }), "opaque-token");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
   it("filters the list by name and shows an empty note when nothing matches", async () => {
@@ -267,5 +300,13 @@ describe("StudentListSidebar", () => {
     expect(screen.getByLabelText("Graded")).toBeInTheDocument();
     expect(screen.getByLabelText("Pending")).toBeInTheDocument();
     expect(screen.getByLabelText("No submission")).toBeInTheDocument();
+  });
+
+  it("exposes each status dot as a named image", () => {
+    renderSidebar();
+
+    expect(screen.getByRole("img", { name: "Graded" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Pending" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "No submission" })).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ import { Slider } from "@mantine/core";
 import {
   GraderAnswerHistoryItem,
   GraderStudentAnswer,
+  useGetAnonymousGraderHistoryQuery,
   useGetGraderHistoryQuery
 } from "@store/grader/grader.logic.api";
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
@@ -25,6 +26,7 @@ interface Props {
   courseTimezone: string;
   htmlsrc?: string;
   student: GraderStudentAnswer;
+  anonymous?: boolean;
 }
 
 export interface SubmissionPaneHandle {
@@ -48,20 +50,33 @@ const correctChip = (
 };
 
 export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function SubmissionPane(
-  { assignmentId, questionId, questionName, questionType, courseTimezone, htmlsrc, student },
+  {
+    assignmentId,
+    questionId,
+    questionName,
+    questionType,
+    courseTimezone,
+    htmlsrc,
+    student,
+    anonymous = false
+  },
   ref
 ) {
   const { isDemo } = useGraderTourContext();
   const { data: historyData } = useGetGraderHistoryQuery(
     { assignmentId, questionId, sid: student.sid },
-    { skip: isDemo }
+    { skip: isDemo || anonymous }
+  );
+  const { data: anonymousHistoryData } = useGetAnonymousGraderHistoryQuery(
+    { assignmentId, questionId, studentToken: student.sid },
+    { skip: isDemo || !anonymous }
   );
 
   // TODO(eslint): Stabilize history without changing demo or query update behavior.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const history: GraderAnswerHistoryItem[] = isDemo
     ? getDemoHistoryFor(student.sid).history
-    : (historyData?.history ?? []);
+    : ((anonymous ? anonymousHistoryData : historyData)?.history ?? []);
 
   const [activeAttempt, setActiveAttempt] = useState<number>(-1);
 
@@ -136,13 +151,15 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
         </div>
         {totalAttempts > 1 && (
           <Slider
-            value={activeAttempt}
-            onChange={setActiveAttempt}
-            min={0}
-            max={totalAttempts - 1}
+            // The value is the attempt number, so the slider reads and shows
+            // the same number as the label above it.
+            value={activeAttempt + 1}
+            onChange={(attempt) => setActiveAttempt(attempt - 1)}
+            min={1}
+            max={totalAttempts}
             step={1}
             className={styles.attemptSlider}
-            thumbLabel={`Attempt ${activeAttempt + 1} of ${totalAttempts}`}
+            thumbLabel="Attempt"
           />
         )}
       </div>
@@ -182,6 +199,7 @@ export const SubmissionPane = forwardRef<SubmissionPaneHandle, Props>(function S
                   type="button"
                   key={h.id}
                   className={`${styles.historyItem} ${active ? styles.active : ""}`}
+                  aria-current={active ? "true" : undefined}
                   onClick={() => setActiveAttempt(idx)}
                   title={timestamp || ""}
                 >

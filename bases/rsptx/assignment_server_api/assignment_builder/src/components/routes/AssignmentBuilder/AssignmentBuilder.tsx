@@ -187,7 +187,8 @@ export const AssignmentBuilder = () => {
       visible_on: formValues.visible_on || null,
       hidden_on: formValues.hidden_on || null,
       released: true,
-      enforce_due: formValues.enforce_due || false
+      enforce_due: formValues.enforce_due || false,
+      blind_grading: false
     };
     const response = await createAssignment(payload)
       .unwrap()

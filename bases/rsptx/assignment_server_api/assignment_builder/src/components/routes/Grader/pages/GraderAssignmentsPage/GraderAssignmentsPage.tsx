@@ -1,10 +1,10 @@
 import { Center, Loader } from "@mantine/core";
-import { useGetAssignmentsQuery } from "@store/assignment/assignment.logic.api";
+import { useGetScopedGraderAssignmentsQuery } from "@store/grader/grader.logic.api";
 import { ColumnDef, FilterFn } from "@tanstack/react-table";
 import React, { useMemo, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { DataGrid } from "@/components/ui/DataGrid";
 import { Icon } from "@/components/ui/Icon";
@@ -65,7 +65,9 @@ const matchesDateRange = (
   return true;
 };
 
-type Assignment = NonNullable<ReturnType<typeof useGetAssignmentsQuery>["data"]>[number];
+type Assignment = NonNullable<
+  ReturnType<typeof useGetScopedGraderAssignmentsQuery>["data"]
+>["assignments"][number];
 type AssignmentRow = Assignment & { duedateDate: Date | null; duedateDisplay: string };
 
 const numericEquals: FilterFn<AssignmentRow> = (row, columnId, value) => {
@@ -75,9 +77,9 @@ const numericEquals: FilterFn<AssignmentRow> = (row, columnId, value) => {
 
 export const GraderAssignmentsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { data: realAssignments, isLoading } = useGetAssignmentsQuery();
+  const { data: scopedAssignments, isLoading } = useGetScopedGraderAssignmentsQuery();
   const { isDemo } = useGraderTourContext();
-  const assignments = isDemo ? DEMO_ASSIGNMENTS : realAssignments;
+  const assignments = isDemo ? DEMO_ASSIGNMENTS : scopedAssignments?.assignments;
 
   const [viewMode, setViewMode] = useViewModeStorage<GraderViewMode>(
     VIEW_MODE_STORAGE_KEY,
@@ -104,7 +106,11 @@ export const GraderAssignmentsPage: React.FC = () => {
         cell: ({ row }) => (
           <div className={styles.iconText}>
             <Icon name="file-edit" className={styles.metaIcon} />
-            {row.original.name}
+            {/* The row is clickable too, but only a link reaches keyboard and
+                screen reader users. */}
+            <Link to={`/grader/${row.original.id}`} className={styles.rowLink}>
+              {row.original.name}
+            </Link>
           </div>
         )
       },
@@ -142,12 +148,14 @@ export const GraderAssignmentsPage: React.FC = () => {
                   setDateRange(!from && !to ? null : [from, to]);
                 }}
                 isClearable
+                ariaLabelClose="Clear due date filter"
                 dateFormat="MMM d, yyyy"
                 placeholderText="Pick range"
                 customInput={<input aria-label="Filter by Due date" />}
                 className={styles.dateFilterInput}
                 wrapperClassName={styles.dateFilterWrapper}
                 popperClassName={styles.dateFilterPopper}
+                calendarClassName={styles.dateFilterCalendar}
                 portalId="root"
               />
             )
@@ -210,7 +218,11 @@ export const GraderAssignmentsPage: React.FC = () => {
       <div className={styles.emptyState}>
         <Icon name="inbox" size={30} className={styles.emptyStateIcon} />
         <h3>No assignments yet</h3>
-        <p>Create an assignment in the Assignment Builder to start grading.</p>
+        <p>
+          {scopedAssignments?.role === "delegated_grader"
+            ? "No blind-grading assignments are available."
+            : "Create an assignment in the Assignment Builder to start grading."}
+        </p>
       </div>
     );
   }
@@ -268,10 +280,12 @@ export const GraderAssignmentsPage: React.FC = () => {
   return (
     <>
       {viewToggle}
+      {/* The page around this grid is already the "Assignments" region; a
+          second region of the same name could not be told apart from it. */}
       <section
         className={styles.grid}
         data-tour="grader-assignment-picker"
-        aria-label="Assignments"
+        aria-label="Assignment list"
       >
         {assignments.map((a, idx) => (
           <button
@@ -287,7 +301,14 @@ export const GraderAssignmentsPage: React.FC = () => {
             {a.description && <div className={styles.cardDescription}>{a.description}</div>}
             <div className={styles.metaRow}>
               <span>
-                <Icon name="calendar" size={14} /> <strong>{formatDate(a.duedate)}</strong>
+                <Icon name="calendar" size={14} />{" "}
+                {a.duedate ? (
+                  <>
+                    Due <strong>{formatDate(a.duedate)}</strong>
+                  </>
+                ) : (
+                  <strong>{formatDate(a.duedate)}</strong>
+                )}
               </span>
               <span>
                 <Icon name="star" size={14} /> <strong>{a.points ?? 0}</strong> pts

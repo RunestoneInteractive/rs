@@ -22,6 +22,11 @@ export interface GraderHotkeyHandlers {
 
 interface Options {
   enabled?: boolean;
+  /**
+   * False turns off the shortcuts that are a single character (the letters and
+   * "?"), as WCAG 2.1.4 requires be possible. The arrow keys keep working.
+   */
+  singleKeyShortcuts?: boolean;
 }
 
 const INTERACTIVE_SELECTOR = [
@@ -52,7 +57,7 @@ const isInteractiveTarget = (target: EventTarget | null): boolean =>
 
 export const useGraderHotkeys = (
   handlers: GraderHotkeyHandlers,
-  { enabled = true }: Options = {}
+  { enabled = true, singleKeyShortcuts = true }: Options = {}
 ) => {
   useEffect(() => {
     if (!enabled) return;
@@ -60,6 +65,9 @@ export const useGraderHotkeys = (
     const isMod = (e: KeyboardEvent) => (platform === "mac" ? e.metaKey : e.ctrlKey);
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // A printable key has a one-character name; "ArrowDown" and the like do not.
+      if (!singleKeyShortcuts && e.key.length === 1) return;
+
       if (e.key === "?" && !isMod(e)) {
         if (!isInteractiveTarget(e.target)) {
           e.preventDefault();
@@ -113,5 +121,5 @@ export const useGraderHotkeys = (
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [enabled, handlers]);
+  }, [enabled, handlers, singleKeyShortcuts]);
 };

@@ -66,7 +66,10 @@ export const StudentListSidebar: React.FC<Props> = ({
       if (hideFullCredit && a.score != null && a.score >= a.max_points) return false;
       if (hideUnanswered && a.attempts === 0) return false;
       if (!q) return true;
-      return studentDisplayName(a).toLowerCase().includes(q) || a.sid.toLowerCase().includes(q);
+      return (
+        studentDisplayName(a).toLowerCase().includes(q) ||
+        (!a.anonymous && a.sid.toLowerCase().includes(q))
+      );
     });
   }, [answers, filter, hideFullCredit, hideUnanswered]);
 
@@ -123,7 +126,12 @@ export const StudentListSidebar: React.FC<Props> = ({
         <div className={styles.headerRow}>
           <strong>Students</strong>
           <span className={styles.counter}>
-            {progress.graded + progress.autograded} / {progress.total}
+            <span aria-hidden="true">
+              {progress.graded + progress.autograded} / {progress.total}
+            </span>
+            <VisuallyHidden>
+              {progress.graded + progress.autograded} of {progress.total} students graded
+            </VisuallyHidden>
           </span>
         </div>
         {assignmentDueDate && (
@@ -253,8 +261,8 @@ export const StudentListSidebar: React.FC<Props> = ({
                   )}
                 </div>
                 <div className={styles.itemMeta}>
-                  <span className={styles.itemSid}>{a.sid}</span>
-                  <span>·</span>
+                  {!a.anonymous && <span className={styles.itemSid}>{a.sid}</span>}
+                  {!a.anonymous && <span>·</span>}
                   <span>{a.score != null ? `${a.score}/${a.max_points}` : "—"}</span>
                 </div>
               </div>
@@ -284,6 +292,8 @@ const getLateWorkTitle = (student: LateStudent, timeZone: string): string => {
 
 const StatusDot: React.FC<{ status: StudentGradingStatus }> = ({ status }) => (
   <span
+    // A plain span may not carry a name of its own; an image may.
+    role="img"
     className={styles.dot}
     style={{ color: statusColor[status] }}
     aria-label={statusLabel[status]}
@@ -295,12 +305,15 @@ const StatusDot: React.FC<{ status: StudentGradingStatus }> = ({ status }) => (
 
 const Legend: React.FC<{ status: StudentGradingStatus; count: number }> = ({ status, count }) => {
   if (count === 0) return null;
+  // The icon names the status only in a tooltip, so a screen reader gets the
+  // status in words after the count.
   return (
     <span className={styles.legend} title={statusLabel[status]}>
       <span className={styles.legendIcon} style={{ color: statusColor[status] }}>
         <Icon name={statusIcon[status]} size={13} />
       </span>
       <span className="numeric">{count}</span>
+      <VisuallyHidden> {statusLabel[status].toLowerCase()}</VisuallyHidden>
     </span>
   );
 };

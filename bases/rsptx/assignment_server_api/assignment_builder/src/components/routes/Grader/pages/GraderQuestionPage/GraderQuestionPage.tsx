@@ -2,9 +2,14 @@ import { Button, Center, Loader } from "@mantine/core";
 import {
   GraderStudentAnswer,
   LateStudent,
+  identifyAnonymousGraderAnswers,
+  useGetAnonymousGraderAnswersQuery,
   useGetGraderAnswersQuery,
   useGetGraderQuestionsQuery,
   useGetLateStudentsQuery,
+  useGetScopedGraderAssignmentsQuery,
+  useGetScopedGraderQuestionsQuery,
+  useSaveAnonymousGradeMutation,
   useSaveGradeMutation
 } from "@store/grader/grader.logic.api";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +31,12 @@ import { useGraderHotkeys } from "../../hooks/useGraderHotkeys";
 import { useGraderPrefs } from "../../hooks/useGraderPrefs";
 import { usePlatform } from "../../hooks/usePlatform";
 import { useStudentNavigation } from "../../hooks/useStudentNavigation";
+import {
+  maskStudentIdentities,
+  presentationStudentKey,
+  resolvePresentationStudentKey,
+  useGraderPrivacy
+} from "../../privacy/GraderPrivacyContext";
 import { studentDisplayName } from "../../state/graderSelectors";
 import { useGraderTourContext } from "../../tour/GraderTourContext";
 import { getDemoAnswersFor, getDemoQuestionsFor } from "../../tour/graderDemoData";
@@ -38,21 +49,56 @@ export const GraderQuestionPage: React.FC = () => {
   const location = useLocation();
   const platform = usePlatform();
 
-  const { isDemo, demoSelected, setDemoSelected } = useGraderTourContext();
+  const { isDemo, demoSelected } = useGraderTourContext();
+  const { hideStudentIdentities } = useGraderPrivacy();
+  const { data: scopedAssignments, isLoading: isRoleLoading } = useGetScopedGraderAssignmentsQuery(
+    undefined,
+    {
+      skip: isDemo
+    }
+  );
+  const anonymous = scopedAssignments?.role === "delegated_grader";
 
-  const { data: qRealData, error: questionsError } = useGetGraderQuestionsQuery(aid, {
-    skip: !aid || isDemo
-  });
+  const { data: qInstructorData, error: instructorQuestionsError } = useGetGraderQuestionsQuery(
+    aid,
+    {
+      skip: !aid || isDemo || scopedAssignments?.role !== "instructor"
+    }
+  );
+  const { data: qAnonymousData, error: anonymousQuestionsError } = useGetScopedGraderQuestionsQuery(
+    aid,
+    {
+      skip: !aid || isDemo || !anonymous
+    }
+  );
   const {
-    data: realData,
-    error: answersError,
-    isLoading
+    data: instructorAnswersData,
+    error: instructorAnswersError,
+    isLoading: isInstructorLoading
   } = useGetGraderAnswersQuery(
     { assignmentId: aid, questionId: qid },
-    { skip: !aid || !qid || isDemo }
+    {
+      skip: !aid || !qid || isDemo || scopedAssignments?.role !== "instructor"
+    }
   );
+  const {
+    data: anonymousAnswersData,
+    error: anonymousAnswersError,
+    isLoading: isAnonymousLoading
+  } = useGetAnonymousGraderAnswersQuery(
+    { assignmentId: aid, questionId: qid },
+    { skip: !aid || !qid || isDemo || !anonymous }
+  );
+  const qRealData = anonymous ? qAnonymousData : qInstructorData;
+  const questionsError = anonymous ? anonymousQuestionsError : instructorQuestionsError;
+  const realData = anonymous
+    ? identifyAnonymousGraderAnswers(anonymousAnswersData)
+    : instructorAnswersData;
+  const answersError = anonymous ? anonymousAnswersError : instructorAnswersError;
+  const isLoading =
+    (!isDemo && isRoleLoading) || (anonymous ? isAnonymousLoading : isInstructorLoading);
   const { data: lateStudentsData } = useGetLateStudentsQuery(aid, {
-    skip: !aid || isDemo
+    skip: !aid || isDemo || scopedAssignments?.role !== "instructor"
   });
   const data = isDemo ? (getDemoAnswersFor(aid, qid) ?? undefined) : realData;
   const qData = isDemo ? (getDemoQuestionsFor(aid) ?? undefined) : qRealData;
@@ -75,8 +121,22 @@ export const GraderQuestionPage: React.FC = () => {
 
   // TODO(eslint): Stabilize the fallback collection without changing loading behavior.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const answers: ReadonlyArray<GraderStudentAnswer> = data?.answers ?? [];
-  const activeSid = isDemo ? demoSelected?.sid : sid;
+  const rawAnswers: ReadonlyArray<GraderStudentAnswer> = data?.answers ?? [];
+  const presentationMode = hideStudentIdentities && scopedAssignments?.role === "instructor";
+  const answers = useMemo(
+    () => (presentationMode ? maskStudentIdentities(rawAnswers) : rawAnswers),
+    [presentationMode, rawAnswers]
+  );
+  const activeSid = isDemo
+    ? demoSelected?.sid
+    : presentationMode || (sid != null && !rawAnswers.some((answer) => answer.sid === sid))
+      ? resolvePresentationStudentKey(rawAnswers, sid)
+      : sid;
+  const routeSid = useCallback(
+    (studentSid: string) =>
+      presentationMode ? presentationStudentKey(rawAnswers, studentSid) : studentSid,
+    [presentationMode, rawAnswers]
+  );
 
   const [dirtySids, setDirtySids] = useState<Set<string>>(new Set());
 
@@ -84,8 +144,21 @@ export const GraderQuestionPage: React.FC = () => {
     answers,
     question: questionMeta,
     dirtySids,
-    questions: qData?.questions
+    questions: qData?.questions,
+    activeSid,
+    routeSid
   });
+
+  useEffect(() => {
+    if (isDemo || !sid || !activeSid) return;
+    const expectedRouteSid = routeSid(activeSid);
+
+    if (expectedRouteSid !== sid) {
+      navigate(`/grader/${aid}/questions/${qid}/students/${encodeURIComponent(expectedRouteSid)}`, {
+        replace: true
+      });
+    }
+  }, [activeSid, aid, isDemo, navigate, qid, routeSid, sid]);
 
   useEffect(() => {
     if (isDemo) return;
@@ -104,18 +177,24 @@ export const GraderQuestionPage: React.FC = () => {
     }
     if (targetSid) {
       navigate(
-        `/grader/${aid}/questions/${qid}/students/${encodeURIComponent(targetSid)}`,
+        `/grader/${aid}/questions/${qid}/students/${encodeURIComponent(routeSid(targetSid))}`,
 
         { replace: true, state: null }
       );
     }
-  }, [isDemo, sid, data, nav.firstUngraded, answers, aid, qid, navigate, location.state]);
+  }, [isDemo, sid, data, nav.firstUngraded, answers, aid, qid, navigate, location.state, routeSid]);
 
   const student = nav.current;
 
   const { prefs, updatePrefs } = useGraderPrefs();
   const notifIdRef = useRef<string | null>(null);
+  const gradePanelRef = useRef<GradePanelHandle>(null);
+  // The latest save. The grade panel offers to undo it while its student is
+  // on screen, beside the fields, where a keyboard user already is; the
+  // toast offers it until the next save.
+  const [undoableSave, setUndoableSave] = useState<AutoSavedInfo | null>(null);
   const [revertGrade] = useSaveGradeMutation();
+  const [revertAnonymousGrade] = useSaveAnonymousGradeMutation();
 
   const advanceTimerRef = useRef<number | null>(null);
   const cancelPendingAdvance = useCallback(() => {
@@ -151,44 +230,59 @@ export const GraderQuestionPage: React.FC = () => {
   const undoSave = useCallback(
     async (info: AutoSavedInfo) => {
       cancelPendingAdvance();
+      setUndoableSave(null);
       if (notifIdRef.current) {
         notify.hide(notifIdRef.current);
         notifIdRef.current = null;
       }
       try {
         if (!isDemo) {
-          await revertGrade({
-            sid: info.sid,
-            div_id: info.questionName,
-            score: info.previous.score,
-            comment: info.previous.comment,
-            questionId: info.questionId,
-            assignmentId: aid
-          }).unwrap();
+          if (anonymous) {
+            await revertAnonymousGrade({
+              studentToken: info.sid,
+              score: info.previous.score,
+              comment: info.previous.comment,
+              questionId: info.questionId,
+              assignmentId: aid
+            }).unwrap();
+          } else {
+            await revertGrade({
+              sid: info.sid,
+              div_id: info.questionName,
+              score: info.previous.score,
+              comment: info.previous.comment,
+              questionId: info.questionId,
+              assignmentId: aid
+            }).unwrap();
+          }
         }
       } catch {}
 
       navRef.current.goTo(info.sid);
 
       autoSaveRef.current?.revertTo(info.previous);
+      // The Undo just pressed is gone. The points field, now showing the
+      // restored score, takes focus rather than the top of the page.
+      gradePanelRef.current?.focusGrade();
     },
-    [cancelPendingAdvance, isDemo, revertGrade, aid]
+    [anonymous, cancelPendingAdvance, isDemo, revertAnonymousGrade, revertGrade, aid]
   );
 
   const handleSaved = useCallback(
     (info: AutoSavedInfo) => {
       const row = answersRef.current.find((a) => a.sid === info.sid);
-      const displayName =
-        row && (row.first_name || row.last_name)
-          ? `${row.first_name ?? ""} ${row.last_name ?? ""}`.trim()
-          : info.sid;
+      const displayName = row ? studentDisplayName(row) : anonymous ? "Student" : info.sid;
 
+      setUndoableSave(info);
       if (notifIdRef.current) {
         notify.hide(notifIdRef.current);
       }
       notifIdRef.current = notify.success({
         icon: <Icon name="check-circle" className={styles.toastIcon} />,
-        autoClose: 5000,
+        // Stays until the next save replaces it or the grader closes it. An
+        // Undo that vanished after a few seconds was out of reach of anyone
+        // who couldn't get to it in time (WCAG 2.2.1).
+        autoClose: false,
         onClose: () => {
           notifIdRef.current = null;
         },
@@ -222,13 +316,31 @@ export const GraderQuestionPage: React.FC = () => {
         }, 650);
       }
     },
-    [cancelPendingAdvance, undoSave]
+    [anonymous, cancelPendingAdvance, undoSave]
   );
 
   useEffect(() => () => cancelPendingAdvance(), [cancelPendingAdvance, qid]);
 
+  // The panel's Undo belongs to the student whose grade it saved.
+  useEffect(() => {
+    setUndoableSave(null);
+  }, [activeSid, qid]);
+
+  // The toast's Undo restores a grade on this question, so it goes when the
+  // grader leaves the question.
+  useEffect(
+    () => () => {
+      if (notifIdRef.current) {
+        notify.hide(notifIdRef.current);
+        notifIdRef.current = null;
+      }
+    },
+    [qid]
+  );
+
   const autoSave = useAutoSaveGrade({
     sid: student?.sid,
+    anonymous,
     assignmentId: aid,
     questionId: qid,
     questionName: data?.question.name ?? "",
@@ -273,40 +385,36 @@ export const GraderQuestionPage: React.FC = () => {
   const [hideUnanswered, setHideUnanswered] = useState(false);
   const [showRegrade, setShowRegrade] = useState(false);
   const [showExtraTime, setShowExtraTime] = useState(false);
-  const gradePanelRef = useRef<GradePanelHandle>(null);
   const submissionRef = useRef<SubmissionPaneHandle>(null);
 
-  useGraderHotkeys({
-    next: async () => {
-      cancelPendingAdvance();
-      await autoSave.flush();
-      nav.next();
+  useGraderHotkeys(
+    {
+      next: async () => {
+        cancelPendingAdvance();
+        await autoSave.flush();
+        nav.next();
+      },
+      prev: async () => {
+        cancelPendingAdvance();
+        await autoSave.flush();
+        nav.prev();
+      },
+      nextAttempt: () => submissionRef.current?.nextAttempt(),
+      prevAttempt: () => submissionRef.current?.prevAttempt(),
+      focusGrade: () => gradePanelRef.current?.focusGrade(),
+      focusComment: () => gradePanelRef.current?.focusComment(),
+      toggleHideFullCredit: () => setHideFullCredit((v) => !v),
+      openHelp: () => setHelp(true)
     },
-    prev: async () => {
-      cancelPendingAdvance();
-      await autoSave.flush();
-      nav.prev();
-    },
-    nextAttempt: () => submissionRef.current?.nextAttempt(),
-    prevAttempt: () => submissionRef.current?.prevAttempt(),
-    focusGrade: () => gradePanelRef.current?.focusGrade(),
-    focusComment: () => gradePanelRef.current?.focusComment(),
-    toggleHideFullCredit: () => setHideFullCredit((v) => !v),
-    openHelp: () => setHelp(true)
-  });
+    { singleKeyShortcuts: prefs.singleKeyShortcuts }
+  );
 
   const selectSid = async (nextSid: string) => {
     if (nextSid === activeSid) return;
     cancelPendingAdvance();
 
     await autoSave.flush();
-    if (isDemo) {
-      const row = answers.find((a) => a.sid === nextSid);
-
-      setDemoSelected(row ?? null);
-    } else {
-      navigate(`/grader/${aid}/questions/${qid}/students/${encodeURIComponent(nextSid)}`);
-    }
+    nav.goTo(nextSid);
   };
 
   const positionLabel = useMemo(() => {
@@ -336,7 +444,7 @@ export const GraderQuestionPage: React.FC = () => {
 
   return (
     <>
-      {!isDemo && (
+      {!isDemo && !anonymous && !presentationMode && (
         <div className={styles.splitActions}>
           <Button
             leftSection={<Icon name="refresh" size={14} />}
@@ -356,7 +464,7 @@ export const GraderQuestionPage: React.FC = () => {
           </Button>
         </div>
       )}
-      {qData?.questions && (
+      {!anonymous && !presentationMode && qData?.questions && (
         <RegradeWizard
           visible={showRegrade}
           onHide={() => setShowRegrade(false)}
@@ -365,12 +473,14 @@ export const GraderQuestionPage: React.FC = () => {
           selectedQuestionIds={[qid]}
         />
       )}
-      <DeadlineExceptionDialog
-        visible={showExtraTime}
-        onHide={() => setShowExtraTime(false)}
-        assignmentId={aid}
-        presetSids={activeSid ? [activeSid] : []}
-      />
+      {!anonymous && !presentationMode && (
+        <DeadlineExceptionDialog
+          visible={showExtraTime}
+          onHide={() => setShowExtraTime(false)}
+          assignmentId={aid}
+          presetSids={activeSid ? [activeSid] : []}
+        />
+      )}
       <div className={styles.splitPane} data-tour="grader-split-pane">
         <StudentListSidebar
           answers={answers}
@@ -409,6 +519,7 @@ export const GraderQuestionPage: React.FC = () => {
                 hasPrev={nav.hasPrev}
                 hasNext={nav.hasNext}
                 positionLabel={positionLabel}
+                singleKeyShortcuts={prefs.singleKeyShortcuts}
                 onScoreChange={() => {}}
                 onCommentChange={() => {}}
                 onScoreBlur={() => {}}
@@ -446,6 +557,7 @@ export const GraderQuestionPage: React.FC = () => {
                     student.selected_htmlsrc || data.question.htmlsrc || questionMeta?.htmlsrc
                   }
                   student={student}
+                  anonymous={anonymous}
                 />
               )}
               <GradePanel
@@ -459,6 +571,14 @@ export const GraderQuestionPage: React.FC = () => {
                 hasPrev={nav.hasPrev}
                 hasNext={nav.hasNext}
                 positionLabel={positionLabel}
+                singleKeyShortcuts={prefs.singleKeyShortcuts}
+                onUndo={
+                  // Not while an edit is pending: undoing the save before it
+                  // would discard that edit.
+                  undoableSave?.sid === student.sid && !autoSave.isDirty
+                    ? () => undoSave(undoableSave)
+                    : undefined
+                }
                 onScoreChange={autoSave.setScore}
                 onCommentChange={autoSave.setComment}
                 onScoreBlur={autoSave.flush}

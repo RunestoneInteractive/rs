@@ -146,7 +146,7 @@ const gradeInSplitView = async (
   await expect(scoreInput).toBeVisible();
   await scoreInput.fill(String(score));
 
-  const pill = page.getByRole("status").filter({ hasText: /^(Unsaved|Saving…|Saved)$/ });
+  const pill = page.getByTestId("save-status");
 
   await expect(pill).toHaveText(/Saved/, { timeout: 10_000 });
 };
@@ -217,7 +217,7 @@ test(
       await page.waitForURL(new RegExp(`/grader/${assignmentId}$`));
 
       const releaseInitial = await fetchReleased(page.request, assignmentId);
-      const toggle = page.getByRole("switch", { name: "Release grades to students" });
+      const toggle = page.getByRole("switch", { name: "Grades released" });
       const toggleControl = toggle.locator(
         "xpath=ancestor::*[contains(@class,'mantine-Switch-root')][1]"
       );

@@ -64,55 +64,22 @@ describe("DataGrid", () => {
     expect(onRowClick).toHaveBeenCalledWith(ROWS[1]);
   });
 
-  it("makes clickable rows keyboard accessible", () => {
-    const onRowClick = vi.fn();
+  it("leaves clickable rows out of the Tab order", () => {
+    renderGrid({ onRowClick: vi.fn() });
 
-    renderGrid({ onRowClick });
-    const row = screen.getByText("Bravo").closest("tr");
-    const rows = screen.getAllByRole("row").slice(1);
-
-    expect(rows[0]).toHaveAttribute("tabindex", "0");
-    expect(rows[1]).toHaveAttribute("tabindex", "-1");
-    fireEvent.keyDown(row!, { key: "Enter" });
-    fireEvent.keyDown(row!, { key: " " });
-    expect(onRowClick).toHaveBeenNthCalledWith(1, ROWS[1]);
-    expect(onRowClick).toHaveBeenNthCalledWith(2, ROWS[1]);
+    for (const row of screen.getAllByRole("row")) {
+      expect(row).not.toHaveAttribute("tabindex");
+    }
   });
 
-  it("places the first clickable row in the sequential Tab order", async () => {
-    renderGrid({
-      onRowClick: vi.fn(),
-      columns: COLUMNS.map((column) => ({ ...column, enableSorting: false }))
-    });
-    const firstRow = screen.getByText("Alpha").closest("tr");
-
-    await userEvent.tab();
-
-    expect(firstRow).toHaveFocus();
-  });
-
-  it("moves through clickable rows with arrow, Home, and End keys", () => {
-    const onRowClick = vi.fn();
-
-    renderGrid({ onRowClick });
-    const rows = screen.getAllByRole("row").slice(1);
-
-    act(() => rows[0].focus());
-    fireEvent.keyDown(rows[0], { key: "ArrowDown" });
-    expect(rows[1]).toHaveFocus();
-
-    fireEvent.keyDown(rows[1], { key: "End" });
-    expect(rows[2]).toHaveFocus();
-
-    fireEvent.keyDown(rows[2], { key: "Home" });
-    expect(rows[0]).toHaveFocus();
-    expect(onRowClick).not.toHaveBeenCalled();
-  });
-
-  it("does not activate a clickable row from a nested control keypress", () => {
+  it("leaves a click on a control inside the row to that control", () => {
     const onRowClick = vi.fn();
     const columns: ColumnDef<Row, unknown>[] = [
-      { accessorKey: "name", header: "Name" },
+      {
+        accessorKey: "name",
+        header: "Name",
+        cell: ({ row }) => <a href="#x">{row.original.name}</a>
+      },
       {
         id: "action",
         header: "Action",
@@ -121,11 +88,12 @@ describe("DataGrid", () => {
     ];
 
     renderGrid({ onRowClick, columns });
-    fireEvent.keyDown(screen.getAllByRole("button", { name: "Nested action" })[0], {
-      key: "Enter"
-    });
-
+    fireEvent.click(screen.getByRole("link", { name: "Bravo" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Nested action" })[0]);
     expect(onRowClick).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: "Bravo" }).closest("td")!);
+    expect(onRowClick).toHaveBeenCalledWith(ROWS[1]);
   });
 
   it("orders rows by initialSorting before user interaction", () => {

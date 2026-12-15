@@ -1,8 +1,12 @@
-import { Button, Center, Checkbox, Loader, Tooltip } from "@mantine/core";
-import { useGetGraderQuestionsQuery } from "@store/grader/grader.logic.api";
+import { Button, Center, Checkbox, Loader, Tooltip, VisuallyHidden } from "@mantine/core";
+import {
+  useGetGraderQuestionsQuery,
+  useGetScopedGraderAssignmentsQuery,
+  useGetScopedGraderQuestionsQuery
+} from "@store/grader/grader.logic.api";
 import { ColumnDef, FilterFn } from "@tanstack/react-table";
-import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { DataGrid } from "@/components/ui/DataGrid";
 import { Icon } from "@/components/ui/Icon";
@@ -113,14 +117,33 @@ export const GraderQuestionsPage: React.FC = () => {
   const id = Number(assignmentId);
   const navigate = useNavigate();
   const { isDemo } = useGraderTourContext();
+  const { data: scopedAssignments, isLoading: isRoleLoading } = useGetScopedGraderAssignmentsQuery(
+    undefined,
+    {
+      skip: isDemo
+    }
+  );
+  const anonymous = scopedAssignments?.role === "delegated_grader";
   const {
-    data: realData,
-    error,
-    isLoading
+    data: instructorData,
+    error: instructorError,
+    isLoading: isInstructorLoading
   } = useGetGraderQuestionsQuery(id, {
-    skip: !id || isDemo,
+    skip: !id || isDemo || scopedAssignments?.role !== "instructor",
     refetchOnMountOrArgChange: true
   });
+  const {
+    data: anonymousData,
+    error: anonymousError,
+    isLoading: isAnonymousLoading
+  } = useGetScopedGraderQuestionsQuery(id, {
+    skip: !id || isDemo || !anonymous,
+    refetchOnMountOrArgChange: true
+  });
+  const realData = anonymous ? anonymousData : instructorData;
+  const error = anonymous ? anonymousError : instructorError;
+  const isQuestionsLoading =
+    (!isDemo && isRoleLoading) || (anonymous ? isAnonymousLoading : isInstructorLoading);
   const data = isDemo ? (getDemoQuestionsFor(id) ?? undefined) : realData;
 
   useEffect(() => {
@@ -156,6 +179,26 @@ export const GraderQuestionsPage: React.FC = () => {
   );
   const hasSelection = selectedQuestionIds.length > 0;
 
+  // "Select all" disables itself and "Clear" disappears once used, which would
+  // drop keyboard focus to the page; each hands focus to the control that
+  // undoes it.
+  const selectAllButtonRef = useRef<HTMLButtonElement>(null);
+  const selectAllCheckboxRef = useRef<HTMLInputElement>(null);
+  const clearSelectionRef = useRef<HTMLButtonElement>(null);
+  const focusAfterSelection = useRef<"clear" | "select-all" | null>(null);
+
+  useEffect(() => {
+    const target = focusAfterSelection.current;
+
+    if (!target) return;
+    focusAfterSelection.current = null;
+    if (target === "clear") {
+      clearSelectionRef.current?.focus();
+    } else {
+      (selectAllButtonRef.current ?? selectAllCheckboxRef.current)?.focus();
+    }
+  }, [selectedQuestionIds]);
+
   const toggleSelected = (qid: number) =>
     setSelectedQuestionIds((prev) =>
       prev.includes(qid) ? prev.filter((x) => x !== qid) : [...prev, qid]
@@ -186,36 +229,50 @@ export const GraderQuestionsPage: React.FC = () => {
         enableSorting: false,
         enableColumnFilter: false,
         meta: { headerStyle: { width: 48 }, hiddenHeaderLabel: "Select questions" },
-        header: () => (
-          <Checkbox
-            aria-label="Select all questions"
-            checked={selectedQuestionIds.length === allQuestions.length && allQuestions.length > 0}
-            onChange={(e) => {
-              if (e.currentTarget.checked) {
-                setSelectedQuestionIds(allQuestions.map((q) => q.id));
-              } else {
-                setSelectedQuestionIds([]);
-              }
-            }}
-          />
-        ),
-        cell: ({ row }) => (
-          <span data-tour="grader-question-select" style={{ display: "inline-flex" }}>
+        header: () =>
+          !anonymous && (
             <Checkbox
-              aria-label={`Select ${row.original.name}`}
-              checked={selectedQuestionIds.includes(row.original.id)}
-              onChange={() => toggleSelected(row.original.id)}
-              onClick={(event) => event.stopPropagation()}
+              ref={selectAllCheckboxRef}
+              aria-label="Select all questions"
+              checked={
+                selectedQuestionIds.length === allQuestions.length && allQuestions.length > 0
+              }
+              onChange={(e) => {
+                if (e.currentTarget.checked) {
+                  setSelectedQuestionIds(allQuestions.map((q) => q.id));
+                } else {
+                  setSelectedQuestionIds([]);
+                }
+              }}
             />
-          </span>
-        )
+          ),
+        cell: ({ row }) =>
+          !anonymous && (
+            <span data-tour="grader-question-select" style={{ display: "inline-flex" }}>
+              <Checkbox
+                aria-label={`Select ${row.original.name}`}
+                checked={selectedQuestionIds.includes(row.original.id)}
+                onChange={() => toggleSelected(row.original.id)}
+                onClick={(event) => event.stopPropagation()}
+              />
+            </span>
+          )
       },
       {
         accessorKey: "name",
         header: "Name",
         filterFn: "includesString",
         meta: { filter: { variant: "text", placeholder: "Search name" } },
-        cell: ({ row }) => <span className={styles.cellName}>{row.original.name}</span>
+        // The row is clickable too, but only a link reaches keyboard and screen
+        // reader users.
+        cell: ({ row }) => (
+          <Link
+            to={`/grader/${id}/questions/${row.original.id}`}
+            className={`${styles.cellName} ${styles.rowLink}`}
+          >
+            {row.original.name}
+          </Link>
+        )
       },
       {
         accessorKey: "question_type",
@@ -330,12 +387,17 @@ export const GraderQuestionsPage: React.FC = () => {
         cell: () => <Icon name="angle-right" className={styles.cellLink} />
       }
     ],
-    [selectedQuestionIds, allQuestions, typeOptions]
+    [anonymous, selectedQuestionIds, allQuestions, typeOptions, id]
   );
 
-  if (!data && isLoading) {
+  if (!data && isQuestionsLoading) {
     return (
-      <Center className={styles.loadingWrap}>
+      <Center
+        className={styles.loadingWrap}
+        role="status"
+        aria-live="polite"
+        aria-label="Loading questions"
+      >
         <Loader />
       </Center>
     );
@@ -373,49 +435,59 @@ export const GraderQuestionsPage: React.FC = () => {
       className={styles.toolbar}
       start={
         <>
-          {activeViewMode === "cards" && (
+          {!anonymous && activeViewMode === "cards" && (
             <Button
+              ref={selectAllButtonRef}
               variant="default"
               size="xs"
               disabled={selectedQuestionIds.length === data.questions.length}
-              onClick={() => setSelectedQuestionIds(data.questions.map((q) => q.id))}
+              onClick={() => {
+                focusAfterSelection.current = "clear";
+                setSelectedQuestionIds(data.questions.map((q) => q.id));
+              }}
             >
               Select all
             </Button>
           )}
-          <Tooltip label="Select at least one question" position="bottom" disabled={hasSelection}>
+          {!anonymous && (
+            <Tooltip label="Select at least one question" position="bottom" disabled={hasSelection}>
+              <Button
+                leftSection={<Icon name="refresh" size={14} />}
+                variant="default"
+                size="xs"
+                disabled={!hasSelection}
+                onClick={() => setShowRegrade(true)}
+                data-tour="grader-regrade-button"
+              >
+                Regrade…
+              </Button>
+            </Tooltip>
+          )}
+          {!anonymous && (
+            <Tooltip label="Select at least one question" position="bottom" disabled={hasSelection}>
+              <Button
+                leftSection={<Icon name="pencil" size={14} />}
+                variant="default"
+                size="xs"
+                disabled={!hasSelection}
+                onClick={() => setShowMultiGrade(true)}
+                data-tour="grader-multigrade-button"
+              >
+                Grade manually…
+              </Button>
+            </Tooltip>
+          )}
+          {!anonymous && (
             <Button
-              leftSection={<Icon name="refresh" size={14} />}
+              leftSection={<Icon name="clock" size={14} />}
               variant="default"
               size="xs"
-              disabled={!hasSelection}
-              onClick={() => setShowRegrade(true)}
-              data-tour="grader-regrade-button"
+              onClick={() => setShowExtraTime(true)}
             >
-              Regrade…
+              Deadline accommodations…
             </Button>
-          </Tooltip>
-          <Tooltip label="Select at least one question" position="bottom" disabled={hasSelection}>
-            <Button
-              leftSection={<Icon name="pencil" size={14} />}
-              variant="default"
-              size="xs"
-              disabled={!hasSelection}
-              onClick={() => setShowMultiGrade(true)}
-              data-tour="grader-multigrade-button"
-            >
-              Grade manually…
-            </Button>
-          </Tooltip>
-          <Button
-            leftSection={<Icon name="clock" size={14} />}
-            variant="default"
-            size="xs"
-            onClick={() => setShowExtraTime(true)}
-          >
-            Deadline accommodations…
-          </Button>
-          {hasSelection && (
+          )}
+          {!anonymous && hasSelection && (
             <span className={styles.selectionChip}>
               {selectedQuestionIds.length} selected
               {selectedQuestionIds.length > autogradeableCount && (
@@ -423,15 +495,25 @@ export const GraderQuestionsPage: React.FC = () => {
                   {selectedQuestionIds.length - autogradeableCount} not auto-gradeable
                 </span>
               )}
-              <button onClick={() => setSelectedQuestionIds([])}>Clear</button>
+              <button
+                ref={clearSelectionRef}
+                type="button"
+                aria-label="Clear selection"
+                onClick={() => {
+                  focusAfterSelection.current = "select-all";
+                  setSelectedQuestionIds([]);
+                }}
+              >
+                Clear
+              </button>
             </span>
           )}
         </>
       }
       end={
         <>
-          {!isDemo && <ThresholdControl assignmentId={id} />}
-          {!isDemo && <ReleaseGradesControl assignmentId={id} />}
+          {!isDemo && !anonymous && <ThresholdControl assignmentId={id} />}
+          {!isDemo && !anonymous && <ReleaseGradesControl assignmentId={id} />}
           {viewToggle}
         </>
       }
@@ -440,24 +522,30 @@ export const GraderQuestionsPage: React.FC = () => {
 
   const dialogs = (
     <>
-      <RegradeWizard
-        visible={showRegrade}
-        onHide={() => setShowRegrade(false)}
-        assignmentId={id}
-        questions={data.questions}
-        selectedQuestionIds={selectedQuestionIds}
-      />
-      <MultiGradeDialog
-        visible={showMultiGrade}
-        onHide={() => setShowMultiGrade(false)}
-        assignmentId={id}
-        questions={selectedQuestions}
-      />
-      <DeadlineExceptionDialog
-        visible={showExtraTime}
-        onHide={() => setShowExtraTime(false)}
-        assignmentId={id}
-      />
+      {!anonymous && (
+        <RegradeWizard
+          visible={showRegrade}
+          onHide={() => setShowRegrade(false)}
+          assignmentId={id}
+          questions={data.questions}
+          selectedQuestionIds={selectedQuestionIds}
+        />
+      )}
+      {!anonymous && (
+        <MultiGradeDialog
+          visible={showMultiGrade}
+          onHide={() => setShowMultiGrade(false)}
+          assignmentId={id}
+          questions={selectedQuestions}
+        />
+      )}
+      {!anonymous && (
+        <DeadlineExceptionDialog
+          visible={showExtraTime}
+          onHide={() => setShowExtraTime(false)}
+          assignmentId={id}
+        />
+      )}
     </>
   );
 
@@ -466,20 +554,21 @@ export const GraderQuestionsPage: React.FC = () => {
       <>
         {toolbar}
         {dialogs}
-        <div className={styles.tableWrap} data-tour="grader-question-grid">
-          <DataGrid<QuestionRow>
-            data={data.questions}
-            columns={columns}
-            getRowId={(r) => String(r.id)}
-            onRowClick={(row) => navigate(`/grader/${id}/questions/${row.id}`)}
-            enableColumnFilters
-            enableSortingRemoval={false}
-            pagination={pagination}
-            onPaginationChange={setPagination}
-            ariaLabel="Questions"
-            emptyMessage="No questions match the current filters."
-          />
-        </div>
+        <DataGrid<QuestionRow>
+          data={data.questions}
+          columns={columns}
+          getRowId={(r) => String(r.id)}
+          onRowClick={(row) => navigate(`/grader/${id}/questions/${row.id}`)}
+          enableColumnFilters
+          filterResultsLabel="questions"
+          tableFrameClassName={styles.tableWrap}
+          enableSortingRemoval={false}
+          pagination={pagination}
+          onPaginationChange={setPagination}
+          ariaLabel="Questions"
+          emptyMessage="No questions match the current filters."
+          data-tour="grader-question-grid"
+        />
       </>
     );
   }
@@ -492,35 +581,44 @@ export const GraderQuestionsPage: React.FC = () => {
         {data.questions.map((q) => {
           const stats = computeStats(q);
           const selected = selectedQuestionIds.includes(q.id);
+          const cardId = `grader-question-${q.id}`;
 
           return (
             <div
               key={q.id}
               className={`${styles.cardSelectable} ${selected ? styles.cardSelected : ""}`}
             >
-              <span className={styles.cardCheckbox} data-tour="grader-question-select">
-                <Checkbox
-                  aria-label={`Select ${q.name}`}
-                  checked={selected}
-                  onChange={() => toggleSelected(q.id)}
-                  onClick={(event) => event.stopPropagation()}
-                />
-              </span>
+              {!anonymous && (
+                <span className={styles.cardCheckbox} data-tour="grader-question-select">
+                  <Checkbox
+                    aria-label={`Select ${q.name}`}
+                    checked={selected}
+                    onChange={() => toggleSelected(q.id)}
+                    onClick={(event) => event.stopPropagation()}
+                  />
+                </span>
+              )}
               <button
                 data-tour="grader-question-card"
                 className={styles.card}
                 onClick={() => navigate(`/grader/${id}/questions/${q.id}`)}
                 aria-label={`Grade ${q.name}`}
+                // The label replaces the card's contents, so the type and the
+                // numbers are read as its description instead.
+                aria-describedby={`${cardId}-type ${cardId}-counts ${cardId}-scores`}
               >
                 <div className={`${styles.cardTitle} ${styles.cardTitleSpread}`}>
                   <span className={styles.cardTitleText} title={q.name}>
                     {q.name}
                   </span>
-                  <span className={`${styles.qTypeChip} ${styles[q.question_type] || ""}`}>
+                  <span
+                    id={`${cardId}-type`}
+                    className={`${styles.qTypeChip} ${styles[q.question_type] || ""}`}
+                  >
                     {friendlyType(q.question_type)}
                   </span>
                 </div>
-                <div className={styles.metaRow}>
+                <div id={`${cardId}-counts`} className={styles.metaRow}>
                   <span
                     data-tour="grader-q-answered"
                     title="Distinct students who submitted at least one attempt"
@@ -528,6 +626,8 @@ export const GraderQuestionsPage: React.FC = () => {
                     <Icon name="users" size={14} /> <strong>{q.answered_count}</strong> students
                     attempted
                   </span>
+                  {/* Spaces keep the numbers apart when read as the card's
+                      description; the flex row does not show them. */}{" "}
                   <span
                     data-tour="grader-q-attempts"
                     title="Average number of attempts among students who attempted the question"
@@ -536,10 +636,12 @@ export const GraderQuestionsPage: React.FC = () => {
                     <strong>{stats.attemptsPerStudent.toFixed(1)}</strong> attempts / student
                   </span>
                 </div>
-                <div className={styles.metaRow}>
+                <div id={`${cardId}-scores`} className={styles.metaRow}>
                   <span data-tour="grader-q-average" title={stats.avgTooltip}>
-                    <Icon name="star" size={14} /> <strong>{q.average_score}</strong> / {q.points}
-                  </span>
+                    {/* The star alone marks this as the average. */}
+                    <Icon name="star" size={14} /> <VisuallyHidden>Average score</VisuallyHidden>{" "}
+                    <strong>{q.average_score}</strong> / {q.points}
+                  </span>{" "}
                   <span data-tour="grader-q-percent" title={stats.correctTooltip}>
                     {Math.round(stats.correctPct)}% {stats.usePartial ? "credit" : "correct"}
                   </span>

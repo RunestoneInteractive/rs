@@ -33,6 +33,38 @@ describe("GraderPageSection", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Gradebook" })).toHaveFocus();
   });
 
+  it("leaves focus alone on a route change while the tour runs, and after it ends", () => {
+    const { rerender } = render(
+      <GraderPageSection heading="Gradebook" pathname="/gradebook" focusOnRouteChange={false}>
+        <button type="button">Tour step</button>
+      </GraderPageSection>
+    );
+    const tourStep = screen.getByRole("button", { name: "Tour step" });
+
+    tourStep.focus();
+    rerender(
+      <GraderPageSection heading="Assignments" pathname="/grader" focusOnRouteChange={false}>
+        <button type="button">Tour step</button>
+      </GraderPageSection>
+    );
+    expect(tourStep).toHaveFocus();
+
+    // Turning focus moves back on is not itself a route change.
+    rerender(
+      <GraderPageSection heading="Assignments" pathname="/grader">
+        <button type="button">Tour step</button>
+      </GraderPageSection>
+    );
+    expect(tourStep).toHaveFocus();
+
+    rerender(
+      <GraderPageSection heading="Gradebook" pathname="/gradebook">
+        <button type="button">Tour step</button>
+      </GraderPageSection>
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Gradebook" })).toHaveFocus();
+  });
+
   it("does not steal focus when navigating between students on the same question", () => {
     const { rerender } = render(
       <GraderPageSection heading="Question" pathname="/grader/1/questions/2/students/s1">

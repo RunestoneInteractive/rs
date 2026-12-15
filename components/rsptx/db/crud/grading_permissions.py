@@ -6,7 +6,13 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from ..async_session import async_session
-from ..models import Assignment, CourseGrader, CourseGraderValidator
+from ..models import (
+    Assignment,
+    AuthUser,
+    AuthUserValidator,
+    CourseGrader,
+    CourseGraderValidator,
+)
 
 
 class AssignmentGradingPolicy(NamedTuple):
@@ -80,6 +86,19 @@ async def fetch_course_graders(course_id: int) -> list[CourseGraderValidator]:
             .order_by(CourseGrader.id)
         )
         return [CourseGraderValidator.from_orm(row) for row in result.scalars()]
+
+
+async def fetch_course_grader_users(course_id: int) -> list[AuthUserValidator]:
+    """Return the users holding delegated-grader membership in a course."""
+
+    async with async_session() as session:
+        result = await session.execute(
+            select(AuthUser)
+            .join(CourseGrader, CourseGrader.user_id == AuthUser.id)
+            .where(CourseGrader.course_id == course_id)
+            .order_by(CourseGrader.id)
+        )
+        return [AuthUserValidator.from_orm(row) for row in result.scalars()]
 
 
 async def is_course_grader(course_id: int, user_id: int) -> bool:
