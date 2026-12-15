@@ -28,6 +28,12 @@ describe("GradebookUnitsToggle", () => {
     expect(screen.getByRole("radio", { name: "Points" })).not.toBeChecked();
   });
 
+  it("tells a screen reader, not only the hover tooltip, that the setting is course-wide", () => {
+    renderWithMantine(<GradebookUnitsToggle showPoints={false} />);
+
+    expect(screen.getByRole("radiogroup")).toHaveAccessibleDescription(/^Course-wide setting/);
+  });
+
   it("switches the course to points", async () => {
     renderWithMantine(<GradebookUnitsToggle showPoints={false} />);
 

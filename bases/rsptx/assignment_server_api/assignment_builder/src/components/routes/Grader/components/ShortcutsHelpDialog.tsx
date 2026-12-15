@@ -1,9 +1,10 @@
-import { Modal } from "@mantine/core";
-import React from "react";
+import { Modal, Stack, Switch, Text } from "@mantine/core";
+import React, { useId } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 
 import styles from "../Grader.module.css";
+import { useGraderPrefs } from "../hooks/useGraderPrefs";
 import { Platform } from "../hooks/usePlatform";
 
 interface Props {
@@ -48,6 +49,9 @@ const Kbd: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 export const ShortcutsHelpDialog: React.FC<Props> = ({ visible, onHide }) => {
+  const { prefs, updatePrefs } = useGraderPrefs();
+  const shortcutsHelpId = useId();
+
   return (
     <Modal
       opened={visible}
@@ -63,6 +67,22 @@ export const ShortcutsHelpDialog: React.FC<Props> = ({ visible, onHide }) => {
       closeButtonProps={{ "aria-label": "Close keyboard shortcuts" }}
     >
       <div className={styles.dialogStack}>
+        {/* WCAG 2.1.4: a shortcut that is one character must be possible to
+            turn off. This dialog is reachable without them, by its button. */}
+        {/* The help text sits outside the Switch: Mantine puts its own description
+            inside the label, which would make the whole sentence the switch's name. */}
+        <Stack gap={4}>
+          <Switch
+            checked={prefs.singleKeyShortcuts}
+            onChange={(e) => updatePrefs({ singleKeyShortcuts: e.currentTarget.checked })}
+            label="Single-key shortcuts"
+            aria-describedby={shortcutsHelpId}
+          />
+          <Text id={shortcutsHelpId} size="sm" c="dimmed">
+            Whether to enable letter keys and ?. Turn them off if you use speech input or press them
+            by accident. Arrow keys are always enabled.
+          </Text>
+        </Stack>
         {SECTIONS.map((s) => (
           <div key={s.title}>
             <h3 className={styles.sectionLabel}>{s.title}</h3>

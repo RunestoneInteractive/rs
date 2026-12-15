@@ -67,7 +67,13 @@ export const ManualTotalForm: React.FC<ManualTotalFormProps> = ({
   return (
     <Stack gap="xs" className={styles.manualTotalForm}>
       <Group gap="xs">
-        <Badge color={manual ? "yellow" : "gray"} variant="light">
+        {/* Mantine's light-badge text is too pale to read on its tint; these
+            darker tokens reach 4.5:1. */}
+        <Badge
+          color={manual ? "yellow" : "gray"}
+          c={manual ? "var(--rs-warning-text)" : "var(--rs-neutral-600)"}
+          variant="light"
+        >
           {manual ? "Manual" : "Computed"}
         </Badge>
         <Text size="sm">

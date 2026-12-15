@@ -7,7 +7,7 @@ import {
   useGetScopedGraderAssignmentsQuery,
   useGetScopedGraderQuestionsQuery
 } from "@store/grader/grader.logic.api";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { Icon } from "@/components/ui/Icon";
@@ -19,8 +19,10 @@ import { GraderPageSection } from "./components/GraderPageSection";
 import { GraderSectionNav } from "./components/GraderSectionNav";
 import { ShortcutsHelpDialog } from "./components/ShortcutsHelpDialog";
 import { useEnsureEbookConfigForGrader } from "./hooks/useEnsureEbookConfigForGrader";
+import { useGraderPrefs } from "./hooks/useGraderPrefs";
 import { useGraderTour } from "./hooks/useGraderTour";
 import { usePlatform } from "./hooks/usePlatform";
+import { useTourFocusReturn } from "./hooks/useTourFocusReturn";
 import { GraderPrivacyProvider, useGraderPrivacy } from "./privacy/GraderPrivacyContext";
 import { getQuestionProgress } from "./state/graderSelectors";
 import { GraderTourProvider, useGraderTourContext } from "./tour/GraderTourContext";
@@ -43,6 +45,7 @@ const GraderShell: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const platform = usePlatform();
+  const { prefs } = useGraderPrefs();
   const { isDemo } = useGraderTourContext();
   const { hideStudentIdentities, setHideStudentIdentities } = useGraderPrivacy();
   const { data: scopedAssignments } = useGetScopedGraderAssignmentsQuery(undefined, {
@@ -91,6 +94,21 @@ const GraderShell: React.FC = () => {
       ? questionMeta?.name || `Question #${questionId}`
       : assignment?.name || "Assignments";
 
+  // The server's page title is shared by every screen of this app, so each
+  // grader page names itself in the browser tab.
+  useEffect(() => {
+    const previousTitle = document.title;
+
+    document.title = `${pageHeading} — Assignment grader`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [pageHeading]);
+
+  const takeTourButtonRef = useRef<HTMLButtonElement>(null);
+
+  useTourFocusReturn(isDemo, location.pathname, takeTourButtonRef);
+
   const [helpOpen, setHelpOpen] = useState(false);
   const [gradersOpen, setGradersOpen] = useState(false);
 
@@ -125,7 +143,12 @@ const GraderShell: React.FC = () => {
               )}
             </>
           )}
-          <Tooltip label="Press ? for shortcuts" position="bottom">
+          {/* "?" does nothing while single-key shortcuts are off. */}
+          <Tooltip
+            label="Press ? for shortcuts"
+            position="bottom"
+            disabled={!prefs.singleKeyShortcuts}
+          >
             <Button
               data-tour="grader-shortcuts-btn"
               leftSection={<Icon name="bolt" size={14} />}
@@ -137,6 +160,7 @@ const GraderShell: React.FC = () => {
             </Button>
           </Tooltip>
           <Button
+            ref={takeTourButtonRef}
             data-tour="grader-take-tour-btn"
             leftSection={<Icon name="question-circle" size={14} />}
             variant="light"
@@ -157,7 +181,11 @@ const GraderShell: React.FC = () => {
         questionId={questionId}
       />
 
-      <GraderPageSection heading={pageHeading} pathname={location.pathname}>
+      <GraderPageSection
+        heading={pageHeading}
+        pathname={location.pathname}
+        focusOnRouteChange={!isDemo}
+      >
         {(!isGradebook || identityAllowed) && <Outlet />}
       </GraderPageSection>
 

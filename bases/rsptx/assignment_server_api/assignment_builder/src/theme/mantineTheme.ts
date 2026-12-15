@@ -1,4 +1,4 @@
-import { createTheme, MantineColorsTuple } from "@mantine/core";
+import { createTheme, CSSVariablesResolver, MantineColorsTuple } from "@mantine/core";
 
 const brand: MantineColorsTuple = [
   "#eef2ff",
@@ -29,6 +29,20 @@ const slate: MantineColorsTuple = [
 const SANS_FONT_STACK = "var(--rs-font-sans)";
 
 const MONO_FONT_STACK = "var(--rs-font-mono)";
+
+/**
+ * Mantine's light-scheme dimmed text (gray-6) and placeholders (gray-5) fall
+ * short of the 4.5:1 contrast WCAG asks of text. Both take the app's own muted
+ * text color instead, which meets it on the white and slate-50 surfaces.
+ */
+export const mantineCssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: {
+    "--mantine-color-dimmed": "var(--rs-text-muted)",
+    "--mantine-color-placeholder": "var(--rs-text-muted)"
+  },
+  dark: {}
+});
 
 export const mantineTheme = createTheme({
   primaryColor: "brand",
@@ -75,7 +89,10 @@ export const mantineTheme = createTheme({
         radius: "lg",
         shadow: "xl",
         overlayProps: { blur: 2 },
-        transitionProps: { transition: "pop", duration: 200 }
+        transitionProps: { transition: "pop", duration: 200 },
+        // The close button is an icon alone; without a label a screen reader
+        // announces only "button". A dialog may still pass a more specific one.
+        closeButtonProps: { "aria-label": "Close" }
       }
     },
     Tooltip: {
