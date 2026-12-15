@@ -66,6 +66,12 @@
   padding: 0;
 }
 
+/* Drawn inside the button, which sits against the edge of the list and
+   would have the outside of the ring cut off. */
+.toggle:focus-visible {
+  outline-offset: -4px;
+}
+
 .toggle svg {
   transition: transform var(--rs-transition-fast);
 }

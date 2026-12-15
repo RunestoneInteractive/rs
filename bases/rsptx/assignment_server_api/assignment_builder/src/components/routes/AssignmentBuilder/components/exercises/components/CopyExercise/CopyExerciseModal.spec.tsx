@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 
-import { renderWithMantine, screen } from "@/test/renderWithMantine";
+import { act, fireEvent, renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 import { Exercise } from "@/types/exercises";
 
 import { COPY_EXERCISE_TOAST_COPY, CopyExerciseModal } from "./CopyExerciseModal";
@@ -118,7 +119,7 @@ describe("CopyExerciseModal", () => {
     );
 
     expect(screen.getByRole("dialog", { name: "Copy exercise" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Name for the copy")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name for the copy" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy, add, and edit" })).toBeInTheDocument();
   });
 
@@ -128,6 +129,78 @@ describe("CopyExerciseModal", () => {
     );
 
     expect(screen.getByRole("button", { name: "Copy and add to assignment" })).toBeInTheDocument();
+  });
+
+  describe("the name field", () => {
+    const renderEditable = () =>
+      renderWithMantine(
+        <CopyExerciseModal
+          visible
+          onHide={vi.fn()}
+          exercise={editableExercise}
+          setCurrentEditExercise={vi.fn()}
+          setViewMode={vi.fn()}
+        />
+      );
+    const nameField = () => screen.getByRole("textbox", { name: "Name for the copy" });
+    // Past the dialog's 300ms wait before it checks a name.
+    const runNameCheck = async () => {
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+    };
+
+    it("is required and says what name it needs, since the original's fills it", () => {
+      renderEditable();
+
+      expect(nameField()).toBeRequired();
+      expect(nameField()).toHaveAccessibleDescription(
+        "Use a new name, not used by another exercise in this course."
+      );
+    });
+
+    it("asks for a name once it is emptied", async () => {
+      holdSearchAnnouncements();
+      renderEditable();
+      fireEvent.change(nameField(), { target: { value: "" } });
+      await runNameCheck();
+
+      expect(nameField()).toHaveAttribute("aria-invalid", "true");
+      expect(nameField()).toHaveAccessibleDescription(/Enter a name for the copy\./);
+    });
+
+    it("speaks a name that is taken once typing pauses", async () => {
+      mockValidate.mockReturnValue({
+        unwrap: () => Promise.resolve({ detail: { is_unique: false } })
+      });
+      holdSearchAnnouncements();
+      renderEditable();
+
+      const status = within(screen.getByRole("dialog", { name: "Copy exercise" })).getByRole(
+        "status"
+      );
+
+      fireEvent.change(nameField(), { target: { value: "Taken" } });
+      await runNameCheck();
+
+      expect(nameField()).toHaveAccessibleDescription(/already exists in this course/);
+      expect(status).toHaveTextContent("");
+
+      settleSearchAnnouncement();
+
+      expect(status).toHaveTextContent(
+        "An exercise with this name already exists in this course. Pick another name."
+      );
+    });
+  });
+
+  it("shows its notes without alert roles, so opening it doesn't set them off", () => {
+    renderWithMantine(
+      <CopyExerciseModal visible onHide={vi.fn()} exercise={nonEditableExercise} />
+    );
+
+    expect(screen.getByText(/doesn't have a visual editor/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("keeps the toast copy on the canonical shapes", () => {

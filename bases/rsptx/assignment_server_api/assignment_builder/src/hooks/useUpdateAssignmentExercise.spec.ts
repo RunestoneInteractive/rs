@@ -44,6 +44,12 @@ describe("getExercisesUpdateMessage", () => {
     expect(getExercisesUpdateMessage(0, 3)).toBe("Removed 3 exercises");
   });
 
+  it("counts readings as readings", () => {
+    expect(getExercisesUpdateMessage(1, 0, true)).toBe("Added 1 reading");
+    expect(getExercisesUpdateMessage(0, 2, true)).toBe("Removed 2 readings");
+    expect(getExercisesUpdateMessage(2, 1, true)).toBe("Added 2, removed 1 reading");
+  });
+
   it("combines both counts into one sentence with the noun agreeing with the removed count", () => {
     expect(getExercisesUpdateMessage(2, 1)).toBe("Added 2, removed 1 exercise");
     expect(getExercisesUpdateMessage(1, 2)).toBe("Added 1, removed 2 exercises");
