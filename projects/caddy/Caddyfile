@@ -106,11 +106,17 @@
 		@legacy_logo2 path /runestone/static/images/logo_small.png
 		rewrite @legacy_favicon /staticAssets/favicon.ico
 		rewrite @legacy_logo1 /staticAssets/RAIcon_cropped.png
-		rewrite @legacy_favicon /staticAssets/logo_small.png
+		rewrite @legacy_logo2 /staticAssets/logo_small.png
 
 		# ----- shared static assets -----
 		# location ~* ^/staticAssets/(.*)$ { alias /usr/share/nginx/html/staticAssets/$1; }
+		# no-cache means "revalidate every time", not "don't cache": the
+		# browser keeps its copy and gets a 304 via ETag when unchanged.
+		# Without it, browsers guess a freshness lifetime from Last-Modified
+		# and keep using an old menu.js/admin.css for days after a deploy
+		# changes the template that depends on them (#1743).
 		handle_path /staticAssets/* {
+			header Cache-Control "no-cache"
 			root * /srv/staticAssets
 			file_server
 		}
