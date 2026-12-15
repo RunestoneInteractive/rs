@@ -3,7 +3,9 @@
 import dash
 from dash import dcc, html
 
-dash.register_page(__name__, path="/", title="Instructor Visualizations")
+dash.register_page(
+    __name__, path="/", title="Instructor Visualizations — Runestone Academy"
+)
 
 
 def layout(**kwargs):

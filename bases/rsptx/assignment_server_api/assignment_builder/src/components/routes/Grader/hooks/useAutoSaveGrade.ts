@@ -1,4 +1,7 @@
-import { useSaveGradeMutation } from "@store/grader/grader.logic.api";
+import {
+  useSaveAnonymousGradeMutation,
+  useSaveGradeMutation
+} from "@store/grader/grader.logic.api";
 import debounce from "lodash/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -18,6 +21,7 @@ export interface AutoSavedInfo {
 
 interface Args {
   sid?: string;
+  anonymous?: boolean;
 
   assignmentId: number;
   questionId: number;
@@ -54,6 +58,7 @@ const DEBOUNCE_MS = 700;
 export const useAutoSaveGrade = (args: Args): Result => {
   const {
     sid,
+    anonymous = false,
     assignmentId,
     questionId,
     questionName,
@@ -64,6 +69,7 @@ export const useAutoSaveGrade = (args: Args): Result => {
   } = args;
   const { isDemo } = useGraderTourContext();
   const [saveGrade] = useSaveGradeMutation();
+  const [saveAnonymousGrade] = useSaveAnonymousGradeMutation();
 
   const [score, setScoreState] = useState<number>(initialScore);
   const [comment, setCommentState] = useState<string>(initialComment);
@@ -117,14 +123,24 @@ export const useAutoSaveGrade = (args: Args): Result => {
       if (isDemo) {
         await new Promise((r) => setTimeout(r, 250));
       } else {
-        await saveGrade({
-          sid: targetSid,
-          div_id: questionName,
-          score: s,
-          comment: c,
-          questionId,
-          assignmentId
-        }).unwrap();
+        if (anonymous) {
+          await saveAnonymousGrade({
+            studentToken: targetSid,
+            score: s,
+            comment: c,
+            questionId,
+            assignmentId
+          }).unwrap();
+        } else {
+          await saveGrade({
+            sid: targetSid,
+            div_id: questionName,
+            score: s,
+            comment: c,
+            questionId,
+            assignmentId
+          }).unwrap();
+        }
       }
       setStatus("saved");
       setLastSavedAt(Date.now());
@@ -145,7 +161,7 @@ export const useAutoSaveGrade = (args: Args): Result => {
       setStatus("error");
       setErrorMessage(err?.data?.detail || err?.message || "Save failed");
     }
-  }, [isDemo, saveGrade, questionName, questionId, assignmentId]);
+  }, [anonymous, isDemo, saveAnonymousGrade, saveGrade, questionName, questionId, assignmentId]);
 
   const debounced = useMemo(
     () => debounce(persist, DEBOUNCE_MS, { leading: false, trailing: true }),

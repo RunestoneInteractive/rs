@@ -247,6 +247,7 @@ class AssignmentIncoming(BaseModel):
     visible: Optional[bool] = False
     visible_on: Optional[datetime] = None
     hidden_on: Optional[datetime] = None
+    blind_grading: Optional[bool] = False
 
 
 class QuestionIncoming(BaseModel):

@@ -6,7 +6,7 @@ async function resetOnePassword() {
         (option) => option.value
     );
 
-    if (selectedStudents.length === 0 || selectedStudents[0] === "None") {
+    if (selectedStudents.length === 0) {
         alert("Please select a student first.");
         return;
     }

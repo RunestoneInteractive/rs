@@ -183,7 +183,7 @@ function useinfoTask(classname) {
     })
         .then((response) => response.json())
         .then((data) => {
-            taskId2Task[data.task_id] = `dump log ${classname}`;
+            taskId2Task[data.task_id] = `Raw log data for ${classname}`;
             getStatus(data.task_id);
         });
 }
@@ -198,7 +198,7 @@ function codeTask(classname) {
     })
         .then((response) => response.json())
         .then((data) => {
-            taskId2Task[data.task_id] = `dump log ${classname}`;
+            taskId2Task[data.task_id] = `Raw code data for ${classname}`;
             getStatus(data.task_id);
         });
 }
@@ -463,36 +463,105 @@ function appendLocation(span, line, level, colorLine) {
     span.append(line.slice(0, m.index), id, line.slice(m.index + m[1].length) + "\n");
 }
 
-function updateDlList(res, kind) {
+/**
+ * Say something to screen readers through the page's #task-announcer live
+ * region (author/logfiles.html).  Pages without one stay silent.
+ */
+function announceTask(message) {
+    const announcer = document.getElementById("task-announcer");
+    if (announcer) {
+        announcer.textContent = message;
+    }
+}
+
+// The same style as localize-times.js: the reader's clock, zone shown.
+const TIME_STYLE = {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+};
+
+/**
+ * A <time> element for an ISO 8601 UTC instant, shown on the reader's clock
+ * by localize-times.js, like the times the server renders.
+ */
+function fileTime(iso) {
+    const time = document.createElement("time");
+    time.setAttribute("datetime", iso);
+    time.dataset.rsLocalize = "long";
+    time.textContent = new Date(iso).toLocaleString(undefined, TIME_STYLE);
+    return time;
+}
+
+/**
+ * Bring the download list up to date with /author/dlsAvailable: add new
+ * files, refresh the time of files made again, and announce both.
+ *
+ * @param {string} [lead] what to announce first, such as the task that made
+ *     the file.  One announcement, so neither cuts the other off.
+ */
+function updateDlList(res, kind, lead = "") {
     let dlList = document.getElementById("csv_files_available");
-    let onPage = [];
-    for (const y of dlList.children) {
-        var fname = y.querySelector(".logfilename");
+    const modified = res.modified || {};
+    const onPage = {};
+    for (const li of dlList.children) {
+        const fname = li.querySelector(".logfilename");
         if (fname) {
-            fname = fname.textContent;
-            onPage.push(fname);
+            onPage[fname.textContent] = li;
         }
     }
-    for (f of res.ready_files) {
-        if (onPage.indexOf(f) == -1) {
-            let li = document.createElement("li");
-            let a = document.createElement("a");
-            // <li><a href="/getfile/{{lfile.name}}">{{lfile.name}}</a></li>
-            if (kind === "datashop") {
-                a.href = `/author/getdatashop/${f}`;
-            } else {
-                a.href = `/author/getfile/${f}`;
-            }
-            a.innerHTML = f;
+    const ready = [];
+    for (const f of res.ready_files) {
+        let li = onPage[f];
+        if (!li) {
+            li = document.createElement("li");
+            const a = document.createElement("a");
+            a.href =
+                kind === "datashop"
+                    ? `/author/getdatashop/${f}`
+                    : `/author/getfile/${f}`;
+            const name = document.createElement("span");
+            name.className = "logfilename";
+            name.textContent = f;
+            a.appendChild(name);
             li.appendChild(a);
-            dlList.appendChild(li);
-        } else {
-            if (kind === "logfiles" && f.indexOf(courseName) >= 0) {
-                let mt = document.getElementById(`${f}_mtime`);
-                let now = new Date();
-                mt.innerHTML = "Today " + now.toLocaleTimeString();
+            if (modified[f]) {
+                const mtime = document.createElement("span");
+                mtime.className = "logfilemtime";
+                mtime.appendChild(fileTime(modified[f]));
+                li.append(" (updated ", mtime, ")");
             }
+            dlList.appendChild(li);
+            ready.push(f);
+            continue;
         }
+        // A file made again keeps its place in the list; update its time.
+        const old = li.querySelector(".logfilemtime time");
+        if (modified[f] && old && old.getAttribute("datetime") !== modified[f]) {
+            old.replaceWith(fileTime(modified[f]));
+            ready.push(f);
+        }
+    }
+    if (window.rsLocalizeTimes) {
+        window.rsLocalizeTimes(dlList);
+    }
+    const none = document.getElementById("csv_files_none");
+    if (none && dlList.children.length > 0) {
+        none.hidden = true;
+    }
+    let files = "";
+    if (ready.length > 0) {
+        files =
+            ready.length === 1
+                ? `${ready[0]} is ready to download.`
+                : `${ready.join(", ")} are ready to download.`;
+    }
+    const message = [lead, files].filter(Boolean).join(" ");
+    if (message) {
+        announceTask(message);
     }
 }
 
@@ -533,27 +602,42 @@ function getStatus(taskID) {
                 //     res.task_result.current = "Awaiting result status";
                 // }
             }
-            res.task_result.current = res.task_result.current.replace(/</g, "&lt;");
-            res.task_result.current = res.task_result.current.replace(/>/g, "&gt;");
-            res.task_result.current = res.task_result.current.replace(/&/g, "&amp;");
-            const html = `
-      <tr>
-        <td>${taskName}</td>
-        <td>${d.toLocaleString()}
-        <td>${res.task_status}</td>
-        <td>${res.task_result.current || "Non-fatal errors found - Check log"}</td>
-      </tr>`;
+            const message =
+                res.task_result.current || "Non-fatal errors found - Check log";
+            // Cells are filled with textContent, so a message is shown as
+            // written, never parsed as HTML.
+            const cells = [
+                taskName || "Task",
+                d.toLocaleString(undefined, TIME_STYLE),
+                res.task_status,
+                message,
+            ].map((text) => {
+                const td = document.createElement("td");
+                td.textContent = text;
+                return td;
+            });
             let row = document.getElementById(`${taskID}`);
             if (!row) {
-                const newRow = document.getElementById("tasks").insertRow(0);
-                newRow.id = `${taskID}`;
-                newRow.innerHTML = html;
-            } else {
-                row.innerHTML = html;
+                const noTasks = document.getElementById("no-tasks");
+                if (noTasks) {
+                    noTasks.remove();
+                }
+                row = document.getElementById("tasks").insertRow(0);
+                row.id = `${taskID}`;
+                // The row updates every second, so only the start and the
+                // end are announced.
+                announceTask(`${taskName || "Task"} started.`);
             }
+            row.replaceChildren(...cells);
 
             const taskStatus = res.task_status;
             if (taskStatus === "SUCCESS" || taskStatus === "FAILURE" || taskStatus === "COMPLETE") {
+                let outcome = `${taskName || "Task"} ${
+                    taskStatus === "FAILURE" ? "failed" : "finished"
+                }: ${message}`;
+                if (!/[.!?]$/.test(outcome)) {
+                    outcome += ".";
+                }
                 if (
                     res.task_result.current == "csv.zip file created" ||
                     res.task_result.current == "Ready for download"
@@ -570,7 +654,9 @@ function getStatus(taskID) {
                         },
                     })
                         .then((response) => response.json())
-                        .then((res) => updateDlList(res, kind));
+                        .then((res) => updateDlList(res, kind, outcome));
+                } else {
+                    announceTask(outcome);
                 }
                 return false;
             }

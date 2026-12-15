@@ -1,8 +1,6 @@
 {% extends "admin/_admin_base.html" %}
 
-{% block title %}
-Manage Students
-{% endblock %}
+{% block title %}Manage Students — Runestone Academy{% endblock %}
 
 {% block content %}
 <div class="admin-page student-management">
@@ -13,20 +11,25 @@ Manage Students
     </div>
 
     <div class="course-info">
-        <h3>{{ course.course_name }}</h3>
+        <h2>{{ course.course_name }}</h2>
         <p>Base Course: {{ course.base_course }}</p>
     </div>
 
     <div class="row">
         <div class="col-md-4">
             <form id="removeStudents" method="POST" action="/admin/instructor/remove_students">
-                <h3 style="text-align: center">Students</h3>
-                <select id="studentList" class="form-control student-list" size="10" name="student_list" multiple>
-                    <option value="None" selected>--Select Student(s) for Action--</option>
+                <h3 id="students-heading" style="text-align: center">Students</h3>
+                {# The heading labels the list.  There is no placeholder
+                   option: it was preselected, counted as a student by screen
+                   readers, and was sent as "None".  An empty selection gets
+                   "No students were selected" from the server. #}
+                <select id="studentList" class="form-control student-list" size="10" name="student_list" multiple
+                        aria-labelledby="students-heading" aria-describedby="studentList-hint">
                     {% for person in students: %}
                     <option value="{{person.username}}">{{ person.first_name }} {{ person.last_name }} ({{person.username}})</option>
                     {% endfor %}
                 </select>
+                <small class="form-text text-muted" id="studentList-hint">Hold Ctrl (&#8984; on a Mac) or Shift to select more than one student.</small>
                 <div style="text-align: center">
                     <input style="margin-bottom: 10px" type="submit" value="Remove Student(s)"
                         class="btn btn-danger"> <br />
@@ -61,7 +64,7 @@ Manage Students
                     <li>Beware of exporting from Excel, it often adds a Byte Order Marker (BOM) to the beginning of the file that will invalidate the first username. Export as CSV (MS-DOS) to avoid this. Or edit with a text editor and remove it.</li>
                     <li>If anything fails, fix your errors and try again. Students without errors will be added immediately, so subsequent uploads will have failures for the initially successful.</li>
                     <li>If you need to <strong>add new students,</strong> put them in a new CSV file and upload. Your existing students will not be impacted.</li>
-                    <li>If you are trying to add <strong>existing students</strong> to a <strong>new</strong> class, that is not supported. Once a student is registered they can add themselves to any course from the 👤 menu -> Change Course page.</li>
+                    <li>If you are trying to add <strong>existing students</strong> to a <strong>new</strong> class, that is not supported. Once a student is registered they can add themselves to any course from the Change Course page in the 👤 User menu.</li>
                 </ol>
             </div>
         </div>

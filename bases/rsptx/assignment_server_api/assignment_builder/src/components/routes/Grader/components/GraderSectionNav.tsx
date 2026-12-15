@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 
 import styles from "../Grader.module.css";
 
-export const GraderSectionNav: React.FC = () => {
+export const GraderSectionNav: React.FC<{ anonymous?: boolean }> = ({ anonymous = false }) => {
   const { pathname } = useLocation();
   const gradebookActive = pathname.endsWith("/gradebook");
 
@@ -16,13 +16,15 @@ export const GraderSectionNav: React.FC = () => {
       >
         Assignments
       </Link>
-      <Link
-        to="/gradebook"
-        className={`${styles.sectionNavLink} ${gradebookActive ? styles.sectionNavLinkActive : ""}`}
-        aria-current={gradebookActive ? "page" : undefined}
-      >
-        Gradebook
-      </Link>
+      {!anonymous && (
+        <Link
+          to="/gradebook"
+          className={`${styles.sectionNavLink} ${gradebookActive ? styles.sectionNavLinkActive : ""}`}
+          aria-current={gradebookActive ? "page" : undefined}
+        >
+          Gradebook
+        </Link>
+      )}
     </nav>
   );
 };

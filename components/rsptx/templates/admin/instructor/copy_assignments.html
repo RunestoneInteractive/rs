@@ -1,6 +1,6 @@
 {% extends "admin/_admin_base.html" %}
 
-{% block title %}Copy Assignments{% endblock %}
+{% block title %}Copy Assignments — Runestone Academy{% endblock %}
 
 {% block content %}
 <div class="admin-page copy-assignments">
@@ -15,7 +15,7 @@
         <div class="col-md-8">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">1. Choose a course to copy from</h4>
+                    <h2 class="card-title">1. Choose a course to copy from</h2>
                 </div>
                 <div class="card-body">
                     <div class="form-group">
@@ -38,27 +38,39 @@
                         <label class="form-check-label" for="onlyMyCourses">Only courses I teach</label>
                     </div>
 
-                    <div id="courseResults" class="course-results" role="listbox"
-                        aria-label="Courses you can copy from"></div>
+                    {# Both are on the page, empty, from the start: screen readers
+                       announce what is added to them later.  #announcer says
+                       what the course list and the assignment list now hold. #}
+                    <p id="announcer" class="visually-hidden" role="status"></p>
+                    <div id="courseError" role="alert"></div>
+
+                    {# Filled by copy_assignments.js: a fieldset of radio
+                       buttons, one per course. #}
+                    <div id="courseResults" class="course-results"></div>
 
                     <div id="coursePagination" class="course-pagination" role="navigation"
-                        aria-label="Course list pages" aria-live="polite"></div>
+                        aria-label="Course list pages"></div>
                 </div>
             </div>
 
-            <div class="card" id="assignmentCard" hidden>
+            <div class="card" id="assignmentCard">
                 <div class="card-header">
-                    <h4 class="card-title">2. Choose what to copy</h4>
+                    <h2 class="card-title">2. Choose what to copy<span id="sourceCourseName"></span></h2>
                 </div>
                 <div class="card-body">
-                    <div id="assignSelection" class="assignment-picker"></div>
+                    <div id="assignSelection" class="assignment-picker">
+                        <p class="text-muted">Choose a course above to see what it has to copy.</p>
+                    </div>
 
-                    <div class="form-group">
-                        <button type="button" onclick="copyAssignments()" class="btn btn-primary" id="copyButton"
-                            disabled>
-                            <i class="fas fa-copy"></i> Copy
+                    <div class="form-group" id="copyControls" hidden>
+                        <button type="button" onclick="copyAssignments()" class="btn btn-primary" id="copyButton">
+                            Copy
                         </button>
                     </div>
+
+                    {# Present and empty from the start, like the two above. #}
+                    <div id="copyStatus" class="copy-result" role="status"></div>
+                    <div id="copyError" class="copy-result" role="alert"></div>
                 </div>
             </div>
         </div>
@@ -66,11 +78,11 @@
         <div class="col-md-4">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">Instructions</h4>
+                    <h2 class="card-title">Instructions</h2>
                 </div>
                 <div class="card-body">
                     <div class="alert alert-info">
-                        <h5><i class="fas fa-info-circle"></i> How to Copy Assignments</h5>
+                        <h3>How to Copy Assignments</h3>
                         <ol>
                             <li>Find the course you want to copy from</li>
                             <li>Choose one assignment, or all of them</li>
@@ -79,11 +91,11 @@
                     </div>
 
                     <div class="alert alert-warning">
-                        <h5><i class="fas fa-exclamation-triangle"></i> Important Notes</h5>
+                        <h3>Important Notes</h3>
                         <ul>
                             <li>Copies start hidden, and are not shared onward until you say so</li>
                             <li>Due dates shift to match your term</li>
-                            <li>Anything you have already copied is skipped, and marked below</li>
+                            <li>Anything you have already copied is skipped, and marked in the assignment list</li>
                         </ul>
                     </div>
                 </div>
@@ -91,9 +103,6 @@
         </div>
     </div>
 </div>
-
-<!-- Success/Error Messages -->
-<div id="messageContainer" class="floating-messages"></div>
 {% endblock %}
 
 {% block page_js %}

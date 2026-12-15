@@ -1,61 +1,97 @@
-{% extends "_base.html" %} {% block content %}
+{% extends "_base.html" %}
 
-<div class="starter-template">
+{% block title %}Data Manager — Runestone Academy{% endblock %}
+
+{% block css %}
+<style>
+  /* Course and file names have no spaces to break at; without this they
+     push the page wider than a phone screen. */
+  .data-manager h1,
+  #csv_files_available {
+    overflow-wrap: anywhere;
+  }
+
+  /* A set gap between each control and its description, rather than the
+     space between the tags, which a template edit can lose. */
+  .data-manager .export-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    margin-bottom: 0.75rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="starter-template data-manager">
   <h1>Runestone Data Manager for {{ course.course_name }}</h1>
   <hr />
-  <br />
-  <script>
-    var courseName = '{{course.course_name}}'
-  </script>
   <p><strong>Important:</strong> These log files are not anonymized and are meant for the instructor's use only.  Access to this page is limited to the instructors of the course {{ course.course_name }}.  Username: <strong>{{username}}</strong> has been validated as an instructor for <strong>{{ course.course_name }}</strong>.  If this is not you leave this page immediately.</p>
 
   <h2>Create CSV File from Log</h2>
-  <p>Creating a log file can take some time.  You can either wait here or come back to the page later.  When the file is ready it will be in the list above.</p>
+  <p>Creating a log file can take some time.  You can either wait here or come back to the page later.  When the file is ready it will be in the list below.</p>
+  {# The buttons start a job on this page; the links go to other pages.
+     Each description is tied to its control with aria-describedby, so it is
+     read with the control's name.  {{host}} is the main site's address in
+     production, where this page is on the author server's own host. #}
   <div>
-      <p><button class="btn btn-info" onclick="useinfoTask('{{course.course_name}}')">Raw Log Data</button> Click this for all student activities.</p>
-      <p><button class="btn btn-info" onclick="codeTask('{{course.course_name}}')">Raw Code Data</button> Click this for all attempts at all coding problems.</p>
-      <p><button class="btn btn-info" onclick="window.location.href='/author/anonymize_data/overview'">Processed Class Data</button> Click this for all student code/activities in <a href="https://pslcdatashop.web.cmu.edu/help?page=importFormatTd">Datashop format.</a> Suitable for analysis</p>
-      <p><button class="btn btn-info" onclick="window.location.href='{{host}}/assignment/student/chooseAssignment'">Download Submissions for one Assignment</button></p>      
-      <p><button class="btn btn-info" onclick="assignmentData('{{course.course_name}}')">Class Assignment MetaData</button> Just a list of your assignments and what type they are.</p>
-      <p><button class="btn btn-info" onclick="window.location.href='{{host}}/runestone/dashboard/subchapoverview'">Chapter Activity Reports</button> See and download activities for chapters and pages in the book.</p>
-      <p><button class="btn btn-info" onclick="window.location.href='{{host}}/runestone/dashboard/grades'">Gradebook</button>View the gradebook for this course</p>
-
+      <p class="export-option"><button type="button" class="btn btn-info" onclick="useinfoTask('{{course.course_name}}')" aria-describedby="desc-useinfo">Raw Log Data</button>
+        <span id="desc-useinfo">All student activities.</span></p>
+      <p class="export-option"><button type="button" class="btn btn-info" onclick="codeTask('{{course.course_name}}')" aria-describedby="desc-code">Raw Code Data</button>
+        <span id="desc-code">All attempts at all coding problems.</span></p>
+      <p class="export-option"><a class="btn btn-info" href="/author/anonymize_data/overview" aria-describedby="desc-datashop">Processed Class Data</a>
+        <span id="desc-datashop">All student code and activities in <a href="https://pslcdatashop.web.cmu.edu/help?page=importFormatTd">Datashop format</a>, suitable for analysis.</span></p>
+      <p class="export-option"><a class="btn btn-info" href="{{host}}/admin/analytics/assignmentoverview" aria-describedby="desc-submissions">Download Submissions for one Assignment</a>
+        <span id="desc-submissions">Choose the assignment on the Assignment Summary Report, then use its Download Submissions button.</span></p>
+      <p class="export-option"><button type="button" class="btn btn-info" onclick="assignmentData('{{course.course_name}}')" aria-describedby="desc-assignments">Class Assignment MetaData</button>
+        <span id="desc-assignments">A list of your assignments and what type they are.</span></p>
+      <p class="export-option"><a class="btn btn-info" href="{{host}}/admin/analytics/subchapoverview" aria-describedby="desc-chapters">Chapter Activity Reports</a>
+        <span id="desc-chapters">See and download activities for chapters and pages in the book.</span></p>
+      <p class="export-option"><a class="btn btn-info" href="{{host}}/assignment/instructor/gradebook" aria-describedby="desc-grades">Gradebook</a>
+        <span id="desc-grades">View the gradebook for this course.</span></p>
   </div>
+
+  {# Read out when a job starts or ends and when a file is ready; see
+     announceTask in staticAssets/author/main.js.  It must be on the page,
+     empty, before anything is written to it. #}
+  <p id="task-announcer" class="visually-hidden" role="status"></p>
 
   <h2>Ready for Download</h2>
   <div>
+      <p id="csv_files_none"{% if ready_files %} hidden{% endif %}>No files yet.</p>
       <ul id="csv_files_available">
-      {% for lfile in ready_files %}
+      {% for lfile, written in ready_files.items() %}
         <li>
-          <a href="/author/getfile/{{lfile.name}}">
-            <span class="logfilename" id="{{lfile.name}}">{{lfile.name}}</span> -
-            <span class="logfilemtime" id="{{lfile.name}}_mtime">{{ready_files[lfile]}}</span>
-          </a>
+          <a href="/author/getfile/{{lfile.name}}"><span class="logfilename">{{lfile.name}}</span></a>
+          (updated <span class="logfilemtime">{{ course_datetime_tag(written, course.timezone) }}</span>)
         </li>
       {% endfor %}
       </ul>
   </div>
 
-  <div style="margin-top: 20px;">
-    <h3>Task Status</h3>
-    <br />
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Task</th>
-          <th>Time</th>
-          <th>Status</th>
-          <th>Message</th>
-        </tr>
-      </thead>
-      <tbody id="tasks"></tbody>
-    </table>
-  </div>
+  <h2>Task Status</h2>
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Task</th>
+        <th scope="col">Time</th>
+        <th scope="col">Status</th>
+        <th scope="col">Message</th>
+      </tr>
+    </thead>
+    <tbody id="tasks">
+      <tr id="no-tasks"><td colspan="4">No tasks started yet.</td></tr>
+    </tbody>
+  </table>
 
 </div>
 
 {% endblock %}
 
-{% block js  %}
+{% block js %}
+{% include 'common/localize_times.html' %}
 <script src="/staticAssets/author/main.js"></script>
 {% endblock %}

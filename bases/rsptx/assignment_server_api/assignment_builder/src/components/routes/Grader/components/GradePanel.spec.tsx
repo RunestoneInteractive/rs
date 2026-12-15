@@ -98,4 +98,20 @@ describe("GradePanel", () => {
     expect(screen.getByRole("button", { name: "Previous student" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next student" })).toBeInTheDocument();
   });
+
+  it("shows only the server-provided label for an anonymous student", () => {
+    renderPanel({
+      student: {
+        ...student,
+        sid: "opaque-token",
+        first_name: undefined,
+        last_name: undefined,
+        student_label: "Student abc12345",
+        anonymous: true
+      }
+    });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Student abc12345");
+    expect(screen.queryByText("opaque-token")).not.toBeInTheDocument();
+  });
 });

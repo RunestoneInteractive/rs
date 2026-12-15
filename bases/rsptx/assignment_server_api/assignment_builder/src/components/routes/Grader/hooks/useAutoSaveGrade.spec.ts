@@ -1,7 +1,11 @@
-import { useSaveGradeMutation } from "@store/grader/grader.logic.api";
+import {
+  useSaveAnonymousGradeMutation,
+  useSaveGradeMutation
+} from "@store/grader/grader.logic.api";
 import { renderHook, act } from "@testing-library/react";
 
 vi.mock("@store/grader/grader.logic.api", () => ({
+  useSaveAnonymousGradeMutation: vi.fn(),
   useSaveGradeMutation: vi.fn()
 }));
 
@@ -15,6 +19,7 @@ import { useAutoSaveGrade } from "./useAutoSaveGrade";
 
 const mockUnwrap = vi.fn();
 const mockSaveGrade = vi.fn();
+const mockSaveAnonymousGrade = vi.fn();
 
 const defaultArgs = {
   sid: "student1",
@@ -28,6 +33,7 @@ const defaultArgs = {
 
 function setup(overrides: Partial<typeof defaultArgs> = {}, isDemo = false) {
   vi.mocked(useSaveGradeMutation).mockReturnValue([mockSaveGrade, {} as any]);
+  vi.mocked(useSaveAnonymousGradeMutation).mockReturnValue([mockSaveAnonymousGrade, {} as any]);
   vi.mocked(useGraderTourContext).mockReturnValue({
     isDemo,
     demoSelected: null,
@@ -45,8 +51,10 @@ describe("useAutoSaveGrade", () => {
     vi.useFakeTimers();
     mockUnwrap.mockReset();
     mockSaveGrade.mockReset();
+    mockSaveAnonymousGrade.mockReset();
     mockUnwrap.mockResolvedValue({});
     mockSaveGrade.mockReturnValue({ unwrap: mockUnwrap });
+    mockSaveAnonymousGrade.mockReturnValue({ unwrap: mockUnwrap });
   });
 
   afterEach(() => {
@@ -207,6 +215,26 @@ describe("useAutoSaveGrade", () => {
         })
       );
       expect(result.current.status).toBe("saved");
+    });
+
+    it("uses the anonymous mutation without sending an sid or question name", async () => {
+      const { result } = setup({ sid: "opaque-token", anonymous: true });
+
+      act(() => {
+        result.current.setScore(6);
+      });
+      await act(async () => {
+        await result.current.saveNow();
+      });
+
+      expect(mockSaveAnonymousGrade).toHaveBeenCalledWith({
+        studentToken: "opaque-token",
+        score: 6,
+        comment: "",
+        questionId: 5,
+        assignmentId: 10
+      });
+      expect(mockSaveGrade).not.toHaveBeenCalled();
     });
 
     it("does not call saveGrade when sid is undefined", async () => {

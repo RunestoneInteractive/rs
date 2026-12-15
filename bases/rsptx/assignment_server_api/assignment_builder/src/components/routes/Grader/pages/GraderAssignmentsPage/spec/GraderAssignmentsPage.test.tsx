@@ -5,16 +5,16 @@ import { fireEvent, renderWithMantine, screen } from "@/test/renderWithMantine";
 
 import { GraderAssignmentsPage } from "../GraderAssignmentsPage";
 
-const { mockUseGetAssignmentsQuery } = vi.hoisted(() => ({
-  mockUseGetAssignmentsQuery: vi.fn()
+const { mockUseGetScopedGraderAssignmentsQuery } = vi.hoisted(() => ({
+  mockUseGetScopedGraderAssignmentsQuery: vi.fn()
 }));
 
-vi.mock("@store/assignment/assignment.logic.api", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@store/assignment/assignment.logic.api")>();
+vi.mock("@store/grader/grader.logic.api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@store/grader/grader.logic.api")>();
 
   return {
     ...original,
-    useGetAssignmentsQuery: mockUseGetAssignmentsQuery
+    useGetScopedGraderAssignmentsQuery: mockUseGetScopedGraderAssignmentsQuery
   };
 });
 
@@ -39,7 +39,8 @@ const makeAssignments = (count: number) =>
     description: "",
     duedate: "2026-06-01T10:00:00",
     points: 10,
-    released: true
+    released: true,
+    blind_grading: false
   }));
 
 describe("GraderAssignmentsPage table pagination", () => {
@@ -47,8 +48,8 @@ describe("GraderAssignmentsPage table pagination", () => {
     localStorage.clear();
     // The table view is the one with a pager; cards are the default.
     localStorage.setItem("grader.assignmentsViewMode", "table");
-    mockUseGetAssignmentsQuery.mockReturnValue({
-      data: makeAssignments(30),
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments: makeAssignments(30) },
       isLoading: false
     });
   });
@@ -80,8 +81,8 @@ describe("GraderAssignmentsPage table pagination", () => {
   it("falls back to the last page when the stored page no longer exists", () => {
     localStorage.setItem("grader.assignmentsTable_pageSize", "25");
     localStorage.setItem("grader.assignmentsTable_pageIndex", "4");
-    mockUseGetAssignmentsQuery.mockReturnValue({
-      data: makeAssignments(3),
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments: makeAssignments(3) },
       isLoading: false
     });
 
@@ -109,8 +110,8 @@ describe("GraderAssignmentsPage table pagination", () => {
     const assignments = makeAssignments(1);
 
     assignments[0].description = "Visible assignment description";
-    mockUseGetAssignmentsQuery.mockReturnValue({
-      data: assignments,
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments },
       isLoading: false
     });
 
@@ -133,6 +134,18 @@ describe("GraderAssignmentsPage table pagination", () => {
       "/grader/1"
     );
   });
+
+  it("explains an empty delegated-grader assignment list without suggesting authoring", () => {
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "delegated_grader", assignments: [] },
+      isLoading: false
+    });
+
+    renderWithMantine(<GraderAssignmentsPage />);
+
+    expect(screen.getByText("No blind-grading assignments are available.")).toBeInTheDocument();
+    expect(screen.queryByText(/create an assignment/i)).not.toBeInTheDocument();
+  });
 });
 
 describe("GraderAssignmentsPage cards", () => {
@@ -144,7 +157,10 @@ describe("GraderAssignmentsPage cards", () => {
     const assignments = makeAssignments(2);
 
     assignments[1].duedate = null as unknown as string;
-    mockUseGetAssignmentsQuery.mockReturnValue({ data: assignments, isLoading: false });
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments },
+      isLoading: false
+    });
 
     renderWithMantine(<GraderAssignmentsPage />);
 
@@ -155,7 +171,10 @@ describe("GraderAssignmentsPage cards", () => {
   });
 
   it("names the card grid apart from the Assignments page around it", () => {
-    mockUseGetAssignmentsQuery.mockReturnValue({ data: makeAssignments(1), isLoading: false });
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments: makeAssignments(1) },
+      isLoading: false
+    });
 
     renderWithMantine(<GraderAssignmentsPage />);
 

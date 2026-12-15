@@ -41,6 +41,7 @@
 
 .headerActions {
   display: flex;
+  align-items: center;
   gap: var(--rs-space-2);
 }
 

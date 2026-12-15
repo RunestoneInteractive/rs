@@ -34,8 +34,9 @@ vi.mock(
   })
 );
 
-interface HarnessProps {
+interface AssignmenTestComponentProps {
   kind?: KindOfAssignment;
+  blindGrading?: boolean;
   isCollapsed?: boolean;
   activeTab?: "basic" | "readings" | "exercises";
   onTabChange?: (tab: "basic" | "readings" | "exercises") => void;
@@ -43,7 +44,7 @@ interface HarnessProps {
   onBack?: () => void;
 }
 
-const makeAssignment = (kind: KindOfAssignment): Assignment =>
+const makeAssignment = (kind: KindOfAssignment, blindGrading = false): Assignment =>
   ({
     id: 7,
     name: "Homework 3",
@@ -58,18 +59,20 @@ const makeAssignment = (kind: KindOfAssignment): Assignment =>
     visible: true,
     visible_on: null,
     hidden_on: null,
-    enforce_due: false
+    enforce_due: false,
+    blind_grading: blindGrading
   }) as Assignment;
 
-const Harness = ({
+const AssignmenTestComponent = ({
   kind = "Regular",
+  blindGrading = false,
   isCollapsed = false,
   activeTab = "basic",
   onTabChange = vi.fn(),
   onCollapse = vi.fn(),
   onBack = vi.fn()
-}: HarnessProps) => {
-  const assignment = makeAssignment(kind);
+}: AssignmenTestComponentProps) => {
+  const assignment = makeAssignment(kind, blindGrading);
   const { control, watch, setValue } = useForm<Assignment>({ defaultValues: assignment });
 
   return (
@@ -97,7 +100,7 @@ describe("AssignmentEdit", () => {
   });
 
   it("renders the assignment name and the section papers for a Regular assignment", () => {
-    renderWithMantine(<Harness kind="Regular" />);
+    renderWithMantine(<AssignmenTestComponent kind="Regular" />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Homework 3" })).toHaveFocus();
     expect(screen.getByRole("heading", { name: "Details" })).toBeInTheDocument();
@@ -109,7 +112,7 @@ describe("AssignmentEdit", () => {
   });
 
   it("shows the Behavior section and time limit only for Timed assignments", () => {
-    renderWithMantine(<Harness kind="Timed" />);
+    renderWithMantine(<AssignmenTestComponent kind="Timed" />);
 
     expect(screen.getByRole("heading", { name: "Behavior" })).toBeInTheDocument();
     expect(screen.getByText("Time limit")).toBeInTheDocument();
@@ -118,16 +121,33 @@ describe("AssignmentEdit", () => {
   });
 
   it("shows the Peer settings section only for Peer assignments", () => {
-    renderWithMantine(<Harness kind="Peer" />);
+    renderWithMantine(<AssignmenTestComponent kind="Peer" />);
 
     expect(screen.getByRole("heading", { name: "Peer settings" })).toBeInTheDocument();
     expect(screen.getByText("Show async peer")).toBeInTheDocument();
   });
 
+  it("lets an instructor enable anonymous delegated grading", () => {
+    renderWithMantine(<AssignmenTestComponent />);
+
+    const toggle = screen.getByRole("switch", { name: /^Anonymous delegated grading/ });
+
+    expect(toggle).not.toBeChecked();
+    expect(
+      screen.getByText(
+        "Course graders can grade this assignment without seeing student names. Instructors retain identity access."
+      )
+    ).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toBeChecked();
+  });
+
   it("marks the active rail item and calls onTabChange when another item is clicked", () => {
     const onTabChange = vi.fn();
 
-    renderWithMantine(<Harness activeTab="basic" onTabChange={onTabChange} />);
+    renderWithMantine(<AssignmenTestComponent activeTab="basic" onTabChange={onTabChange} />);
 
     expect(screen.getByRole("button", { name: /Basic info/ })).toHaveAttribute(
       "aria-current",
@@ -142,7 +162,7 @@ describe("AssignmentEdit", () => {
   it("hides rail labels when collapsed and keeps icon buttons clickable", () => {
     const onTabChange = vi.fn();
 
-    renderWithMantine(<Harness isCollapsed onTabChange={onTabChange} />);
+    renderWithMantine(<AssignmenTestComponent isCollapsed onTabChange={onTabChange} />);
 
     expect(screen.queryByText("Basic info")).not.toBeInTheDocument();
     expect(screen.queryByText("Assignment editor")).not.toBeInTheDocument();
@@ -157,7 +177,7 @@ describe("AssignmentEdit", () => {
   });
 
   it("renders the readings tab content when activeTab is readings", () => {
-    renderWithMantine(<Harness activeTab="readings" />);
+    renderWithMantine(<AssignmenTestComponent activeTab="readings" />);
 
     expect(screen.getByTestId("readings-tab")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Details" })).not.toBeInTheDocument();
@@ -169,7 +189,7 @@ describe("AssignmentEdit", () => {
       isExercisesLoading: false
     });
 
-    renderWithMantine(<Harness />);
+    renderWithMantine(<AssignmenTestComponent />);
 
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(

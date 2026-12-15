@@ -230,3 +230,119 @@ def test_student_answer_groups_groups_by_subchapter_and_skips_listed_selections(
     assert intro[1]["selected"] == "bank1"
     assert intro[1]["htmlsrc"] == "<div>bank1</div>"
     assert groups[1]["questions"][0]["attempts"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Chapter report layout: _section_report and _records
+# ---------------------------------------------------------------------------
+
+ERIN = "Kussman, Erin (ekussman)"
+ELI = "Cline, Elijah (elijahcline)"
+
+
+def _two_sections():
+    """Two chapters with a section each, both labelled "exercises"."""
+    return pd.DataFrame(
+        {
+            "chapter_label": ["intro", "loops"],
+            "sub_chapter_label": ["exercises", "exercises"],
+            "order": [0, 1],
+            analytics.SECTION: ["1.1 Exercises", "2.1 Exercises"],
+        }
+    )
+
+
+def test_section_report_keeps_book_order_and_fills_counts():
+    """Every section appears, in reading order, with 0 where nobody worked."""
+    pt = pd.DataFrame(
+        {
+            "chapter": ["loops"],
+            "subchapter": ["exercises"],
+            ERIN: [3.0],
+            ELI: [None],
+        }
+    )
+
+    report = analytics._section_report(pt, _two_sections(), [ERIN, ELI], 0)
+
+    assert list(report[analytics.SECTION]) == ["1.1 Exercises", "2.1 Exercises"]
+    assert list(report[ERIN]) == [0, 3]
+    assert list(report[ELI]) == [0, 0]
+    # ints, not 3.0, in the table and the CSV
+    assert analytics._records(report[[analytics.SECTION, ERIN]])[1][ERIN] == 3
+
+
+def test_section_report_tells_same_named_sections_apart():
+    """Sections are matched on chapter as well, not their label alone."""
+    pt = pd.DataFrame(
+        {"chapter": ["intro", "loops"], "subchapter": ["exercises"] * 2, ERIN: [1, 2]}
+    )
+
+    report = analytics._section_report(pt, _two_sections(), [ERIN], 0)
+
+    assert list(report[ERIN]) == [1, 2]
+
+
+def test_section_report_keeps_work_outside_the_contents():
+    """Work in a section the table of contents lacks is kept, at the end."""
+    pt = pd.DataFrame(
+        {"chapter": ["extra"], "subchapter": ["bonus"], ERIN: [5]},
+    )
+
+    report = analytics._section_report(pt, _two_sections(), [ERIN], 0)
+
+    assert list(report[analytics.SECTION]) == [
+        "1.1 Exercises",
+        "2.1 Exercises",
+        "extra/bonus",
+    ]
+    assert list(report[ERIN]) == [0, 0, 5]
+
+
+def test_section_report_orders_exercises_within_a_section():
+    """Per-exercise tables keep times blank rather than filling them."""
+    when = pd.Timestamp("2026-12-05 10:53:47.826", tz="UTC")
+    pt = pd.DataFrame(
+        {
+            "chapter": ["intro", "intro"],
+            "subchapter": ["exercises"] * 2,
+            "div_id": ["ex_b", "ex_a"],
+            ERIN: [when, pd.NaT],
+        }
+    )
+
+    report = analytics._section_report(pt, _two_sections(), [ERIN], None)
+
+    assert list(report["div_id"].iloc[:2]) == ["ex_a", "ex_b"]
+    records = analytics._records(report[["div_id", ERIN]])
+    assert records[0][ERIN] is None
+    # UTC, and saying so: the page shows it on the reader's clock.
+    assert records[1][ERIN] == "2026-12-05T10:53:47.826Z"
+
+
+def test_question_labels_name_readings_by_section_and_exercises_by_number():
+    """Readings get their section's title, exercises their book number, and
+    either falls back to the question's name."""
+    questions = pd.DataFrame(
+        {
+            "div_id": ["refs/const", "ex-2", "ex-3", "refs/vocab", "marked"],
+            "question_type": ["page", "parsonsprob", "mchoice", "page", "mchoice"],
+            "qnumber": [None, "Exercise 2.12.2 ", None, None, "Q1"],
+            "sub_chapter_name": [
+                "Constant References",
+                "Exercises",
+                "Exercises",
+                None,
+                "Reading Section",
+            ],
+            "reading_assignment": [None, "F", None, "T", "T"],
+        }
+    )
+
+    assert analytics._question_labels(questions) == [
+        "Constant References",
+        "Exercise 2.12.2",
+        "ex-3",
+        "refs/vocab",
+        "Reading Section",
+    ]
