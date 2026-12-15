@@ -1,32 +1,32 @@
 /* Instructor dashboard (admin/instructor/menu.html) */
 
+// Each .accordion is an h2 holding the .accordion-header button, then the
+// .accordion-content it opens.  aria-expanded tells screen readers whether
+// a section is open; admin.css hides a closed section with
+// visibility: hidden, which also takes its links out of the Tab order.
+
+function accordionContent(header) {
+    return header.closest(".accordion").querySelector(".accordion-content");
+}
+
+function setAccordionOpen(header, open) {
+    header.classList.toggle("active", open);
+    header.setAttribute("aria-expanded", open ? "true" : "false");
+    accordionContent(header).classList.toggle("active", open);
+}
+
 function toggleAccordion(header) {
-    const content = header.nextElementSibling;
-
-    header.classList.toggle("active");
-    content.classList.toggle("active");
-
+    setAccordionOpen(header, !header.classList.contains("active"));
     updateToggleAllButton();
 }
 
 function toggleAllAccordions() {
-    const btn = document.getElementById("toggleAllBtn");
     const allHeaders = document.querySelectorAll(".accordion-header");
-    const allContents = document.querySelectorAll(".accordion-content");
-
     const anyOpen = Array.from(allHeaders).some((h) =>
         h.classList.contains("active")
     );
-
-    if (anyOpen) {
-        allHeaders.forEach((h) => h.classList.remove("active"));
-        allContents.forEach((c) => c.classList.remove("active"));
-        btn.textContent = "Show All Sections";
-    } else {
-        allHeaders.forEach((h) => h.classList.add("active"));
-        allContents.forEach((c) => c.classList.add("active"));
-        btn.textContent = "Hide All Sections";
-    }
+    allHeaders.forEach((h) => setAccordionOpen(h, !anyOpen));
+    updateToggleAllButton();
 }
 
 function updateToggleAllButton() {
@@ -48,8 +48,16 @@ function showLTISetup() {
     window.location.href = "/admin/instructor/lti_config";
 }
 
-// Open first accordion by default
+// Point each toggle at the section it controls, then open the first one.
 document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".accordion-header").forEach((header, i) => {
+        const content = accordionContent(header);
+        if (!content.id) {
+            content.id = `menu-section-${i + 1}`;
+        }
+        header.setAttribute("aria-controls", content.id);
+    });
+
     const firstAccordion = document.querySelector(".accordion-header");
     if (firstAccordion) {
         toggleAccordion(firstAccordion);

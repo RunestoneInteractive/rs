@@ -7,6 +7,12 @@ import type { Assignment } from "@/types/assignment";
 
 import {
   graderApi,
+  identifyAnonymousGraderAnswers,
+  useGetScopedGraderAssignmentsQuery,
+  useGetScopedGraderQuestionsQuery,
+  useGetAnonymousGraderAnswersQuery,
+  useGetAnonymousGraderHistoryQuery,
+  useSaveAnonymousGradeMutation,
   useGetGraderQuestionsQuery,
   useGetGraderAnswersQuery,
   useGetGraderHistoryQuery,
@@ -62,6 +68,10 @@ describe("graderApi module exports", () => {
   });
 
   it("exports all query hooks", () => {
+    expect(typeof useGetScopedGraderAssignmentsQuery).toBe("function");
+    expect(typeof useGetScopedGraderQuestionsQuery).toBe("function");
+    expect(typeof useGetAnonymousGraderAnswersQuery).toBe("function");
+    expect(typeof useGetAnonymousGraderHistoryQuery).toBe("function");
     expect(typeof useGetGraderQuestionsQuery).toBe("function");
     expect(typeof useGetGraderAnswersQuery).toBe("function");
     expect(typeof useGetGraderHistoryQuery).toBe("function");
@@ -70,6 +80,7 @@ describe("graderApi module exports", () => {
   });
 
   it("exports all mutation hooks", () => {
+    expect(typeof useSaveAnonymousGradeMutation).toBe("function");
     expect(typeof useSaveGradeMutation).toBe("function");
     expect(typeof useRegradePreviewMutation).toBe("function");
     expect(typeof useRegradeMutation).toBe("function");
@@ -81,6 +92,11 @@ describe("graderApi module exports", () => {
   it("exposes the expected endpoint names", () => {
     const endpointNames = Object.keys(graderApi.endpoints);
 
+    expect(endpointNames).toContain("getScopedGraderAssignments");
+    expect(endpointNames).toContain("getScopedGraderQuestions");
+    expect(endpointNames).toContain("getAnonymousGraderAnswers");
+    expect(endpointNames).toContain("getAnonymousGraderHistory");
+    expect(endpointNames).toContain("saveAnonymousGrade");
     expect(endpointNames).toContain("getGraderQuestions");
     expect(endpointNames).toContain("getGraderAnswers");
     expect(endpointNames).toContain("getGraderHistory");
@@ -99,6 +115,165 @@ describe("graderApi module exports", () => {
 
     expect(state).toBeDefined();
     expect(typeof state).toBe("object");
+  });
+});
+
+describe("identity-safe grader endpoint requests", () => {
+  it("adapts anonymous answers without manufacturing a student identity", () => {
+    const result = identifyAnonymousGraderAnswers({
+      question: { id: 11, name: "q1", question_type: "shortanswer", max_points: 5 },
+      answers: [
+        {
+          student_token: "opaque-token",
+          student_label: "Student abc12345",
+          answer: "Response",
+          attempts: 1,
+          max_points: 5
+        }
+      ]
+    });
+
+    expect(result?.answers[0]).toMatchObject({
+      sid: "opaque-token",
+      student_label: "Student abc12345",
+      anonymous: true
+    });
+    expect(result?.answers[0]).not.toHaveProperty("first_name");
+    expect(result?.answers[0]).not.toHaveProperty("last_name");
+    expect(result?.answers[0]).not.toHaveProperty("email");
+  });
+
+  it("loads the assignment list from the scoped grader API", async () => {
+    let sent: any;
+
+    (baseQuery as any).mockImplementation((args: any) => {
+      sent = args;
+      return { data: { detail: { role: "delegated_grader", assignments: [] } } };
+    });
+    const store = buildStore();
+
+    const result = await store
+      .dispatch(graderApi.endpoints.getScopedGraderAssignments.initiate())
+      .unwrap();
+
+    expect(sent).toEqual({ method: "GET", url: "/assignment/grader/assignments" });
+    expect(result).toEqual({ role: "delegated_grader", assignments: [] });
+  });
+
+  it("loads question statistics without using an instructor route", async () => {
+    let sent: any;
+    const detail = { assignment: { id: 7, name: "Blind" }, questions: [] };
+
+    (baseQuery as any).mockImplementation((args: any) => {
+      sent = args;
+      return { data: { detail } };
+    });
+    const store = buildStore();
+
+    const result = await store
+      .dispatch(graderApi.endpoints.getScopedGraderQuestions.initiate(7))
+      .unwrap();
+
+    expect(sent).toEqual({
+      method: "GET",
+      url: "/assignment/grader/assignments/7/questions"
+    });
+    expect(result).toEqual(detail);
+  });
+
+  it("loads anonymous answers through the assignment-scoped API", async () => {
+    let sent: any;
+    const detail = {
+      question: { id: 11, name: "q1", question_type: "shortanswer", max_points: 5 },
+      answers: []
+    };
+
+    (baseQuery as any).mockImplementation((args: any) => {
+      sent = args;
+      return { data: { detail } };
+    });
+    const store = buildStore();
+
+    const result = await store
+      .dispatch(
+        graderApi.endpoints.getAnonymousGraderAnswers.initiate({ assignmentId: 7, questionId: 11 })
+      )
+      .unwrap();
+
+    expect(sent).toEqual({
+      method: "GET",
+      url: "/assignment/grader/assignments/7/questions/11/answers"
+    });
+    expect(result).toEqual(detail);
+  });
+
+  it("URL-encodes the opaque token when loading anonymous history", async () => {
+    let sent: any;
+    const detail = { student_token: "token/with+symbols", history: [], useinfo: [] };
+
+    (baseQuery as any).mockImplementation((args: any) => {
+      sent = args;
+      return { data: { detail } };
+    });
+    const store = buildStore();
+
+    await store
+      .dispatch(
+        graderApi.endpoints.getAnonymousGraderHistory.initiate({
+          assignmentId: 7,
+          questionId: 11,
+          studentToken: "token/with+symbols"
+        })
+      )
+      .unwrap();
+
+    expect(sent.url).toBe(
+      "/assignment/grader/assignments/7/questions/11/history?student_token=token%2Fwith%2Bsymbols"
+    );
+    expect(sent.method).toBe("GET");
+  });
+
+  it("saves a grade without sending an sid or client-only route ids", async () => {
+    let sent: any;
+    const detail = {
+      student_token: "opaque-token",
+      score: 4,
+      comment: "Clear reasoning",
+      recomputed_assignments: [7],
+      totals: { 7: 4 }
+    };
+
+    (baseQuery as any).mockImplementation((args: any) => {
+      sent = args;
+      return { data: { detail } };
+    });
+    const store = buildStore();
+
+    const result = await store
+      .dispatch(
+        graderApi.endpoints.saveAnonymousGrade.initiate({
+          assignmentId: 7,
+          questionId: 11,
+          studentToken: "opaque-token",
+          score: 4,
+          comment: "Clear reasoning"
+        })
+      )
+      .unwrap();
+
+    expect(sent).toEqual({
+      method: "POST",
+      url: "/assignment/grader/assignments/7/questions/11/grade",
+      body: {
+        student_token: "opaque-token",
+        score: 4,
+        comment: "Clear reasoning"
+      }
+    });
+    expect(sent.body).not.toHaveProperty("sid");
+    expect(sent.body).not.toHaveProperty("assignmentId");
+    expect(sent.body).not.toHaveProperty("questionId");
+    expect(result).toEqual(detail);
   });
 });
 

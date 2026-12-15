@@ -48,6 +48,7 @@ describe("useAssignmentForm", () => {
       expect(result.current.getValues("name")).toBe("");
       expect(result.current.getValues("points")).toBe(0);
       expect(result.current.getValues("kind")).toBe("Regular");
+      expect(result.current.getValues("blind_grading")).toBe(false);
     });
 
     it("uses selectedAssignment values as defaults when provided", () => {

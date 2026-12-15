@@ -13,8 +13,10 @@
   {% if user %}
   eBookConfig.username = "{{user.username}}"
   eBookConfig.email = "{{user.email}}"
-    {% if is_instructor: %}
-        eBookConfig.isInstructor = true;
+    {% if is_instructor == True or is_instructor | default(false) | lower == "true" %}
+  eBookConfig.isInstructor = true;
+    {% else %}
+  eBookConfig.isInstructor = false;
     {% endif %}
   eBookConfig.isLoggedIn = true;
   {% else %}

@@ -26,10 +26,12 @@ interface Options {
   dirtySids?: ReadonlySet<string>;
 
   questions?: ReadonlyArray<GraderQuestionStats>;
+  activeSid?: string;
+  routeSid?: (sid: string) => string;
 }
 
 export const useStudentNavigation = (opts: Options): StudentNavigation => {
-  const { answers, question, dirtySids, questions } = opts;
+  const { answers, question, dirtySids, questions, activeSid: activeSidOverride, routeSid } = opts;
   const params = useParams();
   const navigate = useNavigate();
   const { isDemo, demoSelected, setDemoSelected } = useGraderTourContext();
@@ -37,7 +39,7 @@ export const useStudentNavigation = (opts: Options): StudentNavigation => {
   const aid = Number(params.assignmentId);
   const qid = Number(params.questionId);
   const sidParam = params.sid;
-  const activeSid = isDemo ? demoSelected?.sid : sidParam;
+  const activeSid = isDemo ? demoSelected?.sid : (activeSidOverride ?? sidParam);
 
   const currentIndex = useMemo(() => {
     if (!activeSid) return -1;
@@ -70,9 +72,11 @@ export const useStudentNavigation = (opts: Options): StudentNavigation => {
         setDemoSelected(row);
         return;
       }
-      navigate(`/grader/${aid}/questions/${qid}/students/${encodeURIComponent(sid)}`);
+      const routeValue = routeSid ? routeSid(sid) : sid;
+
+      navigate(`/grader/${aid}/questions/${qid}/students/${encodeURIComponent(routeValue)}`);
     },
-    [aid, qid, answers, isDemo, navigate, setDemoSelected]
+    [aid, qid, answers, isDemo, navigate, routeSid, setDemoSelected]
   );
 
   const goToQuestion = useCallback(

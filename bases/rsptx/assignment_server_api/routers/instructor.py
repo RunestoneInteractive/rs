@@ -44,9 +44,12 @@ from rsptx.db.crud import (
     upsert_deadline_exception,
     create_question,
     fetch_course,
+    fetch_course_grader_users,
     fetch_instructor_courses,
     fetch_recent_instructor_courses,
     fetch_users_for_course,
+    grant_course_grader,
+    is_course_grader,
     create_code_entry,
     fetch_subchapters,
     create_assignment,
@@ -67,6 +70,7 @@ from rsptx.db.crud import (
     record_course_access,
     update_user,
     user_in_course,
+    revoke_course_grader,
     get_peer_votes,
     search_exercises,
     fetch_shareable_assignment_tree,
@@ -137,6 +141,10 @@ router = APIRouter(
     prefix="/instructor",
     tags=["instructor"],
 )
+
+
+class DelegatedGraderPayload(BaseModel):
+    user_id: int
 
 
 class SwitchInstructorCourseRequest(BaseModel):
@@ -1003,19 +1011,21 @@ async def search_questions(
     return make_json_response(status=status.HTTP_200_OK, detail={"questions": qlist})
 
 
-@router.get("/builder")
-@router.get("/builder/{path:path}")
 async def get_builder(
     request: Request,
     path: str = "",
     user=Depends(auth_manager),
     response_class=HTMLResponse,
+    allow_delegated_grader: bool = False,
 ):
     # get the course
     course = await fetch_course(user.course_name)
     await log_this_function(user)
     user_is_instructor = await is_instructor(request, user=user)
-    if not user_is_instructor:
+    user_is_delegated_grader = allow_delegated_grader and await is_course_grader(
+        course.id, user.id
+    )
+    if not (user_is_instructor or user_is_delegated_grader):
         return RedirectResponse(url="/")
 
     # verify that the instructor is allowed to access this assignment
@@ -1057,11 +1067,28 @@ async def get_builder(
     # return HTMLResponse(content=content)
 
 
+@router.get("/builder")
+@router.get("/builder/{path:path}")
+async def get_builder_page(
+    request: Request,
+    path: str = "",
+    user=Depends(auth_manager),
+    response_class=HTMLResponse,
+):
+    return await get_builder(request, path, user, response_class)
+
+
 @router.get("/grader")
 async def get_grader(
     request: Request, user=Depends(auth_manager), response_class=HTMLResponse
 ):
-    return await get_builder(request, "/grader", user, response_class)
+    return await get_builder(
+        request,
+        "/grader",
+        user,
+        response_class,
+        allow_delegated_grader=True,
+    )
 
 
 @router.get("/grader/{subpath:path}")
@@ -1071,7 +1098,13 @@ async def get_grader_subpath(
     user=Depends(auth_manager),
     response_class=HTMLResponse,
 ):
-    return await get_builder(request, "/grader", user, response_class)
+    return await get_builder(
+        request,
+        "/grader",
+        user,
+        response_class,
+        allow_delegated_grader=True,
+    )
 
 
 @router.get("/except")
@@ -1199,6 +1232,77 @@ async def get_course_roster(
     ]
 
     return make_json_response(status=status.HTTP_200_OK, detail={"students": students})
+
+
+def _delegated_grader_user(user):
+    return {
+        "id": user.id,
+        "username": user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+    }
+
+
+@router.get("/delegated_graders")
+@instructor_role_required()
+async def get_delegated_graders(request: Request, user=Depends(auth_manager)):
+    """List delegated graders and course members who can be granted access."""
+
+    course = await fetch_course(user.course_name)
+    roster = await fetch_users_for_course(user.course_name)
+    graders = await fetch_course_grader_users(course.id)
+    grader_ids = {grader.id for grader in graders}
+    return make_json_response(
+        status=status.HTTP_200_OK,
+        detail={
+            "graders": [_delegated_grader_user(grader) for grader in graders],
+            "eligible_students": [
+                _delegated_grader_user(member)
+                for member in roster
+                if member.id not in grader_ids
+            ],
+        },
+    )
+
+
+@router.post("/delegated_graders")
+@instructor_role_required()
+async def add_delegated_grader(
+    request: Request,
+    payload: DelegatedGraderPayload,
+    user=Depends(auth_manager),
+):
+    """Grant delegated grading only to a member of the active course."""
+
+    course = await fetch_course(user.course_name)
+    if not await user_in_course(payload.user_id, course.id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course member not found",
+        )
+    await grant_course_grader(course.id, payload.user_id)
+    return make_json_response(
+        status=status.HTTP_200_OK,
+        detail={"user_id": payload.user_id},
+    )
+
+
+@router.delete("/delegated_graders/{user_id}")
+@instructor_role_required()
+async def remove_delegated_grader(
+    request: Request,
+    user_id: int,
+    user=Depends(auth_manager),
+):
+    """Revoke delegated grading in the active course only."""
+
+    course = await fetch_course(user.course_name)
+    removed = await revoke_course_grader(course.id, user_id)
+    return make_json_response(
+        status=status.HTTP_200_OK,
+        detail={"user_id": user_id, "removed": removed},
+    )
 
 
 @router.post("/save_exception")

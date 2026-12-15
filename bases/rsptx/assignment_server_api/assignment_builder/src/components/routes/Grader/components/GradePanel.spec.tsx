@@ -17,12 +17,12 @@ const student: GraderStudentAnswer = {
   max_points: 10
 };
 
-const renderPanel = () => {
+const renderPanel = (selectedStudent = student) => {
   const onAutoAdvanceChange = vi.fn();
 
   renderWithMantine(
     <GradePanel
-      student={student}
+      student={selectedStudent}
       maxPoints={10}
       score={4}
       comment="Good work"
@@ -60,5 +60,19 @@ describe("GradePanel", () => {
     await userEvent.click(screen.getByLabelText("Auto-advance after save"));
 
     expect(onAutoAdvanceChange).toHaveBeenCalledWith(true);
+  });
+
+  it("shows only the server-provided label for an anonymous student", () => {
+    renderPanel({
+      ...student,
+      sid: "opaque-token",
+      first_name: undefined,
+      last_name: undefined,
+      student_label: "Student abc12345",
+      anonymous: true
+    });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Student abc12345");
+    expect(screen.queryByText("opaque-token")).not.toBeInTheDocument();
   });
 });

@@ -65,7 +65,24 @@
     gap: 6px;
 }
 
-.control-group label:first-child {
+/* The label of a select and the legend of a radio group.  Only a direct
+   child: the first radio button's label is not a heading. */
+fieldset.control-group {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.control-group legend {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.control-group > label:first-child,
+.control-group legend {
     font-weight: 600;
     font-size: 13px;
     color: var(--rs-color-text-subtle);
@@ -119,7 +136,8 @@
     background: linear-gradient(135deg, var(--rs-color-primary-hover), var(--rs-color-primary-deep));
 }
 
-.btn-generate:disabled {
+.btn-generate:disabled,
+.btn-generate[aria-disabled="true"] {
     opacity: 0.65;
     cursor: not-allowed;
 }
@@ -165,6 +183,10 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 10px;
+}
+
+.error-message {
+    margin: 0 0 20px;
 }
 
 .row-count {

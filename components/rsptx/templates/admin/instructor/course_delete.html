@@ -13,7 +13,7 @@ Delete Course
     </div>
 
     <div class="course-info">
-        <h3>{{ course.course_name }}</h3>
+        <h2>{{ course.course_name }}</h2>
         <p>Base Course: {{ course.base_course }}</p>
         {% if course.term_start_date %}
         <p>Term Start: {{ course.term_start_date.strftime("%B %d, %Y") }}</p>
@@ -21,9 +21,9 @@ Delete Course
     </div>
 
     <div class="warning-box warning-box--danger">
-        <h3>🚨 CRITICAL WARNING - THIS ACTION CANNOT BE UNDONE</h3>
+        <h2>🚨 CRITICAL WARNING - THIS ACTION CANNOT BE UNDONE</h2>
 
-        <h4>Deleting this course will permanently:</h4>
+        <h3>Deleting this course will permanently:</h3>
         <ul>
             <li><strong>Remove the course for ALL students</strong> - they will lose access immediately</li>
             <li><strong>Delete ALL custom assignments</strong> you have created for this course</li>
@@ -32,7 +32,7 @@ Delete Course
             <li><strong>Remove ALL instructor and TA access</strong> to this course</li>
         </ul>
 
-        <h4>This will affect:</h4>
+        <h3>This will affect:</h3>
         <ul>
             <li>All sections under this course</li>
             <li>All enrolled students (they will lose access to course materials)</li>
@@ -49,7 +49,7 @@ Delete Course
     </div>
 
     <div class="confirmation-section">
-        <h3>Confirmation Required</h3>
+        <h2>Confirmation Required</h2>
         <p>To proceed with deleting <strong>{{ course.course_name }}</strong>, please type the course name exactly as
             shown below:</p>
 

@@ -38,7 +38,7 @@ function AppContent() {
   const { sentinelRef, scrolled } = useScrollShadow();
   const { data: instructorCourses = [], refetch: refetchInstructorCourses } =
     useGetRecentInstructorCoursesQuery(undefined, {
-      skip: window.eBookConfig.isInstructor === false
+      skip: window.eBookConfig.isInstructor !== true
     });
   const [switchInstructorCourse, { isLoading: isSwitchingCourse }] =
     useSwitchInstructorCourseMutation();
@@ -66,7 +66,7 @@ function AppContent() {
 
     let cancelled = false;
     const handlePageShow = async (event: PageTransitionEvent) => {
-      if (event.persisted && window.eBookConfig.isInstructor !== false) {
+      if (event.persisted && window.eBookConfig.isInstructor === true) {
         try {
           const refreshed = await refetchInstructorCourses();
 

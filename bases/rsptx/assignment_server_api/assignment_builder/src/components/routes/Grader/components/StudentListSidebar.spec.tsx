@@ -60,6 +60,24 @@ describe("StudentListSidebar", () => {
     expect(within(options[2]).getAllByText("s3").length).toBeGreaterThanOrEqual(1);
   });
 
+  it("does not render or search an anonymous student's opaque token", async () => {
+    renderSidebar({
+      answers: [
+        makeAnswer({
+          sid: "opaque-token",
+          student_label: "Student abc12345",
+          anonymous: true
+        })
+      ]
+    });
+
+    expect(screen.getByText("Student abc12345")).toBeInTheDocument();
+    expect(screen.queryByText("opaque-token")).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Search students" }), "opaque-token");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
   it("filters the list by name and shows an empty note when nothing matches", async () => {
     renderSidebar();
     const filter = screen.getByPlaceholderText("Search students…");

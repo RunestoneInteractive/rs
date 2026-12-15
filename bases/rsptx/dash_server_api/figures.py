@@ -8,6 +8,7 @@ returns and the reading chart the one from
 one -- a book page, an assignment -- draws it the same way.
 """
 
+import math
 import re
 
 import plotly.graph_objects as go
@@ -70,6 +71,18 @@ def _short_label(label: str) -> str:
     return label[: MAX_AXIS_LABEL - 1] + "…"
 
 
+def _student_tick_step(top: int, ticks: int = 8) -> int:
+    """A whole-number step for the student axis giving about ``ticks`` ticks.
+
+    Plotly's own choice for a small class is 0.5, and the axis's ``,d`` format
+    then prints every number twice: 0 1 1 2 2 ...  The step is 1, 2 or 5 times
+    a power of ten, as Plotly would choose, but never less than 1.
+    """
+    raw = max(top / ticks, 1)
+    power = 10 ** math.floor(math.log10(raw))
+    return next(m * power for m in (1, 2, 5, 10) if m * power >= raw)
+
+
 def _axis_labels(outcomes) -> list:
     """Short row labels, disambiguated by div_id where two would collide.
 
@@ -93,6 +106,7 @@ def _stacked_figure(frame, buckets, labels, colors, details, headline) -> go.Fig
     fig = go.Figure()
     axis_labels = _axis_labels(frame)
     total = frame["students"].clip(lower=1)
+    top = int(frame["students"].max() or 1)
     for bucket in buckets:
         counts = frame[bucket]
         if not counts.any():
@@ -134,6 +148,9 @@ def _stacked_figure(frame, buckets, labels, colors, details, headline) -> go.Fig
         paper_bgcolor=SURFACE,
         font=dict(color=INK, size=13),
         uniformtext=dict(mode="hide", minsize=11),
+        # Plotly hides the legend when there is one trace, which would leave
+        # an all-gray chart with nothing saying what gray means.
+        showlegend=True,
         legend=dict(
             orientation="h",
             yanchor="bottom",
@@ -148,7 +165,9 @@ def _stacked_figure(frame, buckets, labels, colors, details, headline) -> go.Fig
             gridcolor=GRID,
             gridwidth=1,
             zeroline=False,
-            range=[0, int(frame["students"].max() or 1)],
+            range=[0, top],
+            tick0=0,
+            dtick=_student_tick_step(top),
             tickformat=",d",
             fixedrange=True,
         ),
@@ -196,7 +215,7 @@ def reading_table(progress) -> html.Table:
     """The reading chart's numbers as a table."""
     header = html.Tr(
         [
-            html.Th("Reading", scope="col"),
+            html.Th("Reading", scope="col", className="dash-text"),
             html.Th("Activities required", scope="col"),
         ]
         + [html.Th(READING_LABELS[s], scope="col") for s in READING_STATES]
@@ -213,11 +232,21 @@ def reading_table(progress) -> html.Table:
     )
 
 
+def _not_graded() -> html.Span:
+    """A dash for sighted readers; "not graded" for screen readers."""
+    return html.Span(
+        [
+            html.Span("—", **{"aria-hidden": "true"}),
+            html.Span("not graded", className="visually-hidden"),
+        ]
+    )
+
+
 def outcome_table(outcomes) -> html.Table:
     """The chart's numbers as a table: the accessible, exact view."""
     header = html.Tr(
         [
-            html.Th("Question", scope="col"),
+            html.Th("Question", scope="col", className="dash-text"),
             html.Th("Type", scope="col", className="dash-text"),
         ]
         + [html.Th(OUTCOME_LABELS[b], scope="col") for b in OUTCOMES]
@@ -232,7 +261,7 @@ def outcome_table(outcomes) -> html.Table:
                 html.Td(
                     getattr(row, b)
                     if row.graded or b in ("tried", "not_tried")
-                    else "—"
+                    else _not_graded()
                 )
                 for b in OUTCOMES
             ]
@@ -244,18 +273,49 @@ def outcome_table(outcomes) -> html.Table:
     )
 
 
-def chart_block(figure, table, heading=None) -> list:
-    """A chart with its table view beneath it, under an optional heading."""
+def chart_block(figure, table, heading=None, subject=None) -> list:
+    """A chart with its table view beneath it, under an optional heading.
+
+    :param subject: what the chart shows, e.g. "Exercises"; defaults to the
+        heading.  It names the chart, the table and the table's toggle, so
+        that two charts on a page are told apart.
+    """
     block = [] if heading is None else [html.H2(heading, className="dash-section")]
+    subject = subject or heading
+    toggle = f"Show {subject.lower()} as a table"
+    table.children = [html.Caption(subject, className="visually-hidden")] + list(
+        table.children
+    )
     return block + [
-        dcc.Graph(
-            figure=figure,
-            # Zoom and pan are off, so the mode bar has nothing to offer and
-            # would sit on top of the legend.
-            config={"displayModeBar": False, "responsive": True},
+        # Plotly's SVG would be read as a jumble of tick labels, so screen
+        # readers get it as one image and the numbers from the table.
+        html.Div(
+            dcc.Graph(
+                figure=figure,
+                # Zoom and pan are off, so the mode bar has nothing to offer
+                # and would sit on top of the legend.
+                config={"displayModeBar": False, "responsive": True},
+            ),
+            role="img",
+            **{
+                "aria-label": f"{subject} chart. The same numbers are in the "
+                f"table below, under {toggle}."
+            },
         ),
         html.Details(
-            [html.Summary("Show as a table"), table],
+            [
+                html.Summary(toggle),
+                # A narrow table scrolls inside this box rather than the page.
+                # The box can take focus, so the keyboard can scroll it; the
+                # toggle stays outside, so it doesn't scroll away.
+                html.Div(
+                    table,
+                    className="dash-table-scroll",
+                    tabIndex=0,
+                    role="region",
+                    **{"aria-label": f"{subject} table"},
+                ),
+            ],
             className="dash-table-view",
         ),
     ]

@@ -106,7 +106,8 @@ export const buildNavBar = (
       label: "Dashboard",
       icon: "cog",
       href: "/admin/instructor/menu",
-      onClick: () => navigateToPath("/admin/instructor/menu")
+      onClick: () => navigateToPath("/admin/instructor/menu"),
+      visible: isInstructor === true
     },
     {
       label: "Grader",
@@ -120,7 +121,8 @@ export const buildNavBar = (
       icon: "file-edit",
       href: "/assignment/instructor/builder",
       onClick: () => navigateToPath("builder"),
-      activePrefixes: ["/builder", "/"]
+      activePrefixes: ["/builder", "/"],
+      visible: isInstructor === true
     },
     {
       label: "User",
