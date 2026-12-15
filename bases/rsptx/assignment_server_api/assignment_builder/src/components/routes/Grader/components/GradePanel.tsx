@@ -32,6 +32,11 @@ interface Props {
 
   autoAdvance?: boolean;
   onAutoAdvanceChange?: (value: boolean) => void;
+
+  /** Offered beside the save status when the student's last save can be undone. */
+  onUndo?: () => void;
+  /** Whether J and K move between students; the buttons name them only then. */
+  singleKeyShortcuts?: boolean;
 }
 
 export interface GradePanelHandle {
@@ -59,7 +64,9 @@ export const GradePanel = forwardRef<GradePanelHandle, Props>(function GradePane
     onNext,
     onRetry,
     autoAdvance,
-    onAutoAdvanceChange
+    onAutoAdvanceChange,
+    onUndo,
+    singleKeyShortcuts = true
   } = props;
 
   const scoreInputRef = useRef<HTMLInputElement | null>(null);
@@ -72,6 +79,8 @@ export const GradePanel = forwardRef<GradePanelHandle, Props>(function GradePane
 
   const isDisabled = disabled || !student;
   const studentName = student ? studentDisplayName(student) : "No student selected";
+  const prevLabel = singleKeyShortcuts ? "Previous student (K)" : "Previous student";
+  const nextLabel = singleKeyShortcuts ? "Next student (J)" : "Next student";
 
   return (
     <div className={styles.gradePane} data-tour="grader-grade-panel">
@@ -83,7 +92,8 @@ export const GradePanel = forwardRef<GradePanelHandle, Props>(function GradePane
           aria-live="polite"
           aria-atomic="true"
         >
-          <div className={styles.gradePaneName}>{studentName}</div>
+          {/* A heading, so heading navigation lands just before the fields. */}
+          <h3 className={styles.gradePaneName}>{studentName}</h3>
           <div className={styles.gradePaneMeta}>
             {student ? (
               <>
@@ -100,6 +110,16 @@ export const GradePanel = forwardRef<GradePanelHandle, Props>(function GradePane
           </div>
         </div>
         <SaveStatusPill status={status} onRetry={onRetry} errorMessage={errorMessage} />
+        {onUndo && (
+          <Button
+            leftSection={<Icon name="undo" size={14} />}
+            variant="subtle"
+            size="xs"
+            onClick={onUndo}
+          >
+            Undo save
+          </Button>
+        )}
       </div>
 
       {onAutoAdvanceChange && (
@@ -120,26 +140,26 @@ export const GradePanel = forwardRef<GradePanelHandle, Props>(function GradePane
       )}
 
       <div className={styles.gradePaneNav}>
-        <Tooltip label="Previous student (K)" position="bottom">
+        <Tooltip label={prevLabel} position="bottom">
           <Button
             leftSection={<Icon name="chevron-left" size={14} />}
             variant="default"
             onClick={onPrev}
             disabled={!hasPrev}
             size="xs"
-            aria-label="Previous student (K)"
+            aria-label={prevLabel}
           >
             Prev
           </Button>
         </Tooltip>
-        <Tooltip label="Next student (J)" position="bottom">
+        <Tooltip label={nextLabel} position="bottom">
           <Button
             rightSection={<Icon name="chevron-right" size={14} />}
             variant="default"
             onClick={onNext}
             disabled={!hasNext}
             size="xs"
-            aria-label="Next student (J)"
+            aria-label={nextLabel}
             data-tour="grader-next"
           >
             Next

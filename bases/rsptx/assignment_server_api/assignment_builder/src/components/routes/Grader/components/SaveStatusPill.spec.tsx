@@ -9,28 +9,38 @@ describe("SaveStatusPill", () => {
   it("renders nothing when status is idle", () => {
     renderWithMantine(<SaveStatusPill status="idle" />);
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("save-status")).not.toBeInTheDocument();
   });
 
   it("shows 'Unsaved' for the dirty status", () => {
     renderWithMantine(<SaveStatusPill status="dirty" />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Unsaved");
+    expect(screen.getByTestId("save-status")).toHaveTextContent("Unsaved");
   });
 
   it("shows 'Saving…' for the saving status", () => {
     renderWithMantine(<SaveStatusPill status="saving" />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Saving…");
+    expect(screen.getByTestId("save-status")).toHaveTextContent("Saving…");
   });
 
   it("shows 'Saved' with the draw-in checkmark for the saved status", () => {
     renderWithMantine(<SaveStatusPill status="saved" />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("Saved");
-    expect(screen.getByRole("status")).toHaveAttribute("aria-atomic", "true");
+    expect(screen.getByTestId("save-status")).toHaveTextContent("Saved");
     expect(screen.getByTestId("save-pill-checkmark")).toBeInTheDocument();
   });
+
+  it.each(["dirty", "saving", "saved"] as const)(
+    "does not announce the %s status, which the save toast reports",
+    (status) => {
+      renderWithMantine(<SaveStatusPill status={status} />);
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByTestId("save-status")).not.toHaveAttribute("aria-live");
+    }
+  );
 
   it("shows 'Save failed' with a Retry button that calls onRetry", async () => {
     const onRetry = vi.fn();

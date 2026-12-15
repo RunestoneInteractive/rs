@@ -1,4 +1,4 @@
-import { Center, Checkbox, Loader, TextInput } from "@mantine/core";
+import { Center, Checkbox, Loader, TextInput, VisuallyHidden } from "@mantine/core";
 import { RosterStudent, useGetCourseRosterQuery } from "@store/grader/grader.logic.api";
 import React, { useId, useMemo, useState } from "react";
 
@@ -28,6 +28,7 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
   const { data: roster, isLoading, isError } = useGetCourseRosterQuery();
   const [search, setSearch] = useState("");
   const searchInputId = useId();
+  const labelId = useId();
 
   const students = useMemo(() => {
     const list = roster ?? [];
@@ -71,7 +72,7 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
   return (
     <div className={styles.multiSelectRoot}>
       <div className={`${styles.sectionCardHead} ${styles.multiSelectHead}`}>
-        <label className={styles.fieldHint} htmlFor={searchInputId}>
+        <label id={labelId} className={styles.fieldHint} htmlFor={searchInputId}>
           {label}
           {selected.length > 0 && (
             <span className={styles.textSubtle}> &middot; {selected.length} selected</span>
@@ -89,7 +90,20 @@ export const StudentMultiSelect: React.FC<StudentMultiSelectProps> = ({
         leftSection={<Icon name="search" />}
         size="sm"
       />
-      <div className={styles.rosterList} style={{ maxHeight: height }}>
+      {/* Announces how many students a search leaves. Empty without a search,
+          so opening the list announces nothing. */}
+      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
+        {search.trim() && !isLoading && !isError
+          ? `${filtered.length} of ${students.length} students shown.`
+          : ""}
+      </VisuallyHidden>
+      {/* The label names the checkboxes as a group, as well as the search box. */}
+      <div
+        className={styles.rosterList}
+        style={{ maxHeight: height }}
+        role="group"
+        aria-labelledby={labelId}
+      >
         {isLoading ? (
           <Center p="md">
             <Loader size="sm" />

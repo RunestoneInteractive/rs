@@ -1,3 +1,4 @@
+import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fireEvent, renderWithMantine, screen } from "@/test/renderWithMantine";
@@ -18,6 +19,16 @@ vi.mock("@store/grader/grader.logic.api", async (importOriginal) => {
 });
 
 vi.mock("react-router-dom", () => ({
+  // No router here: a plain anchor shows where the link goes.
+  Link: ({
+    to,
+    children,
+    ...props
+  }: { to: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
   useNavigate: () => vi.fn()
 }));
 
@@ -115,6 +126,15 @@ describe("GraderAssignmentsPage table pagination", () => {
     expect(screen.getByRole("textbox", { name: "Filter by Due date" })).toBeInTheDocument();
   });
 
+  it("links each assignment name to its grading page", () => {
+    renderWithMantine(<GraderAssignmentsPage />);
+
+    expect(screen.getByRole("link", { name: "Assignment 01" })).toHaveAttribute(
+      "href",
+      "/grader/1"
+    );
+  });
+
   it("explains an empty delegated-grader assignment list without suggesting authoring", () => {
     mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
       data: { role: "delegated_grader", assignments: [] },
@@ -125,5 +145,40 @@ describe("GraderAssignmentsPage table pagination", () => {
 
     expect(screen.getByText("No blind-grading assignments are available.")).toBeInTheDocument();
     expect(screen.queryByText(/create an assignment/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("GraderAssignmentsPage cards", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("says which date is the due date", () => {
+    const assignments = makeAssignments(2);
+
+    assignments[1].duedate = null as unknown as string;
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments },
+      isLoading: false
+    });
+
+    renderWithMantine(<GraderAssignmentsPage />);
+
+    expect(
+      screen.getByRole("button", { name: /^Assignment 01 Due \w{3} \d+, 2026 / })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Assignment 02 No due date / })).toBeInTheDocument();
+  });
+
+  it("names the card grid apart from the Assignments page around it", () => {
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments: makeAssignments(1) },
+      isLoading: false
+    });
+
+    renderWithMantine(<GraderAssignmentsPage />);
+
+    expect(screen.getByRole("region", { name: "Assignment list" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Assignments" })).not.toBeInTheDocument();
   });
 });
