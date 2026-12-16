@@ -106,12 +106,19 @@ ActiveCode classes.
     ``EditorView``.  The grader preview, LiveCode and book authors' own
     scripts reach ``window.componentMap[id].editor``, so ``ACEditor`` keeps
     the CodeMirror 5 names they use: ``getValue``, ``setValue``,
-    ``refresh``, ``getWrapperElement`` and the ``acEditEvent`` flag.
-    ``setValue`` is not reported as a student edit.
+    ``refresh``, ``getWrapperElement``, ``on("change", handler)`` (the
+    only CodeMirror 5 event) and the ``acEditEvent`` flag.  ``setValue`` is
+    not reported as a student edit, but does call ``change`` handlers.
 *   ``ac_languages.js`` — the CodeMirror language for each ``data-lang``
     value.  See :doc:`new_language`.
 *   ``ac_regions.js`` — the read-only visible prefix (``^^^!``) and suffix
-    (``===!``), and the lines named by ``data-highlight-lines``.
+    (``===!``), and the lines named by ``data-highlight-lines``.  Screen
+    readers can't see the fills or lock icons, so the editing area's
+    ``aria-describedby`` lists the locked and highlighted lines.  Moving the
+    cursor to another line announces "Locked" or "Highlighted" (or both)
+    after the screen reader reads a line that is, and "Editable" on
+    leaving the locked lines.  An edit refused by a lock is announced too
+    (at most every two seconds).
 *   ``ac_theme.js`` — the light and dark themes.
 
 RST books get their JavaScript from the ``legacy_support`` branch, which

@@ -2,7 +2,7 @@
 // The locked-region rules match CodeMirror 5's markText({readOnly}) as
 // ActiveCode configured it (inclusiveLeft on the prefix, inclusiveRight on
 // the suffix).
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { undo } from "@codemirror/commands";
 import { ACEditor } from "../js/ac_editor.js";
 import { parseLineList } from "../js/ac_regions.js";
@@ -205,5 +205,200 @@ describe("parseLineList", () => {
         ["x, 2", [2]],
     ])("parses %j", (spec, expected) => {
         expect(parseLineList(spec)).toEqual(expected);
+    });
+});
+
+describe("for screen readers", () => {
+    const describedBy = (ed) =>
+        ed.view.contentDOM.getAttribute("aria-describedby");
+    const description = (ed) =>
+        document.getElementById(describedBy(ed))?.textContent ?? null;
+    const announcement = (ed) =>
+        ed.dom.querySelector(".cm-announced")?.textContent ?? "";
+    const LOCKED_EDIT = "Locked lines can't be edited.";
+
+    // The announcement is throttled, and earlier tests refuse edits at the
+    // real time; start each test well past the last one.
+    let now = Date.now();
+    beforeEach(() => {
+        now += 60_000;
+        vi.spyOn(Date, "now").mockImplementation(() => now);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("has no description when nothing is locked or highlighted", () => {
+        const ed = makeEditor(CODE, null);
+        expect(describedBy(ed)).toBe(null);
+    });
+
+    it("describes the locked lines", () => {
+        const ed = makeEditor("A\nB\nstudent\nC", { prefix: 4, suffix: 1 });
+        expect(description(ed)).toBe(
+            "Locked lines, which can't be edited: 1 to 2, 4.",
+        );
+    });
+
+    it("describes the highlighted lines, grouping neighbors", () => {
+        const ed = makeEditor("a\nb\nc\nd\ne", null);
+        ed.setHighlightedLines([1, 3, 4, 5]);
+        expect(description(ed)).toBe("Highlighted lines: 1, 3 to 5.");
+    });
+
+    it("describes both from a hidden element", () => {
+        const ed = makeEditor();
+        ed.setHighlightedLines([2]);
+        expect(description(ed)).toBe(
+            "Locked lines, which can't be edited: 1, 3. Highlighted lines: 2.",
+        );
+        expect(document.getElementById(describedBy(ed)).hidden).toBe(true);
+    });
+
+    it("follows the lines as the student edits", () => {
+        const ed = makeEditor("PRE\na\nb\nSUF");
+        ed.setHighlightedLines([3]);
+        edit(ed, 5, 5, "\nnew");
+        expect(description(ed)).toBe(
+            "Locked lines, which can't be edited: 1, 5. Highlighted lines: 4.",
+        );
+    });
+
+    it("drops the description when the locks go", () => {
+        const ed = makeEditor();
+        ed.setLockedRegions({});
+        expect(describedBy(ed)).toBe(null);
+    });
+
+    it("gives each editor its own description", () => {
+        expect(describedBy(makeEditor())).not.toBe(describedBy(makeEditor()));
+    });
+
+    it("removes the description with the editor", () => {
+        const ed = makeEditor();
+        const id = describedBy(ed);
+        ed.destroy();
+        expect(document.getElementById(id)).toBe(null);
+    });
+
+    it("announces a refused edit", () => {
+        const ed = makeEditor();
+        edit(ed, 2, 2, "X");
+        expect(ed.getValue()).toBe(CODE);
+        expect(announcement(ed)).toBe(LOCKED_EDIT);
+    });
+
+    it("announces an edit that was clipped", () => {
+        const ed = makeEditor();
+        edit(ed, 2, 6);
+        expect(ed.getValue()).toBe("PRE\nudent\nSUF");
+        expect(announcement(ed)).toBe(LOCKED_EDIT);
+    });
+
+    it("says nothing about an allowed edit", () => {
+        const ed = makeEditor();
+        edit(ed, 6, 6, "X");
+        expect(announcement(ed)).toBe("");
+    });
+
+    it("says it at most every two seconds as edits keep hitting the lock", () => {
+        const ed = makeEditor();
+        const region = ed.dom.querySelector(".cm-announced");
+        const said = [];
+        for (const step of [0, 500, 1000, 600]) {
+            now += step;
+            region.textContent = "";
+            edit(ed, 2, 2, "X");
+            said.push(region.textContent === LOCKED_EDIT);
+        }
+        // At 0, 500, 1500 and 2100 ms
+        expect(said).toEqual([true, false, false, true]);
+    });
+});
+
+describe("announcing the status of the line the cursor moves to", () => {
+    // Lines: 1 "PRE" and 4 "SUF" locked, 2 "a" and 3 "b" editable.
+    const DOC = "PRE\na\nb\nSUF";
+    const LINE = { 1: 0, 2: 4, 3: 6, 4: 8 };
+
+    function editorOnLine(line, highlights = []) {
+        const ed = makeEditor(DOC);
+        ed.setHighlightedLines(highlights);
+        ed.view.dispatch({ selection: { anchor: LINE[line] } });
+        return ed;
+    }
+
+    // As the arrow keys ("select") and clicks do; null for a move by code.
+    function moveToPos(ed, anchor, userEvent = "select") {
+        const region = ed.dom.querySelector(".cm-announced");
+        region.textContent = "";
+        const spec = { selection: { anchor } };
+        if (userEvent) spec.userEvent = userEvent;
+        ed.view.dispatch(spec);
+        return region.textContent;
+    }
+    const moveTo = (ed, line, userEvent) =>
+        moveToPos(ed, LINE[line], userEvent);
+
+    it.each([
+        ["editable onto locked", 2, 1, [], "Locked"],
+        ["locked onto editable", 1, 2, [], "Editable"],
+        ["editable onto highlighted", 2, 3, [3], "Highlighted"],
+        [
+            "editable onto locked and highlighted",
+            2,
+            1,
+            [1],
+            "Locked, highlighted",
+        ],
+        [
+            "locked onto editable and highlighted",
+            4,
+            3,
+            [3],
+            "Editable, highlighted",
+        ],
+        ["locked onto another locked line", 4, 1, [], "Locked"],
+        [
+            "locked onto a highlighted locked line",
+            4,
+            1,
+            [1],
+            "Locked, highlighted",
+        ],
+        [
+            "highlighted onto another highlighted line",
+            3,
+            2,
+            [2, 3],
+            "Highlighted",
+        ],
+    ])("says so moving from %s", (_, from, to, highlights, expected) => {
+        expect(moveTo(editorOnLine(from, highlights), to)).toBe(expected);
+    });
+
+    it.each([
+        ["between editable lines", 2, 3, []],
+        ["off a highlighted line onto an editable one", 3, 2, [3]],
+    ])("says nothing moving %s", (_, from, to, highlights) => {
+        expect(moveTo(editorOnLine(from, highlights), to)).toBe("");
+    });
+
+    it("says nothing moving along a locked line", () => {
+        expect(moveToPos(editorOnLine(1), 2)).toBe("");
+    });
+
+    it("counts a pointer click as a move", () => {
+        expect(moveTo(editorOnLine(2), 1, "select.pointer")).toBe("Locked");
+    });
+
+    it("says nothing when code moves the cursor", () => {
+        expect(moveTo(editorOnLine(2), 1, null)).toBe("");
+    });
+
+    it("says nothing while the student types", () => {
+        const ed = editorOnLine(2);
+        const region = ed.dom.querySelector(".cm-announced");
+        region.textContent = "";
+        edit(ed, 5, 5, "\nc");
+        expect(region.textContent).toBe("");
     });
 });

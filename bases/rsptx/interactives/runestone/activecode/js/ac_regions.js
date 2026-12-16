@@ -16,6 +16,12 @@
 // used before: typing is allowed right after the prefix and right before the
 // suffix's line break but not at the very start or end of the document, and
 // an edit that crosses into locked text keeps only its editable part.
+//
+// Screen readers can't see the fills or the lock icons, so the editing area
+// is described by a hidden element that lists the locked and highlighted
+// lines (read when focus enters the editor). Moving the cursor to a locked
+// or highlighted line, or back to editable code, and a refused edit, are
+// announced.
 import {
     Annotation,
     ChangeSet,
@@ -27,7 +33,15 @@ import {
     StateField,
     Transaction,
 } from "@codemirror/state";
-import { Decoration, EditorView, GutterMarker, gutter } from "@codemirror/view";
+import {
+    Decoration,
+    EditorView,
+    GutterMarker,
+    ViewPlugin,
+    gutter,
+} from "@codemirror/view";
+import { t } from "../../common/js/rsi18n.js";
+import "./activecode-i18n.en.js";
 
 // Marks a transaction made by code (``setValue``) rather than by the user.
 // It may change locked text, and isn't reported as a student edit.
@@ -54,6 +68,17 @@ function editableSpan(locks, length) {
         ? Math.max(from, length - locks.suffix - 1)
         : length;
     return { from, to };
+}
+
+// Tell a screen reader that an edit hit locked text. Holding a key down
+// refuses an edit per repeat, so say it at most every two seconds.
+const announceInterval = 2000;
+let lastAnnouncement = -Infinity;
+function lockedEditEffects() {
+    const now = Date.now();
+    if (now - lastAnnouncement < announceInterval) return [];
+    lastAnnouncement = now;
+    return [EditorView.announce.of(t("msg_activecode_locked_edit"))];
 }
 
 // Clip the student's edits to the editable span.
@@ -84,12 +109,14 @@ const clipToEditable = EditorState.transactionFilter.of((tr) => {
         changes.push({ from, to, insert: inserted });
     });
     if (!clipped) return tr;
-    if (changes.length === 0) return [];
+    const effects = lockedEditEffects();
+    if (changes.length === 0) return effects.length ? { effects } : [];
     const changeSet = ChangeSet.of(changes, length);
     const last = changes[changes.length - 1];
     return {
         changes: changeSet,
         selection: EditorSelection.cursor(changeSet.mapPos(last.to, 1)),
+        effects,
         userEvent: tr.annotation(Transaction.userEvent),
         scrollIntoView: tr.scrollIntoView,
     };
@@ -193,6 +220,139 @@ const highlightField = StateField.define({
     provide: (field) => EditorView.decorations.from(field),
 });
 
+// Line numbers (1-based) of the highlighted lines.
+function highlightedLines(state) {
+    const lines = [];
+    state.field(highlightField).between(0, state.doc.length, (from) => {
+        lines.push(state.doc.lineAt(from).number);
+    });
+    return lines;
+}
+
+// Sorted line numbers as [first, last] runs of consecutive lines.
+function runs(lines) {
+    const result = [];
+    for (const n of lines) {
+        const run = result[result.length - 1];
+        if (run && n === run[1] + 1) run[1] = n;
+        else result.push([n, n]);
+    }
+    return result;
+}
+
+const rangesText = (ranges) =>
+    ranges
+        .map(([first, last]) =>
+            first === last
+                ? String(first)
+                : t("msg_activecode_line_range", first, last),
+        )
+        .join(", ");
+
+/**
+ * What a screen reader should hear about the locked and highlighted lines,
+ * e.g. "Locked lines, which can't be edited: 1 to 2, 6. Highlighted lines:
+ * 4." Empty when there are none.
+ */
+export function regionsDescription(state) {
+    const parts = [];
+    const locked = lockedLineRanges(state);
+    if (locked.length) {
+        parts.push(t("msg_activecode_locked_lines", rangesText(locked)));
+    }
+    const highlighted = runs(highlightedLines(state));
+    if (highlighted.length) {
+        parts.push(
+            t("msg_activecode_highlighted_lines", rangesText(highlighted)),
+        );
+    }
+    return parts.join(" ");
+}
+
+// A hidden element holding ``regionsDescription``, named by the editing
+// area's aria-describedby while there is something to say. Screen readers
+// read a description from a hidden element.
+let descriptionCount = 0;
+const regionsDescriber = ViewPlugin.fromClass(
+    class {
+        constructor(view) {
+            this.dom = document.createElement("div");
+            this.dom.id = `ac-regions-description-${++descriptionCount}`;
+            this.dom.hidden = true;
+            view.dom.appendChild(this.dom);
+            this.refresh(view.state);
+        }
+        update(update) {
+            const { startState, state } = update;
+            if (
+                update.docChanged ||
+                startState.field(locksField) !== state.field(locksField) ||
+                startState.field(highlightField) !== state.field(highlightField)
+            ) {
+                this.refresh(state);
+            }
+        }
+        refresh(state) {
+            this.text = regionsDescription(state);
+            this.dom.textContent = this.text;
+        }
+        destroy() {
+            this.dom.remove();
+        }
+    },
+    {
+        provide: (plugin) =>
+            EditorView.contentAttributes.of((view) => {
+                const describer = view.plugin(plugin);
+                return describer?.text
+                    ? { "aria-describedby": describer.dom.id }
+                    : null;
+            }),
+    },
+);
+
+// Whether the line holding the cursor is locked and whether it is
+// highlighted.
+function cursorRegion(state) {
+    const line = state.doc.lineAt(state.selection.main.head);
+    let highlighted = false;
+    state.field(highlightField).between(line.from, line.from, () => {
+        highlighted = true;
+    });
+    return {
+        line: line.number,
+        locked: lockedLineRanges(state).some(
+            ([first, last]) => line.number >= first && line.number <= last,
+        ),
+        highlighted,
+    };
+}
+
+// What to say after the screen reader reads the line the cursor moved to,
+// or null to say nothing. Every locked or highlighted line says so, since
+// a status heard only on entering a region is easy to lose track of. A
+// plain editable line is silent, except right after a locked one.
+function lineStatusMessage(before, after) {
+    const suffix = after.highlighted ? "_highlighted" : "";
+    if (after.locked) return t(`msg_activecode_region_locked${suffix}`);
+    if (before.locked) return t(`msg_activecode_region_editable${suffix}`);
+    return after.highlighted ? t("msg_activecode_region_highlighted") : null;
+}
+
+// When the student moves the cursor (keys or pointer) to another line, say
+// that line's status. Moves within a line, typing, and code-made moves
+// (``setValue``, restoring a selection) say nothing.
+const announceLineStatus = EditorState.transactionExtender.of((tr) => {
+    if (!tr.selection || tr.docChanged || !tr.isUserEvent("select")) {
+        return null;
+    }
+    const before = cursorRegion(tr.startState);
+    const after = cursorRegion(tr.state);
+    if (after.line === before.line) return null;
+    const message = lineStatusMessage(before, after);
+    return message ? { effects: EditorView.announce.of(message) } : null;
+});
+
 // Fills for locked and highlighted lines under any theme: ``&light`` and
 // ``&dark`` follow the active theme's ``dark`` flag. Translucent, so the
 // selection (drawn behind the text) shows through, and specific enough to
@@ -221,6 +381,8 @@ export function regions() {
         clipToEditable,
         lockedLines,
         highlightField,
+        regionsDescriber,
+        announceLineStatus,
         lockGutter.of([]),
     ];
 }
