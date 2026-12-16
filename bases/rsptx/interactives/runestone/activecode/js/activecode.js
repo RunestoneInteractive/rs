@@ -457,6 +457,7 @@ export class ActiveCode extends RunestoneBase {
             autocomplete: this.autocompleteMode(),
             // disable copy/paste for timed exams
             blockPaste: this.isTimed,
+            adjustPaste: (text, where) => this.handleAnswerPaste(text, where),
             onKeydown: (event) => {
                 if (this.handleRunShortcut(event)) {
                     // The container's handler below would run it again.
@@ -514,6 +515,26 @@ export class ActiveCode extends RunestoneBase {
         const mode = eBookConfig.course_attrs?.ac_autocomplete;
         if (this.isTimed && mode === "as_you_type") return "on_request";
         return mode;
+    }
+
+    // When the student pastes the CodeTailor answer copied with "Copy Answer
+    // to Clipboard", the editor would insert it verbatim: the first line lands
+    // at the cursor's column and the rest start at column 0, which scrambles
+    // nested code (very visible in Java). Shift every line to the cursor's
+    // indentation, or on an empty line to the language's indentation there.
+    // ``where`` comes from ACEditor: ``before`` is the whitespace left of the
+    // cursor, ``indent`` the indentation to use.
+    handleAnswerPaste(text, { before, indent }) {
+        if (!this.copiedAnswer || !text.includes("\n")) return null;
+        if (normalizeIndentation(text) !== this.copiedAnswer) {
+            return null; // only adjust our own copied answer
+        }
+        const lines = reindentPastedLines(
+            this.copiedAnswer.split("\n"),
+            indent,
+        );
+        lines[0] = indent.slice(before.length) + lines[0];
+        return lines.join("\n");
     }
 
     // The student changed the code (CodeMirror doesn't report setValue).
