@@ -354,6 +354,20 @@ describe("useBaseExercise", () => {
       expect(savingDuringCall).toBe(true);
     });
 
+    it("sets isSaving back to false after onSave succeeds", async () => {
+      const props = makeProps({
+        validateForm: () => [],
+        onSave: vi.fn().mockResolvedValue(undefined)
+      });
+      const { result } = renderHook(() => useBaseExercise(props));
+
+      await act(async () => {
+        await result.current.handleSave();
+      });
+
+      expect(result.current.isSaving).toBe(false);
+    });
+
     it("shows error notifications and does not call onSave when validation fails", async () => {
       const { notify } = await import("@components/ui/notify");
       const onSave = vi.fn();

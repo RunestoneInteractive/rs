@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 
 import { renderWithMantine } from "@/test/renderWithMantine";
 
@@ -7,6 +7,16 @@ import { CreateExercise } from "./CreateExercise";
 let routedType: string | null = null;
 const updateExerciseType = vi.fn();
 const updateExerciseViewMode = vi.fn();
+const { openConfirmModal } = vi.hoisted(() => ({ openConfirmModal: vi.fn() }));
+
+vi.mock("@mantine/modals", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@mantine/modals")>();
+
+  return {
+    ...actual,
+    modals: { ...actual.modals, openConfirmModal }
+  };
+});
 
 vi.mock("@components/routes/AssignmentBuilder/hooks/useAssignmentRouting", () => ({
   useAssignmentRouting: () => ({
@@ -24,11 +34,13 @@ vi.mock("./components/ExerciseFactory", () => ({
   ExerciseFactory: ({
     type,
     initialData,
-    onCancel
+    onCancel,
+    onSave
   }: {
     type: string;
     initialData?: { statement?: string; name?: string };
     onCancel?: () => void;
+    onSave?: (exercise: { name: string; question_type: string }) => Promise<void>;
   }) => (
     <div data-testid="factory">
       {type}
@@ -36,6 +48,15 @@ vi.mock("./components/ExerciseFactory", () => ({
       <span data-testid="factory-name">{initialData?.name ?? ""}</span>
       <button type="button" onClick={() => onCancel?.()}>
         factory-cancel
+      </button>
+      <button
+        type="button"
+        onClick={() => onSave?.({ name: "exercise_20261214_1234", question_type: type })}
+      >
+        save-generated-name
+      </button>
+      <button type="button" onClick={() => onSave?.({ name: "custom-name", question_type: type })}>
+        save-custom-name
       </button>
     </div>
   )
@@ -76,6 +97,7 @@ beforeEach(() => {
   routedType = null;
   updateExerciseType.mockClear();
   updateExerciseViewMode.mockClear();
+  openConfirmModal.mockClear();
 });
 
 describe("CreateExercise", () => {
@@ -116,6 +138,83 @@ describe("CreateExercise", () => {
     renderWithMantine(<CreateExercise onCancel={vi.fn()} onSave={vi.fn()} />);
 
     expect(screen.getByTestId("factory")).toHaveTextContent("activecode");
+  });
+
+  it("confirms before creating an exercise with a generated name", async () => {
+    routedType = "mchoice";
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    renderWithMantine(<CreateExercise onCancel={vi.fn()} onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: "save-generated-name" }));
+
+    expect(openConfirmModal).toHaveBeenCalledTimes(1);
+    const confirmModal = openConfirmModal.mock.calls[0][0];
+
+    expect(confirmModal).toEqual(
+      expect.objectContaining({
+        title: "Use generated exercise name?",
+        centered: true,
+        size: 440,
+        radius: "xl",
+        labels: { confirm: "Use generated name", cancel: "Cancel" },
+        cancelProps: { variant: "default" },
+        groupProps: expect.objectContaining({ grow: true, gap: "sm" })
+      })
+    );
+    expect(confirmModal.children).toBeTruthy();
+    renderWithMantine(<>{confirmModal.children}</>);
+    expect(screen.getByText("The following name was generated automatically:")).toBeInTheDocument();
+    expect(screen.getByText("exercise_20261214_1234")).toBeInTheDocument();
+    expect(
+      screen.getByText("Once saved, the exercise name cannot be changed.")
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await act(async () => confirmModal.onConfirm());
+
+    expect(onSave).toHaveBeenCalledWith({
+      name: "exercise_20261214_1234",
+      question_type: "mchoice"
+    });
+  });
+
+  it("does not create the exercise when generated-name confirmation is canceled", () => {
+    routedType = "mchoice";
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    renderWithMantine(<CreateExercise onCancel={vi.fn()} onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: "save-generated-name" }));
+    openConfirmModal.mock.calls[0][0].onCancel();
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("creates an exercise with a custom name without confirmation", () => {
+    routedType = "mchoice";
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    renderWithMantine(<CreateExercise onCancel={vi.fn()} onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: "save-custom-name" }));
+
+    expect(openConfirmModal).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledWith({ name: "custom-name", question_type: "mchoice" });
+  });
+
+  it("does not confirm a generated-looking name while editing", () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    renderWithMantine(
+      <CreateExercise
+        onCancel={vi.fn()}
+        onSave={onSave}
+        isEdit
+        initialData={{ question_type: "mchoice" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "save-generated-name" }));
+
+    expect(openConfirmModal).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalled();
   });
 
   it("shows the Paste JSON button on the type-selection view", () => {
