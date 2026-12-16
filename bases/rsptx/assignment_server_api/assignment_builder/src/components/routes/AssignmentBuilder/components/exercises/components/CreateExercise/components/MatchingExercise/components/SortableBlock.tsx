@@ -5,6 +5,7 @@ import { ActionIcon, Tooltip } from "@mantine/core";
 import { FC, useCallback, useMemo } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { ReorderMenu } from "@/components/ui/sortable/ReorderMenu";
 
 import { ConnectHandle, ConnectTargetButton } from "../../../shared/connections";
 import { REMOVE_BLOCK_CONFIRM, confirmRemoval } from "../../../utils/removeConfirm";
@@ -25,6 +26,9 @@ export interface SortableBlockProps {
   activeSource: string | null;
   connections?: string[][];
   index: number;
+  /** How many blocks the column has, for the reorder menu. */
+  count?: number;
+  onMove?: (toIndex: number) => void;
 }
 
 export const SortableBlock: FC<SortableBlockProps> = ({
@@ -39,8 +43,13 @@ export const SortableBlock: FC<SortableBlockProps> = ({
   onCompleteConnection,
   activeSource,
   connections,
-  index
+  index,
+  count = 1,
+  onMove
 }) => {
+  // Each column numbers its blocks, so a block's controls say which one.
+  const name = `${isLeft ? "source item" : "target match"} ${index + 1}`;
+  const capitalizedName = name[0].toUpperCase() + name.slice(1);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: block.id,
     transition: { duration: 250, easing: "var(--rs-spring-snappy)" }
@@ -127,16 +136,23 @@ export const SortableBlock: FC<SortableBlockProps> = ({
           onCancel={onCancelConnection || (() => undefined)}
         />
       )}
-      <div
+      <ReorderMenu
+        label={`Reorder ${name}`}
+        itemId={block.id}
+        index={index}
+        count={count}
+        onMove={(toIndex) => onMove?.(toIndex)}
+        handleProps={{ ...attributes, ...listeners }}
         className={styles.dragHandle}
-        {...attributes}
-        {...listeners}
-        aria-label="Drag to reorder"
       >
         <Icon name="bars" size={14} />
-      </div>
+      </ReorderMenu>
       <div className={styles.blockContent}>
-        <Editor content={block.content} onChange={handleContentChange} />
+        <Editor
+          content={block.content}
+          onChange={handleContentChange}
+          ariaLabel={capitalizedName}
+        />
         {isConnected && connectionPartnerIds.length > 0 && (
           <div
             className={styles.connectionBadge}
@@ -164,7 +180,7 @@ export const SortableBlock: FC<SortableBlockProps> = ({
               })
             }
             disabled={!canRemove}
-            aria-label="Remove block"
+            aria-label={`Remove ${name}`}
           >
             <Icon name="trash" size={14} color="currentColor" />
           </ActionIcon>
