@@ -4,6 +4,7 @@ import { MathJax } from "better-react-mathjax";
 import { useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { normalizeLegacyInlineMath } from "@/utils/legacyMath";
 
 import styles from "./MultiChoiceOptionsWrapper.module.css";
 
@@ -38,7 +39,7 @@ export const StatementPreview = ({ statement }: StatementPreviewProps) => {
             <MathJax>
               <div
                 className={`${styles.statementBody} prose max-w-none`}
-                dangerouslySetInnerHTML={{ __html: statement }}
+                dangerouslySetInnerHTML={{ __html: normalizeLegacyInlineMath(statement) }}
               />
             </MathJax>
           </MathJaxWrapper>

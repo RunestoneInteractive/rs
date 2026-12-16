@@ -3,6 +3,7 @@ import { MathJax } from "better-react-mathjax";
 import React, { useEffect, useReducer, useRef } from "react";
 
 import { renderRunestoneComponent } from "@/componentFuncs";
+import { normalizeLegacyInlineMath } from "@/utils/legacyMath";
 
 import styles from "../AnswerViews.module.css";
 import { AnswerRendererProps } from "../types";
@@ -16,7 +17,7 @@ export const RunestonePreview: React.FC<{ htmlsrc?: string; divId: string }> = (
 
   useEffect(() => {
     if (!ref.current || !htmlsrc) return;
-    ref.current.innerHTML = htmlsrc;
+    ref.current.innerHTML = normalizeLegacyInlineMath(htmlsrc);
     renderRunestoneComponent(ref, { isCalledFromBuilder: true, graderactive: false })
       .then(forceUpdate)
       .catch(() => undefined);
