@@ -21,7 +21,7 @@ describe("FilterMultiSelect", () => {
       <FilterMultiSelect label="Exercise types" options={OPTIONS} value={[]} onChange={vi.fn()} />
     );
 
-    const target = screen.getByRole("button", { name: "Exercise types" });
+    const target = screen.getByRole("button", { name: /^Exercise types/ });
 
     expect(target).toBeInTheDocument();
     expect(target).not.toHaveAttribute("data-active");
@@ -37,10 +37,12 @@ describe("FilterMultiSelect", () => {
       />
     );
 
-    const target = screen.getByRole("button", { name: "Exercise types" });
+    const target = screen.getByRole("button", { name: /^Exercise types/ });
 
     expect(target).toHaveAttribute("data-active");
     expect(target).toHaveTextContent("2");
+    // The badge's number alone read as "Exercise types2".
+    expect(target).toHaveAccessibleName("Exercise types, 2 selected");
   });
 
   it("adds a value when an unchecked option is toggled", async () => {
@@ -55,7 +57,7 @@ describe("FilterMultiSelect", () => {
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Exercise types" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Exercise types/ }));
     await userEvent.click(screen.getByRole("checkbox", { name: "ActiveCode" }));
 
     expect(onChange).toHaveBeenCalledWith(["mchoice", "activecode"]);
@@ -73,7 +75,7 @@ describe("FilterMultiSelect", () => {
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Exercise types" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Exercise types/ }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Parsons" }));
 
     expect(onChange).toHaveBeenCalledWith(["mchoice"]);
@@ -91,7 +93,7 @@ describe("FilterMultiSelect", () => {
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Exercise types" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Exercise types/ }));
     expect(screen.getByText("2 selected")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear" }));
@@ -108,7 +110,7 @@ describe("FilterMultiSelect", () => {
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Exercise types" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Exercise types/ }));
     await userEvent.type(screen.getByRole("textbox", { name: "Search exercise types" }), "10");
 
     expect(screen.getByRole("checkbox", { name: "Type 10" })).toBeInTheDocument();
@@ -120,7 +122,7 @@ describe("FilterMultiSelect", () => {
       <FilterMultiSelect label="Exercise types" options={OPTIONS} value={[]} onChange={vi.fn()} />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Exercise types" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Exercise types/ }));
     expect(
       screen.queryByRole("textbox", { name: "Search exercise types" })
     ).not.toBeInTheDocument();

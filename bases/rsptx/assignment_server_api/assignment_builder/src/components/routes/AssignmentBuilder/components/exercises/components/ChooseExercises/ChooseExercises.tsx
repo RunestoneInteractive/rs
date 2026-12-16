@@ -1,10 +1,12 @@
 import { ExercisePreviewModal } from "@components/routes/AssignmentBuilder/components/exercises/components/ExercisePreview/ExercisePreviewModal";
 import { useAssignmentRouting } from "@components/routes/AssignmentBuilder/hooks/useAssignmentRouting";
 import { useScrollShadow } from "@components/shell/useScrollShadow";
+import { announce } from "@components/ui/Announcer";
 import { FilterMultiSelect } from "@components/ui/FilterMultiSelect/FilterMultiSelect";
 import { Icon } from "@components/ui/Icon";
 import { TabToolbar } from "@components/ui/TabToolbar/TabToolbar";
 import { TreeTable, TreeTableColumn } from "@components/ui/TreeTable";
+import { inactiveButtonProps } from "@components/ui/inactiveButtonProps";
 import { ActionIcon, Button, Group, Switch, Text, Tooltip } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import {
@@ -15,10 +17,11 @@ import { datasetSelectors } from "@store/dataset/dataset.logic";
 import { exercisesSelectors } from "@store/exercises/exercises.logic";
 import { differenceBy } from "lodash";
 import uniqBy from "lodash/uniqBy";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { useExercisesSelector } from "@/hooks/useExercisesSelector";
+import { useRouteHeadingFocus } from "@/hooks/useRouteHeadingFocus";
 import { useSelectedAssignment } from "@/hooks/useSelectedAssignment";
 import { useUpdateAssignmentExercise } from "@/hooks/useUpdateAssignmentExercise";
 import { Exercise } from "@/types/exercises";
@@ -47,6 +50,8 @@ const buildChangesSummary = (toAdd: number, toRemove: number): string => {
 
 const exerciseNoun = (count: number) => (count === 1 ? "exercise" : "exercises");
 
+const exerciseLabel = (exercise: Exercise) => exercise.name || exercise.title || exercise.qnumber;
+
 export const getApplyChangesConfirmMessage = (toAdd: number, toRemove: number): string => {
   if (toAdd && toRemove) {
     return `Add ${toAdd} and remove ${toRemove} ${exerciseNoun(toRemove)} in this assignment?`;
@@ -65,6 +70,7 @@ export const ChooseExercises = () => {
   const [selectedQuestionTypes, setSelectedQuestionTypes] = useState<string[]>([]);
   const [fromSourceOnly, setFromSourceOnly] = useState<boolean>(false);
   const { sentinelRef, scrolled } = useScrollShadow();
+  const headingRef = useRouteHeadingFocus(window.location.pathname);
 
   const selectedKeys = useSelector(chooseExercisesSelectors.getSelectedKeys);
   const selectedExercises = useSelector(chooseExercisesSelectors.getSelectedExercises);
@@ -105,6 +111,43 @@ export const ChooseExercises = () => {
       )
     );
   };
+
+  // The assignment's exercises can arrive before the book's exercise tree,
+  // as they do when this screen is loaded or reloaded directly. Their checked
+  // state was then worked out against an empty tree, so it is worked out
+  // again once the tree is here.
+  const treeSeen = useRef(availableExercises);
+
+  useEffect(() => {
+    if (treeSeen.current === availableExercises) return;
+    treeSeen.current = availableExercises;
+    dispatch(
+      chooseExercisesActions.setSelectedKeys(getSelectedKeys(availableExercises, selectedExercises))
+    );
+  }, [availableExercises, selectedExercises, dispatch]);
+
+  const changesSummary = buildChangesSummary(exercisesToAdd.length, exercisesToRemove.length);
+  const shownCount = getLeafNodes(filteredExercises).length;
+  const firstRender = useRef(true);
+
+  // Checking an exercise or a chapter stages it silently, so the new tally is
+  // spoken once focus settles.
+  useEffect(() => {
+    if (firstRender.current) return;
+    announce(`${changesSummary}.`);
+  }, [changesSummary]);
+
+  // A filter rebuilds the tree out of sight, so how many exercises it shows is
+  // spoken.
+  useEffect(() => {
+    if (firstRender.current) return;
+    announce(`${shownCount} ${exerciseNoun(shownCount)} shown.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- spoken only when a filter changes
+  }, [selectedQuestionTypes, fromSourceOnly]);
+
+  useEffect(() => {
+    firstRender.current = false;
+  }, []);
 
   const resetSelections = () => {
     dispatch(
@@ -202,7 +245,12 @@ export const ChooseExercises = () => {
             htmlsrc={data.htmlsrc}
             questionName={data.name}
             triggerButton={
-              <ActionIcon variant="subtle" color="gray" size={40} aria-label="Preview exercise">
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={40}
+                aria-label={`Preview exercise ${exerciseLabel(data)}`}
+              >
                 <Icon name="eye" />
               </ActionIcon>
             }
@@ -226,15 +274,13 @@ export const ChooseExercises = () => {
         }
         const sourceLabel = data.from_source ? "From book" : "User created";
 
+        // An image, not a button: it does nothing, and a button on every
+        // row was a Tab stop that did nothing.
         return (
-          <Tooltip
-            label={sourceLabel}
-            position="top"
-            events={{ hover: true, focus: true, touch: true }}
-          >
-            <ActionIcon variant="subtle" color="gray" size={40} aria-label={sourceLabel}>
+          <Tooltip label={sourceLabel} position="top">
+            <span className={styles.sourceIcon} role="img" aria-label={sourceLabel}>
               <Icon name={data.from_source ? "book" : "user"} />
-            </ActionIcon>
+            </span>
           </Tooltip>
         );
       }
@@ -245,6 +291,8 @@ export const ChooseExercises = () => {
     <section className={styles.card} aria-label="Choose exercises">
       <TabToolbar
         title="Choose from book"
+        headingLevel={2}
+        headingRef={headingRef}
         count={selectedExercises.length}
         scrolled={scrolled}
         leading={
@@ -287,17 +335,26 @@ export const ChooseExercises = () => {
         />
       </div>
       <div className={styles.footer}>
-        <span className={styles.footerCount}>
-          {buildChangesSummary(exercisesToAdd.length, exercisesToRemove.length)}
-        </span>
+        <span className={styles.footerCount}>{changesSummary}</span>
         <Group gap="xs">
-          <Button size="xs" variant="subtle" disabled={!hasAnyChanges} onClick={resetSelections}>
+          {/* Reset and Apply keep focus once there is nothing to do: a disabled
+              button would drop focus to the page as it turned disabled. */}
+          <Button
+            size="xs"
+            variant="subtle"
+            {...inactiveButtonProps(!hasAnyChanges)}
+            onClick={() => hasAnyChanges && resetSelections()}
+          >
             Reset
           </Button>
           <Button size="xs" variant="default" onClick={handleBackToList}>
             Cancel
           </Button>
-          <Button size="xs" disabled={!hasAnyChanges} onClick={onApplyClick}>
+          <Button
+            size="xs"
+            {...inactiveButtonProps(!hasAnyChanges)}
+            onClick={() => hasAnyChanges && onApplyClick()}
+          >
             Apply changes
           </Button>
         </Group>
