@@ -102,17 +102,18 @@ export function pageTheme(name = DEFAULT_THEME) {
 }
 
 /**
- * Font and size, the same under every theme. PreTeXt sets
- * ``--font-monospace`` and sizes its code at .93rem; elsewhere the font
- * size is the page's.
+ * Font and size, the same under every theme. The font is PreTeXt's
+ * ``--font-monospace`` where set. The size is always the page's: PreTeXt
+ * sizes its other code at .93rem, but the CodeMirror 5 editor inherited
+ * the page's size, and this keeps that.
  */
 export const editorLayout = EditorView.theme({
     ".cm-scroller": {
         fontFamily:
             'var(--font-monospace, Menlo, Monaco, Consolas, "Courier New", monospace)',
+        fontSize: "inherit",
     },
     ".ptx-runestone-container & .cm-scroller": {
-        fontSize: ".93rem",
         lineHeight: "1.2",
     },
 });
