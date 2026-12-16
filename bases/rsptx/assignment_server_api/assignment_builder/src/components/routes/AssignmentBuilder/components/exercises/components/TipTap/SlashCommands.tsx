@@ -2,7 +2,7 @@ import { TipTapImageAttributes } from "@components/routes/AssignmentBuilder/comp
 import { Editor, Extension, Range } from "@tiptap/core";
 import { ReactRenderer } from "@tiptap/react";
 import Suggestion, { SuggestionProps, SuggestionKeyDownProps } from "@tiptap/suggestion";
-import React, { useCallback, useState, useImperativeHandle } from "react";
+import React, { useCallback, useEffect, useId, useState, useImperativeHandle } from "react";
 import tippy, { GetReferenceClientRect } from "tippy.js";
 
 import styles from "./SlashCommands.module.css";
@@ -31,10 +31,44 @@ interface CommandListRef {
 }
 
 export const CommandList = React.forwardRef<CommandListRef, CommandListProps>(
-  ({ items, command }, ref) => {
+  ({ items, command, editor }, ref) => {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [showSubmenu, setShowSubmenu] = useState<number | null>(null);
     const [submenuSelectedIndex, setSubmenuSelectedIndex] = useState(0);
+    const listId = useId();
+    const optionId = (index: number, submenuIndex?: number) =>
+      submenuIndex === undefined ? `${listId}-${index}` : `${listId}-${index}-${submenuIndex}`;
+    const activeId =
+      showSubmenu !== null
+        ? optionId(showSubmenu, submenuSelectedIndex)
+        : items.length > 0
+          ? optionId(selectedIndex)
+          : undefined;
+
+    // Focus stays in the editor while the arrow keys move through the
+    // commands, so the editor points a screen reader at the highlighted one.
+    useEffect(() => {
+      const dom = editor?.view?.dom;
+
+      if (!dom) return;
+      dom.setAttribute("aria-controls", listId);
+      dom.setAttribute("aria-expanded", "true");
+      if (activeId) {
+        dom.setAttribute("aria-activedescendant", activeId);
+      } else {
+        dom.removeAttribute("aria-activedescendant");
+      }
+    }, [editor, listId, activeId]);
+
+    useEffect(() => {
+      const dom = editor?.view?.dom;
+
+      return () => {
+        dom?.removeAttribute("aria-controls");
+        dom?.removeAttribute("aria-expanded");
+        dom?.removeAttribute("aria-activedescendant");
+      };
+    }, [editor]);
 
     const selectItem = useCallback(
       (index: number) => {
@@ -143,6 +177,7 @@ export const CommandList = React.forwardRef<CommandListRef, CommandListProps>(
       <div
         className={styles.commandList}
         role="listbox"
+        id={listId}
         aria-label="Editor commands"
         tabIndex={-1}
         onKeyDown={onKeyDown}
@@ -152,7 +187,8 @@ export const CommandList = React.forwardRef<CommandListRef, CommandListProps>(
             <button
               type="button"
               role="option"
-              aria-selected={index === selectedIndex}
+              id={optionId(index)}
+              aria-selected={showSubmenu === null && index === selectedIndex}
               className={styles.commandItem}
               onClick={() => selectItem(index)}
               onMouseEnter={() => {
@@ -184,6 +220,7 @@ export const CommandList = React.forwardRef<CommandListRef, CommandListProps>(
                     key={submenuIndex}
                     type="button"
                     role="option"
+                    id={optionId(index, submenuIndex)}
                     aria-selected={submenuIndex === submenuSelectedIndex}
                     className={styles.submenuItem}
                     onClick={() => selectSubmenuItem(submenuIndex)}

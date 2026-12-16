@@ -543,3 +543,7 @@
   border: 4px solid transparent;
   border-left-color: var(--rs-neutral-800);
 }
+
+.bubbleToolbar {
+  display: contents;
+}

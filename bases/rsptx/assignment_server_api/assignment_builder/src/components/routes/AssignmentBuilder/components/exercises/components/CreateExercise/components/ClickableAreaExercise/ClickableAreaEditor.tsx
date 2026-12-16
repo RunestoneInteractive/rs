@@ -7,7 +7,7 @@ import {
 import { InsertFormBridge } from "@components/routes/AssignmentBuilder/components/exercises/components/TipTap/extensions/InsertFormBridge";
 import { TabIndent } from "@components/routes/AssignmentBuilder/components/exercises/components/TipTap/extensions/TabIndent";
 import { katexMacros } from "@components/routes/AssignmentBuilder/mathMacros";
-import { ActionIcon, Textarea, Tooltip } from "@mantine/core";
+import { ActionIcon, Textarea, Tooltip, VisuallyHidden } from "@mantine/core";
 import FontFamily from "@tiptap/extension-font-family";
 import Highlight from "@tiptap/extension-highlight";
 import Link from "@tiptap/extension-link";
@@ -22,7 +22,7 @@ import Youtube from "@tiptap/extension-youtube";
 import { Mark, Node } from "@tiptap/pm/model";
 import { Editor, useEditor, EditorContent, BubbleMenu } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { FC, useEffect, useState } from "react";
+import { FC, useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 
@@ -35,6 +35,7 @@ import tipTapStyles from "../../../TipTap/Editor.module.css";
 import { Command, items } from "../../../TipTap/SlashCommands";
 import { TableColumnMenu } from "../../../TipTap/components/TableColumnMenu";
 import { TableRowMenu } from "../../../TipTap/components/TableRowMenu";
+import { focusToolbarOnAltF10, returnToEditorOnEscape } from "../../../TipTap/formattingToolbar";
 import { useTableColumnMenu } from "../../../TipTap/hooks/useTableColumnMenu";
 import { useTableRowMenu } from "../../../TipTap/hooks/useTableRowMenu";
 
@@ -78,6 +79,7 @@ export const ClickableAreaEditor: FC<ClickableAreaEditorProps> = ({
 }) => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [clickableAreas, setClickableAreas] = useState<ClickableArea[]>([]);
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const styleElement = document.createElement("style");
@@ -199,6 +201,16 @@ export const ClickableAreaEditor: FC<ClickableAreaEditorProps> = ({
       ClickableAreaMark
     ],
     content,
+    editorProps: {
+      // Named after the "Content" divider over it, which isn't a label.
+      attributes: {
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": "Content",
+        "aria-describedby": "clickable-area-content-hint"
+      },
+      handleKeyDown: focusToolbarOnAltF10(toolbarRef)
+    },
     onUpdate: ({ editor: uEditor }) => {
       const html = uEditor.getHTML();
 
@@ -355,41 +367,52 @@ export const ClickableAreaEditor: FC<ClickableAreaEditorProps> = ({
             return ed.isActive("clickableAreaMark");
           }}
         >
-          {(() => {
-            const hasSelection = !editor.state.selection.empty;
-            const isInClickableArea = editor.isActive("clickableAreaMark");
+          <div
+            ref={toolbarRef}
+            role="toolbar"
+            aria-label="Mark the selected text"
+            className={tipTapStyles.bubbleToolbar}
+            onKeyDown={returnToEditorOnEscape(editor)}
+          >
+            {(() => {
+              const hasSelection = !editor.state.selection.empty;
+              const isInClickableArea = editor.isActive("clickableAreaMark");
 
-            // If cursor/selection is in a clickable area, show remove button
-            if (isInClickableArea) {
-              return (
-                <button onClick={handleRemoveMark} className="remove">
-                  <i className="fa-solid fa-trash" aria-hidden="true" />
-                  <span>Remove mark</span>
-                </button>
-              );
-            }
-
-            // Otherwise, if text is selected, show correct/incorrect buttons
-            if (hasSelection) {
-              return (
-                <>
-                  <button onClick={handleMarkAsCorrect} className="correct">
-                    <i className="fa-solid fa-check" aria-hidden="true" />
-                    <span>Correct</span>
+              // If cursor/selection is in a clickable area, show remove button
+              if (isInClickableArea) {
+                return (
+                  <button onClick={handleRemoveMark} className="remove">
+                    <i className="fa-solid fa-trash" aria-hidden="true" />
+                    <span>Remove mark</span>
                   </button>
-                  <button onClick={handleMarkAsIncorrect} className="incorrect">
-                    <i className="fa-solid fa-xmark" aria-hidden="true" />
-                    <span>Incorrect</span>
-                  </button>
-                </>
-              );
-            }
+                );
+              }
 
-            return null;
-          })()}
+              // Otherwise, if text is selected, show correct/incorrect buttons
+              if (hasSelection) {
+                return (
+                  <>
+                    <button onClick={handleMarkAsCorrect} className="correct">
+                      <i className="fa-solid fa-check" aria-hidden="true" />
+                      <span>Correct</span>
+                    </button>
+                    <button onClick={handleMarkAsIncorrect} className="incorrect">
+                      <i className="fa-solid fa-xmark" aria-hidden="true" />
+                      <span>Incorrect</span>
+                    </button>
+                  </>
+                );
+              }
+
+              return null;
+            })()}
+          </div>
         </BubbleMenu>
 
         <EditorContent editor={editor} className={styles.editor} />
+        <VisuallyHidden id="clickable-area-content-hint">
+          Select text, then press Alt+F10 to mark it correct or incorrect.
+        </VisuallyHidden>
 
         <InsertFormPopover editor={editor} request={insertFormRequest} onClose={closeInsertForm} />
 

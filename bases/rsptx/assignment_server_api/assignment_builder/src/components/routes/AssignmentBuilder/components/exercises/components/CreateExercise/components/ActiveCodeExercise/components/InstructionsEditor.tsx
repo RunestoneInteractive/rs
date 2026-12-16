@@ -19,7 +19,7 @@ export const InstructionsEditor: FC<InstructionsEditorProps> = ({ instructions, 
   return (
     <>
       <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-        <Editor content={instructions} onChange={onChange} />
+        <Editor content={instructions} onChange={onChange} ariaLabel="Instructions" />
       </div>
 
       <div className={styles.questionTips}>

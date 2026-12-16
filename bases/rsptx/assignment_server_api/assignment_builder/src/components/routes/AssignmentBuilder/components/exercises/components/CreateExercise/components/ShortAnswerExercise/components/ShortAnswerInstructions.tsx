@@ -28,7 +28,7 @@ export const ShortAnswerInstructions: FC<ShortAnswerInstructionsProps> = ({
   return (
     <>
       <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-        <Editor content={instructions} onChange={onChange} />
+        <Editor content={instructions} onChange={onChange} ariaLabel="Question" />
       </div>
 
       <Checkbox

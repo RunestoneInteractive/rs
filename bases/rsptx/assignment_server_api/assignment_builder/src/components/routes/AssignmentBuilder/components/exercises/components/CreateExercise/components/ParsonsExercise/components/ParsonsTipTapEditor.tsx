@@ -17,7 +17,7 @@ export const ParsonsTipTapEditor: FC<ParsonsTipTapEditorProps> = ({ content, onC
 
   return (
     <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-      <Editor content={content} onChange={onChange} />
+      <Editor content={content} onChange={onChange} ariaLabel="Instructions" />
     </div>
   );
 };
