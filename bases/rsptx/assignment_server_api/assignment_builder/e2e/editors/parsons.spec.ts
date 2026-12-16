@@ -4,8 +4,6 @@ import { openCreateEditor, selectEditorLanguage, typeIntoMonaco } from "../fixtu
 import { expect, test } from "../fixtures/scratch";
 import { tipTapEditors, typeIntoTipTap } from "../fixtures/selectors";
 
-const DND_KIT_SETTLE_MS = 300;
-
 const openParsonsBlocksStep = async (page: Page, assignmentName: string): Promise<void> => {
   await openCreateEditor(page, assignmentName, /Parsons/i);
   await selectEditorLanguage(page, "Select content type");
@@ -48,7 +46,7 @@ test(
 );
 
 test(
-  "blocks reorder with the keyboard through the drag handle",
+  "blocks reorder with the keyboard through the handle menu",
   { tag: ["@p1", "@exercises", "@editor-parsonsprob", "@a11y"] },
   async ({ page, scratchAssignment }) => {
     await openParsonsBlocksStep(page, scratchAssignment.name);
@@ -59,16 +57,14 @@ test(
 
     await expect(page.locator(".sortable-block").first()).toContainText("alpha");
 
-    const firstHandle = page.getByRole("button", { name: "Drag to reorder" }).first();
+    const firstHandle = page.getByRole("button", { name: "Reorder line 1" });
 
     await firstHandle.focus();
-    await page.keyboard.press("Space");
-    await expect(firstHandle).toHaveAttribute("aria-pressed", "true");
-    await page.waitForTimeout(DND_KIT_SETTLE_MS);
-    await page.keyboard.press("ArrowDown");
-    await page.waitForTimeout(DND_KIT_SETTLE_MS);
-    await page.keyboard.press("Space");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Move down" })).toBeFocused();
+    await page.keyboard.press("Enter");
 
+    await expect(page.getByRole("button", { name: "Reorder line 2" })).toBeFocused();
     await expect(page.locator(".sortable-block").first()).toContainText("beta");
     await expect(page.locator(".sortable-block").nth(1)).toContainText("alpha");
   }
