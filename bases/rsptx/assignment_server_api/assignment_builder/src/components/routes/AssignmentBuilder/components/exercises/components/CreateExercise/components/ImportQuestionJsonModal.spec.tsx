@@ -21,6 +21,13 @@ describe("ImportQuestionJsonModal", () => {
 
     expect(screen.getByText(/select a question type first/i)).toBeInTheDocument();
     expect(onApply).not.toHaveBeenCalled();
+
+    // The error belongs to the type field, which is marked invalid and focused.
+    const typeField = screen.getByRole("combobox", { name: "Question type" });
+
+    expect(typeField).toHaveAttribute("aria-invalid", "true");
+    expect(typeField).toHaveAccessibleDescription(/select a question type first/i);
+    expect(typeField).toHaveFocus();
   });
 
   it("shows a parse error for invalid JSON", () => {
@@ -37,6 +44,12 @@ describe("ImportQuestionJsonModal", () => {
 
     expect(screen.getByText(/not valid json/i)).toBeInTheDocument();
     expect(onApply).not.toHaveBeenCalled();
+
+    const jsonField = screen.getByRole("textbox", { name: "Question JSON" });
+
+    expect(jsonField).toHaveAttribute("aria-invalid", "true");
+    expect(jsonField).toHaveAccessibleDescription(/not valid json/i);
+    expect(jsonField).toHaveFocus();
   });
 
   it("shows validation errors when required fields are missing", () => {
