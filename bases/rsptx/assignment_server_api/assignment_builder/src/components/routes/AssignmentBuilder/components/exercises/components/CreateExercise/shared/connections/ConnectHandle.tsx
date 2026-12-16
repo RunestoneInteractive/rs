@@ -58,6 +58,7 @@ export const ConnectHandle: FC<ConnectHandleProps> = ({
         className={className}
         aria-label={ariaLabel}
         aria-pressed={isActive}
+        data-connect-handle=""
         onMouseDown={handleMouseDown}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
