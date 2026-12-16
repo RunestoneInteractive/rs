@@ -149,7 +149,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
             id="name"
             label="Exercise name"
             description={NAME_WARNING}
-            withAsterisk
+            required
             styles={NAME_INPUT_STYLES}
             value={settings.name}
             readOnly={isPersistedExercise}
@@ -163,7 +163,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
           <Select
             id="chapter"
             label="Chapter"
-            withAsterisk
+            required
             styles={REQUIRED_LABEL_STYLES}
             value={settings.chapter}
             data={chapters ?? []}
@@ -185,7 +185,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
           <Select
             id="subchapter"
             label="Section"
-            withAsterisk
+            required
             styles={REQUIRED_LABEL_STYLES}
             value={settings.subchapter}
             data={sectionsOptions}
@@ -225,7 +225,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
             <NumberInput
               id="points"
               label="Points"
-              withAsterisk
+              required
               styles={REQUIRED_LABEL_STYLES}
               value={settings.points}
               min={0}
