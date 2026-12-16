@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Autocomplete,
   Badge,
   Button,
   Checkbox,
@@ -14,6 +13,7 @@ import React, { FC, useCallback, useEffect, useMemo, useState } from "react";
 
 import { ExerciseTypeTag } from "@/components/ui/ExerciseTypeTag";
 import { Icon } from "@/components/ui/Icon";
+import { Autocomplete } from "@/components/ui/Pickers";
 import { useSmartExerciseSearch } from "@/hooks/useSmartExerciseSearch";
 import { Exercise, QuestionWithLabel } from "@/types/exercises";
 
@@ -145,6 +145,7 @@ export const QuestionListEditor: FC<QuestionListEditorProps> = ({
       <div className={styles.inputSection}>
         <Autocomplete
           className={styles.autocomplete}
+          aria-label="Search questions or enter a question name"
           value={newQuestion}
           data={suggestions.map((s) => s.name)}
           filter={({ options }) => options}

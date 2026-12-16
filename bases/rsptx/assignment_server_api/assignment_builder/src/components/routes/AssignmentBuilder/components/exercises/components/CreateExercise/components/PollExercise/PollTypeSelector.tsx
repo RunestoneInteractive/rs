@@ -1,12 +1,20 @@
 import styles from "@components/routes/AssignmentBuilder/components/exercises/components/CreateExercise/shared/styles/CreateExercise.module.css";
 import { PollType } from "@components/routes/AssignmentBuilder/components/exercises/components/CreateExercise/types/PollTypes";
 import { Icon } from "@components/ui/Icon";
-import { useCallback } from "react";
+import { KeyboardEvent, useCallback } from "react";
 
 interface PollTypeSelectorProps {
   value: PollType;
   onChange: (value: PollType) => void;
 }
+
+// A button answers Space as well as Enter.
+const activateOn = (action: () => void) => (event: KeyboardEvent<HTMLDivElement>) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    action();
+  }
+};
 
 export const PollTypeSelector = ({ value, onChange }: PollTypeSelectorProps) => {
   const handleTypeSelect = useCallback(
@@ -29,7 +37,7 @@ export const PollTypeSelector = ({ value, onChange }: PollTypeSelectorProps) => 
           onClick={() => handleTypeSelect("scale")}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === "Enter" && handleTypeSelect("scale")}
+          onKeyDown={activateOn(() => handleTypeSelect("scale"))}
           aria-pressed={value === "scale"}
         >
           <div className={styles.pollTypeIcon}>
@@ -46,7 +54,7 @@ export const PollTypeSelector = ({ value, onChange }: PollTypeSelectorProps) => 
           onClick={() => handleTypeSelect("options")}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === "Enter" && handleTypeSelect("options")}
+          onKeyDown={activateOn(() => handleTypeSelect("options"))}
           aria-pressed={value === "options"}
         >
           <div className={styles.pollTypeIcon}>
