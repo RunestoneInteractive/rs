@@ -363,7 +363,8 @@
   height: 20px;
   border-radius: 4px;
   background: var(--rs-neutral-100);
-  color: var(--rs-text-muted);
+  /* Muted text was 4.3:1 on this tint. */
+  color: var(--rs-text);
   font-size: var(--rs-font-size-xs);
   font-weight: 700;
   flex-shrink: 0;

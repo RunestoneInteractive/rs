@@ -244,8 +244,11 @@ export const ParsonsExercise: FC<ExerciseComponentProps> = ({
 
   const modeSwitcher = (
     <div className={parsonsStyles.modeSwitcher} data-tour="mode-switcher">
-      <span className={parsonsStyles.modeSwitcherLabel}>Mode</span>
+      <span className={parsonsStyles.modeSwitcherLabel} id="parsons-mode-label">
+        Mode
+      </span>
       <SegmentedControl
+        aria-labelledby="parsons-mode-label"
         value={mode}
         data={MODE_OPTIONS}
         onChange={(value) => handleModeChange(value as ParsonsMode)}
