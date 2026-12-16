@@ -1,5 +1,5 @@
 import { ActionIcon, Group, Tooltip } from "@mantine/core";
-import { ReactNode, FC } from "react";
+import { ReactNode, FC, Ref } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 
@@ -11,19 +11,24 @@ interface ExerciseStepWrapperProps {
   title: string;
   description: string;
   children: ReactNode;
+  /** Makes the step's heading focusable from script and hands it over. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 export const ExerciseStepWrapper: FC<ExerciseStepWrapperProps> = ({
   title,
   description,
-  children
+  children,
+  headingRef
 }) => {
   return (
     <div className={styles.stepContainer}>
       <div className={styles.stepCard}>
         <div className={styles.stepHeader}>
           <Group align="center" gap={4}>
-            <h3>{title}</h3>
+            <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+              {title}
+            </h3>
             <Tooltip
               label={description}
               position="right"

@@ -14,7 +14,9 @@ export const ValidationMessage: React.FC<ValidationMessageProps> = ({ errors }) 
   }
 
   return (
-    <div className={styles.bar} role="alert">
+    // Not an alert: it updates with every keystroke. The editor speaks it when
+    // a step can't be left.
+    <div className={styles.bar}>
       <span className={styles.icon}>
         <Icon name="exclamation-triangle" size={16} />
       </span>

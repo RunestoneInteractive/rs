@@ -9,13 +9,12 @@ describe("ValidationMessage", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders an alert bar listing every error", () => {
+  it("lists every error, without being a live region that interrupts typing", () => {
     render(<ValidationMessage errors={["First problem", "Second problem"]} />);
 
-    const bar = screen.getByRole("alert");
     const items = screen.getAllByRole("listitem");
 
-    expect(bar).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(items.map((item) => item.textContent)).toEqual(["First problem", "Second problem"]);
   });
 });
