@@ -142,6 +142,17 @@ describe("theme registry", () => {
         }
     });
 
+    // As CodeMirror 5 did, rather than PreTeXt's .93rem for other code.
+    it("takes the page's font size, in PreTeXt too", () => {
+        const size = (ptx) => {
+            document.body.className = ptx ? "ptx-runestone-container" : "";
+            const scroller = makeEditor().dom.querySelector(".cm-scroller");
+            return getComputedStyle(scroller).fontSize;
+        };
+        expect(size(true)).toBe(size(false));
+        document.body.className = "";
+    });
+
     registerTheme("test-pair", {
         light: EditorView.editorAttributes.of({ "data-test-theme": "light" }),
         dark: [
