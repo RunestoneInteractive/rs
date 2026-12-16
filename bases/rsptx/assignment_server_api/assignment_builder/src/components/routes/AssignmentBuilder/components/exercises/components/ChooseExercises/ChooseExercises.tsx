@@ -115,15 +115,16 @@ export const ChooseExercises = () => {
   // The assignment's exercises can arrive before the book's exercise tree,
   // as they do when this screen is loaded or reloaded directly. Their checked
   // state was then worked out against an empty tree, so it is worked out
-  // again once the tree is here.
+  // again once the tree is here, against the exercises the tree shows.
   const treeSeen = useRef(availableExercises);
 
   useEffect(() => {
     if (treeSeen.current === availableExercises) return;
     treeSeen.current = availableExercises;
     dispatch(
-      chooseExercisesActions.setSelectedKeys(getSelectedKeys(availableExercises, selectedExercises))
+      chooseExercisesActions.setSelectedKeys(getSelectedKeys(filteredExercises, selectedExercises))
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out again only when the tree arrives
   }, [availableExercises, selectedExercises, dispatch]);
 
   const changesSummary = buildChangesSummary(exercisesToAdd.length, exercisesToRemove.length);
