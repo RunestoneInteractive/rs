@@ -26,7 +26,7 @@ export const createAssignmentViaWizard = async (page: Page, name: string): Promi
   await page.goto(appPath("/builder/create"));
   await page.getByRole("textbox", { name: /assignment name/i }).fill(name);
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: /Regular/ }).click();
+  await page.getByRole("radio", { name: /Regular/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
 
   const responsePromise = page.waitForResponse(

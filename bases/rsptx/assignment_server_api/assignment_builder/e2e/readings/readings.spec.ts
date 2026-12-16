@@ -112,7 +112,7 @@ test(
 
     await expect(page.getByText("Too many required activities")).toBeVisible();
     await expect(
-      page.getByText(/Required activities \(99\) can't exceed the activity count/)
+      page.getByText(/Required activities \(99\) for .+ can't exceed its activity count/)
     ).toBeVisible();
     expect(batchPuts).toBe(0);
   }

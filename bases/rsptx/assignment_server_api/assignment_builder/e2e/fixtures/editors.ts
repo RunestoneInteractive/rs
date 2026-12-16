@@ -18,7 +18,7 @@ export const openCreateEditor = async (
 };
 
 export const fillSettings = async (page: Page, exerciseName: string): Promise<void> => {
-  const sectionSelect = page.getByRole("textbox", { name: "Section" });
+  const sectionSelect = page.getByRole("combobox", { name: "Section" });
 
   await expect(sectionSelect).toBeEnabled();
   if (!(await sectionSelect.inputValue())) {
@@ -38,7 +38,7 @@ export const fillSettings = async (page: Page, exerciseName: string): Promise<vo
 };
 
 export const selectEditorLanguage = async (page: Page, placeholder: string): Promise<void> => {
-  await page.getByRole("textbox", { name: placeholder }).click();
+  await page.getByRole("combobox", { name: placeholder }).click();
   await page.getByRole("option", { name: "Python (in browser)", exact: true }).click();
 };
 
