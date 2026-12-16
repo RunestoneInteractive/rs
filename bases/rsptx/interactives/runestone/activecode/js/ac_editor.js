@@ -31,6 +31,8 @@ import {
 import {
     bracketMatching,
     defaultHighlightStyle,
+    getIndentation,
+    IndentContext,
     indentOnInput,
     indentRange,
     indentUnit,
@@ -123,6 +125,11 @@ export class ACEditor {
      *     ``AUTOCOMPLETE_MODES``
      * @param {boolean} [options.blockPaste=false] - refuse paste and drop
      *     (timed exams)
+     * @param {function(string, {before: string, indent: string}): ?string}
+     *     [options.adjustPaste] - called with the pasted text when the
+     *     cursor has only whitespace (``before``) to its left. ``indent`` is
+     *     ``before``, or on an empty line the language's indentation there.
+     *     Return the text to insert instead, or null to paste as usual.
      * @param {function(import("@codemirror/view").ViewUpdate)} [options.onUserEdit]
      *     - called after the user (not ``setValue``) changes the text
      * @param {function(KeyboardEvent): boolean} [options.onKeydown] - called
@@ -202,7 +209,9 @@ export class ACEditor {
                     return false;
                 },
                 paste: (event) => {
-                    if (!this.options.blockPaste) return false;
+                    if (!this.options.blockPaste) {
+                        return this.adjustPaste(event);
+                    }
                     event.preventDefault();
                     return true;
                 },
@@ -213,6 +222,38 @@ export class ACEditor {
                 },
             }),
         );
+    }
+
+    // Let ``options.adjustPaste`` rewrite a paste at a cursor with only
+    // whitespace to its left. Returns true when it did.
+    adjustPaste(event) {
+        if (!this.options.adjustPaste) return false;
+        const text = event.clipboardData?.getData("text/plain");
+        const { state } = this.view;
+        if (!text || state.selection.ranges.length !== 1) return false;
+        const { from } = state.selection.main;
+        const line = state.doc.lineAt(from);
+        const before = line.text.slice(0, from - line.from);
+        if (/\S/.test(before)) return false;
+        let indent = before;
+        if (before === "" && line.number > 1) {
+            // The indentation Enter at the end of the previous line would
+            // give, e.g. inside main() for Java. Asking about this line
+            // directly gives 0 in an empty Python body.
+            const end = state.doc.line(line.number - 1).to;
+            const context = new IndentContext(state, { simulateBreak: end });
+            const column = getIndentation(context, end);
+            if (column > 0) indent = " ".repeat(column);
+        }
+        const insert = this.options.adjustPaste(text, { before, indent });
+        if (insert == null) return false;
+        event.preventDefault();
+        this.view.dispatch({
+            ...state.replaceSelection(insert),
+            userEvent: "input.paste",
+            scrollIntoView: true,
+        });
+        return true;
     }
 
     handleUpdate(update) {

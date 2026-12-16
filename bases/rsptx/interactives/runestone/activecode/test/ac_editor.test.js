@@ -231,3 +231,81 @@ describe("display", () => {
         expect(ed.dom.querySelector(".cm-activeLineGutter")).toBe(null);
     });
 });
+
+describe("adjustPaste", () => {
+    // jsdom has no ClipboardEvent; CodeMirror only needs clipboardData.
+    function paste(ed, text) {
+        const event = new Event("paste", { bubbles: true, cancelable: true });
+        event.clipboardData = { getData: () => text };
+        ed.view.contentDOM.dispatchEvent(event);
+        return event;
+    }
+
+    function editorAt(value, cursor, adjustPaste, options = {}) {
+        const ed = makeEditor({ value, adjustPaste, ...options });
+        ed.view.dispatch({ selection: { anchor: cursor } });
+        return ed;
+    }
+
+    it("passes the whitespace left of the cursor", () => {
+        const adjust = vi.fn(() => "X");
+        const ed = editorAt("a\n    \nb", 6, adjust);
+        const event = paste(ed, "one\ntwo");
+        expect(adjust).toHaveBeenCalledWith("one\ntwo", {
+            before: "    ",
+            indent: "    ",
+        });
+        expect(event.defaultPrevented).toBe(true);
+        expect(ed.getValue()).toBe("a\n    X\nb");
+    });
+
+    it("uses the language's indentation on an empty line", () => {
+        const adjust = vi.fn(() => null);
+        const code = "def f():\n\n";
+        const ed = editorAt(code, 9, adjust, { language: python() });
+        paste(ed, "one\ntwo");
+        expect(adjust).toHaveBeenCalledWith("one\ntwo", {
+            before: "",
+            indent: "    ",
+        });
+    });
+
+    it("continues the block on an empty line inside a Python body", () => {
+        const adjust = vi.fn(() => null);
+        const code = "def f():\n    x = 1\n\n";
+        const ed = editorAt(code, code.length - 1, adjust, {
+            language: python(),
+        });
+        paste(ed, "one\ntwo");
+        expect(adjust.mock.calls[0][1]).toEqual({ before: "", indent: "    " });
+    });
+
+    it("is not asked about a paste after code on the line", () => {
+        const adjust = vi.fn(() => "X");
+        const ed = editorAt("x = ", 4, adjust);
+        paste(ed, "one\ntwo");
+        expect(adjust).not.toHaveBeenCalled();
+        expect(ed.getValue()).toBe("x = one\ntwo");
+    });
+
+    it("pastes as usual when it returns null", () => {
+        const ed = editorAt("", 0, () => null);
+        paste(ed, "one\ntwo");
+        expect(ed.getValue()).toBe("one\ntwo");
+    });
+
+    it("reports the adjusted paste as a user edit", () => {
+        const onUserEdit = vi.fn();
+        const ed = editorAt("", 0, () => "X", { onUserEdit });
+        paste(ed, "one\ntwo");
+        expect(onUserEdit).toHaveBeenCalled();
+    });
+
+    it("is not used when paste is blocked", () => {
+        const adjust = vi.fn(() => "X");
+        const ed = editorAt("", 0, adjust, { blockPaste: true });
+        paste(ed, "one\ntwo");
+        expect(adjust).not.toHaveBeenCalled();
+        expect(ed.getValue()).toBe("");
+    });
+});

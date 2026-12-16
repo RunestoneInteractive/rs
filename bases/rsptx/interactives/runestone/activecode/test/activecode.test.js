@@ -3,7 +3,11 @@
 // NO jquery-globals import here -- activecode must work without jQuery.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { startCompletion } from "@codemirror/autocomplete";
-import { ActiveCode } from "../js/activecode.js";
+import {
+    ActiveCode,
+    normalizeIndentation,
+    reindentPastedLines,
+} from "../js/activecode.js";
 
 // Build the same DOM a book page provides: a div.runestone wrapper around the
 // [data-component=activecode] div containing a textarea with the starter code.
@@ -1174,5 +1178,83 @@ describe("CodeTailor Get More Help after a subgoal-labels puzzle", () => {
         ac.showLabelNextSteps(false);
         expect(container.querySelector(".labels-next-steps")).toBeNull();
         expect(helpBtn.textContent).toBe("Regenerate Help");
+    });
+});
+
+describe("pasting the copied CodeTailor answer", () => {
+    const answer =
+        "for (int i = 0; i < 3; i++) {\n    System.out.println(i);\n}";
+    const javaMain = [
+        "public class Main {",
+        "    public static void main(String[] args) {",
+        "",
+        "    }",
+        "}",
+    ].join("\n");
+
+    // jsdom has no ClipboardEvent; CodeMirror only needs clipboardData.
+    function paste(ac, text, cursor) {
+        const view = ac.editor.view;
+        view.dispatch({ selection: { anchor: cursor } });
+        const event = new Event("paste", { bubbles: true, cancelable: true });
+        event.clipboardData = { getData: () => text };
+        view.contentDOM.dispatchEvent(event);
+    }
+
+    const javaAC = () => {
+        const ac = makeActiveCode({ code: javaMain, lang: "java" });
+        ac.copiedAnswer = normalizeIndentation(answer);
+        return ac;
+    };
+    const emptyLine = javaMain.indexOf("\n\n") + 1;
+
+    it("normalizes the copied answer to column 0", () => {
+        expect(normalizeIndentation("\n\t  a\r\n\t    b  \n\n")).toBe("a\n  b");
+        expect(reindentPastedLines(["a", "", "b"], "  ")).toEqual([
+            "a",
+            "",
+            "  b",
+        ]);
+    });
+
+    it("indents the answer to the method body on an empty line", () => {
+        const ac = javaAC();
+        paste(ac, ac.copiedAnswer, emptyLine);
+        expect(ac.editor.getValue().split("\n").slice(2, 5)).toEqual([
+            "        for (int i = 0; i < 3; i++) {",
+            "            System.out.println(i);",
+            "        }",
+        ]);
+    });
+
+    it("keeps the indentation the student already typed", () => {
+        const ac = javaAC();
+        ac.editor.setValue("  \n");
+        paste(ac, ac.copiedAnswer, 2);
+        expect(ac.editor.getValue()).toBe(
+            "  for (int i = 0; i < 3; i++) {\n      System.out.println(i);\n  }\n",
+        );
+    });
+
+    it("recognizes the answer however the clipboard indented it", () => {
+        const ac = javaAC();
+        const reindented = answer.replace(/^/gm, "\t").replace(/\n/g, "\r\n");
+        paste(ac, reindented, emptyLine);
+        expect(ac.editor.getValue()).toContain(
+            "\n        for (int i = 0; i < 3; i++) {\n            System",
+        );
+    });
+
+    it("pastes anything else verbatim", () => {
+        const ac = javaAC();
+        paste(ac, "int a;\nint b;", emptyLine);
+        expect(ac.editor.getValue()).toContain("\nint a;\nint b;\n");
+    });
+
+    it("leaves a paste after code on the line alone", () => {
+        const ac = javaAC();
+        ac.editor.setValue("x = ");
+        paste(ac, ac.copiedAnswer, 4);
+        expect(ac.editor.getValue()).toBe("x = " + ac.copiedAnswer);
     });
 });
