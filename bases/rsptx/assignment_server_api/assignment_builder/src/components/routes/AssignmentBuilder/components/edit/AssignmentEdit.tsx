@@ -22,6 +22,7 @@ import { useHasApiKeyQuery } from "@store/assignmentExercise/assignmentExercise.
 import classNames from "classnames";
 import { Control, Controller, UseFormSetValue } from "react-hook-form";
 
+import { inlineDescriptionProps } from "@/components/ui/inlineDescriptionProps";
 import { useExercisesSelector } from "@/hooks/useExercisesSelector";
 import { useRouteHeadingFocus } from "@/hooks/useRouteHeadingFocus";
 import { Assignment, KindOfAssignment } from "@/types/assignment";
@@ -76,8 +77,14 @@ export const AssignmentEdit = ({
   setValue
 }: AssignmentEditProps) => {
   const { isExercisesError, isExercisesLoading } = useExercisesSelector();
+  // An exercise screen (choosing, searching, creating or editing) focuses its
+  // own heading, which says where the instructor has landed.
+  const onExerciseScreen = /\/exercises\/(browse|search|create|edit)(\/|$)/.test(
+    window.location.pathname
+  );
   const headingRef = useRouteHeadingFocus(
-    `${window.location.pathname}:${isExercisesLoading ? "loading" : "ready"}`
+    `${window.location.pathname}:${isExercisesLoading ? "loading" : "ready"}`,
+    !onExerciseScreen
   );
   // The study setting is meaningless outside a course set up to run one, so it should not confuse instructors
   const { data: { asyncConditionsEnabled = false } = {} } = useHasApiKeyQuery();
@@ -259,7 +266,10 @@ export const AssignmentEdit = ({
           render={({ field }) => (
             <Switch
               label="Anonymous delegated grading"
-              description="Course graders can grade this assignment without seeing student names. Instructors retain identity access."
+              {...inlineDescriptionProps(
+                "blindGrading-description",
+                "Course graders can grade this assignment without seeing student names. Instructors retain identity access."
+              )}
               styles={{ description: { color: "var(--rs-text)" } }}
               checked={Boolean(field.value)}
               onChange={(event) => field.onChange(event.currentTarget.checked)}
