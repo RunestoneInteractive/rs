@@ -39,7 +39,7 @@ describe("DelegatedGradersDialog", () => {
     expect(screen.getByRole("dialog", { name: "Manage delegated graders" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Close delegated graders dialog" })).toBeVisible();
     expect(screen.getByText("Teaching Assistant (ta)")).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Course member" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Course member" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Remove" })).toBeVisible();
   });
 
