@@ -272,6 +272,30 @@ def test_section_report_keeps_book_order_and_fills_counts():
     assert analytics._records(report[[analytics.SECTION, ERIN]])[1][ERIN] == 3
 
 
+def test_activity_counts_leave_unstarted_sections_blank():
+    """#1747: "not started" is a blank cell, not 0, in the table and the CSV."""
+    pt = pd.DataFrame(
+        {
+            "chapter": ["loops"],
+            "subchapter": ["exercises"],
+            ERIN: [3.0],
+            ELI: [None],
+        }
+    )
+
+    report = analytics._section_report(pt, _two_sections(), [ERIN, ELI], None)
+    report[[ERIN, ELI]] = report[[ERIN, ELI]].astype("float64").astype("Int64")
+    records = analytics._records(report[[analytics.SECTION, ERIN, ELI]])
+
+    assert [r[ERIN] for r in records] == [None, 3]
+    assert [r[ELI] for r in records] == [None, None]
+    assert analytics._to_csv(records, " ").splitlines() == [
+        f'Section,"{ERIN}","{ELI}"',
+        "1.1 Exercises, , ",
+        "2.1 Exercises,3, ",
+    ]
+
+
 def test_section_report_tells_same_named_sections_apart():
     """Sections are matched on chapter as well, not their label alone."""
     pt = pd.DataFrame(

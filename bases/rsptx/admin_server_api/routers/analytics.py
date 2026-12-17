@@ -113,7 +113,9 @@ def _to_csv(records: list, na_rep: str) -> str:
     Blocking (pandas); call via ``asyncio.to_thread``. A full-course report is
     a wide table -- one column per student -- so this is not free.
     """
-    return pd.DataFrame(records).to_csv(index=False, na_rep=na_rep)
+    # convert_dtypes: a count column with blank cells comes back from the JSON
+    # records as float, and would be written as 2.0 rather than 2.
+    return pd.DataFrame(records).convert_dtypes().to_csv(index=False, na_rep=na_rep)
 
 
 def _task_key(task_id: str) -> str:
@@ -331,8 +333,8 @@ def _section_report(
 
     :param pt: the pivot with ``chapter`` and ``subchapter`` (and maybe
         ``div_id``) as columns and one column per student.
-    :param fill_value: for a student with no work in a section: 0 for counts,
-        None (a blank cell) for times.
+    :param fill_value: for a student with no work in a section: 0 for the
+        correct-answer count, None (a blank cell, "not started") otherwise.
     :return: every section in reading order, including those nobody has
         worked in.  Work in a section missing from the book's table of
         contents is kept, labelled "chapter/subchapter", at the end.
@@ -425,8 +427,12 @@ def _make_activity_table(
 
     # Students with no recorded activity produce no column in the pivot, which
     # made them vanish from the report entirely. Backfill them so the report
-    # lists the whole roster. Counts get 0; timestamp tables get a blank cell.
-    fill_value = 0 if tablekind == "sccount" else None
+    # lists the whole roster.
+    #
+    # A section a student has not started is left blank, never 0, in every
+    # table kind (#1747). Instructors rely on telling "not started" apart from
+    # a recorded number, and that is how the web2py report wrote it.
+    fill_value = None
     enrolled = _enrolled_students(engine, course_name)
     pt = _pad_with_enrolled(
         pt,
@@ -441,6 +447,9 @@ def _make_activity_table(
     report = _section_report(
         pt.reset_index(), _sections(engine, base_course, chapter), students, fill_value
     )
+    if not is_timestamp:
+        # Nullable ints: 2 rather than 2.0, and a blank where nothing was done.
+        report[students] = report[students].astype("float64").astype("Int64")
 
     if tablekind != "sccount":
         report[EXERCISE] = report["div_id"]
