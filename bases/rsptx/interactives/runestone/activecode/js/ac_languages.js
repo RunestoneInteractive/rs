@@ -3,7 +3,8 @@
 // ***********************************************************************
 // ``languageExtension(lang)`` turns an ActiveCode ``data-lang`` value into the
 // CodeMirror extension that highlights, indents and comments it. To support a
-// new language in the editor, add it to ``languages`` below.
+// new language in the editor, add it to ``languages`` below, and to
+// ``codehighlight/js/languages.js`` for code outside editors.
 //
 // The extension also carries the language's completions, which the editor
 // uses when a course sets autocomplete to "as you type". Python, JavaScript,
