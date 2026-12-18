@@ -15,7 +15,8 @@ export const CODE_SELECTOR = "code[data-syntax-highlight-language]";
 
 /**
  * Color the marked code in ``root`` (an element or the document), loading
- * the highlighter only if there is some.
+ * the highlighter only if there is some. Failures are logged, not thrown:
+ * code that isn't colored is still readable.
  *
  * @returns {Promise<void>}
  */
@@ -26,9 +27,9 @@ export function highlightMarkedCode(root = document) {
     ) {
         return Promise.resolve();
     }
-    return import("./codehighlight.js").then((highlighter) =>
-        highlighter.highlightAllUnder(root),
-    );
+    return import("./codehighlight.js")
+        .then((highlighter) => highlighter.highlightAllUnder(root))
+        .catch((error) => console.error("Error highlighting code:", error));
 }
 
 /**
