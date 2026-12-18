@@ -100,7 +100,9 @@ export function pageTheme(name = DEFAULT_THEME) {
  * Font and size, the same under every theme. The font is PreTeXt's
  * ``--font-monospace`` where set. The size is always the page's: PreTeXt
  * sizes its other code at .93rem, but the CodeMirror 5 editor inherited
- * the page's size, and this keeps that.
+ * the page's size, and this keeps that. On a PreTeXt page the line height
+ * is PreTeXt's ``--code-line-height``, so the editor's lines match the
+ * page's other code, or 1.2 where PreTeXt does not set it.
  */
 export const editorLayout = EditorView.theme({
     ".cm-scroller": {
@@ -109,7 +111,7 @@ export const editorLayout = EditorView.theme({
         fontSize: "inherit",
     },
     ".ptx-runestone-container & .cm-scroller": {
-        lineHeight: "1.2",
+        lineHeight: "var(--code-line-height, 1.2)",
     },
 });
 
