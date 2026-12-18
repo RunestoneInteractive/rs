@@ -61,7 +61,11 @@ describe("loadCodeLanguage", () => {
             } else {
                 runMode(language.mode, text, [classHighlighter], put, () => {});
             }
-            expect(classes.filter(Boolean).length, name).toBeGreaterThan(2);
+            if (name === "text") {
+                expect(classes.filter(Boolean), name).toEqual([]);
+            } else {
+                expect(classes.filter(Boolean).length, name).toBeGreaterThan(2);
+            }
         }
         // every language object has a sample
         expect(names.size).toBe(0);

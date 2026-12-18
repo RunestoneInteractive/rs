@@ -46,8 +46,8 @@ describe("runMode matches StreamLanguage", () => {
                 ),
             );
             expect(ours).toEqual(editors);
-            // and the sample is colored at all
-            expect(ours.some((c) => c && c !== "\n")).toBe(true);
+            // and the sample is colored at all, unless it is plain text
+            expect(ours.some((c) => c && c !== "\n")).toBe(name !== "text");
         });
     }
 });

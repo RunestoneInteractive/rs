@@ -69,7 +69,17 @@ async function loadHtml() {
     return html.parser.configure({ wrap: nesting });
 }
 
+// Plain text: nothing is colored, but the code still gets line numbers,
+// highlighted lines and the highlighter's background, as other code does.
+const plainText = {
+    token(stream) {
+        stream.skipToEnd();
+        return null;
+    },
+};
+
 const loaders = {
+    text: async () => ({ mode: plainText }),
     python: lezer(async () => (await import("@lezer/python")).parser),
     javascript: lezer(async () => (await import("@lezer/javascript")).parser),
     html: lezer(loadHtml),

@@ -1,6 +1,8 @@
 // A short program in every language the code highlighter knows, for its
-// tests. Each should exercise comments, strings, numbers and keywords.
+// tests. Each should exercise comments, strings, numbers and keywords,
+// except plain text, which has none.
 export const samples = {
+    text: 'Plain words, 42 and "quoted" -- nothing to color.\n',
     python: 'class A:\n    def f(self, x=1):\n        """doc"""\n        return x + 2.5  # c\n',
     javascript:
         'function f(x) {\n  const s = `t${x}`; // c\n  return /re/g.test(s) ? 1 : "no";\n}\n',

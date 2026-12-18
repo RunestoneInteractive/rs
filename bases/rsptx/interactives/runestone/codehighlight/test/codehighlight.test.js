@@ -111,6 +111,19 @@ describe("lines", () => {
         expect(pre.textContent).toBe(text);
     });
 
+    it("numbers and highlights lines of plain text", async () => {
+        const root = page(
+            '<pre data-line-numbers="yes" data-highlight-lines="2"><code data-syntax-highlight-language="text">one\ntwo</code></pre>',
+        );
+        await highlightAllUnder(root);
+        const lines = [...root.querySelectorAll(".rs-code-line")];
+        expect(lines.map((line) => line.tagName)).toEqual(["SPAN", "MARK"]);
+        expect(root.querySelector("code span:not(.rs-code-line)")).toBeNull();
+        expect(
+            root.querySelector("pre").classList.contains("rs-code-block"),
+        ).toBe(true);
+    });
+
     it("doesn't number lines for data-line-numbers='no'", async () => {
         const root = page(
             '<pre data-line-numbers="no"><code data-syntax-highlight-language="python">a\nb</code></pre>',
