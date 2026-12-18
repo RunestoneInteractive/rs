@@ -105,6 +105,9 @@ const loaders = {
         async () => (await import("@codemirror/legacy-modes/mode/perl")).perl,
     ),
     r: legacy(async () => (await import("@codemirror/legacy-modes/mode/r")).r),
+    ruby: legacy(
+        async () => (await import("@codemirror/legacy-modes/mode/ruby")).ruby,
+    ),
     sas: legacy(
         async () => (await import("@codemirror/legacy-modes/mode/sas")).sas,
     ),

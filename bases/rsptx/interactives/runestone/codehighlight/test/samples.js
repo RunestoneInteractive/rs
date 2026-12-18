@@ -18,6 +18,7 @@ export const samples = {
     pascal: "program A;\n{ c }\nbegin\n  writeln('hi', 1);\nend.\n",
     perl: 'my $x = "hi"; # c\nprint $x . 1 if $x =~ /h/;\n',
     r: '# c\nf <- function(x) {\n  paste("hi", x + 1L)\n}\n',
+    ruby: '# c\nclass A\n  def f(x = 1)\n    puts "hi #{x}", :sym, @y\n  end\nend\n',
     sas: "/* c */\ndata a;\n  set b;\n  x = 'hi' || 1;\nrun;\n",
     vb: 'Module A\n  \' c\n  Sub Main()\n    Console.WriteLine("hi" & 1)\n  End Sub\nEnd Module\n',
     vbscript: '\' c\nDim x\nx = "hi" & 1\nIf x <> "" Then MsgBox x\n',
