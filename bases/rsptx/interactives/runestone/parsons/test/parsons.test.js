@@ -211,29 +211,47 @@ describe("construction", () => {
 });
 
 describe("option parsing", () => {
-    it("defaults to python and its prettify class", async () => {
+    it("defaults to python, marked for the code highlighter", async () => {
         const p = await makeParsons({
             blocks: FLAT_BLOCKS,
             attrs: 'data-order="0,1,2"',
         });
         expect(p.options.language).toBe("python");
-        expect(p.options.prettifyLanguage).toBe("prettyprint lang-py");
+        expect(p.options.codeLanguage).toBe("python");
+        expect(p.options.prettifyLanguage).toBe("");
         expect(p.lines[0].view.tagName).toBe("CODE");
-        expect(p.lines[0].view.classList.contains("lang-py")).toBe(true);
+        expect(
+            p.lines[0].view.getAttribute("data-syntax-highlight-language"),
+        ).toBe("python");
+        expect(p.lines[0].view.classList.contains("prettyprint")).toBe(false);
     });
 
-    it("maps other languages; unknown language gets no prettify class", async () => {
+    it("leaves languages the highlighter doesn't know to prettify", async () => {
         const p = await makeParsons({
             blocks: FLAT_BLOCKS,
-            attrs: 'data-language="java" data-order="0,1,2"',
+            attrs: 'data-language="c++" data-order="0,1,2"',
         });
-        expect(p.options.prettifyLanguage).toBe("prettyprint lang-java");
+        expect(p.options.codeLanguage).toBe("c++");
+        expect(p.options.prettifyLanguage).toBe("");
+
+        const r = await makeParsons({
+            id: "test_parsons_ruby",
+            blocks: FLAT_BLOCKS,
+            attrs: 'data-language="ruby" data-order="0,1,2"',
+        });
+        expect(r.options.codeLanguage).toBe("");
+        expect(r.options.prettifyLanguage).toBe("prettyprint lang-rb");
+        expect(r.lines[0].view.classList.contains("lang-rb")).toBe(true);
+        expect(
+            r.lines[0].view.hasAttribute("data-syntax-highlight-language"),
+        ).toBe(false);
 
         const q = await makeParsons({
             id: "test_parsons_weird_lang",
             blocks: FLAT_BLOCKS,
             attrs: 'data-language="brainfudge" data-order="0,1,2"',
         });
+        expect(q.options.codeLanguage).toBe("");
         expect(q.options.prettifyLanguage).toBe("");
     });
 

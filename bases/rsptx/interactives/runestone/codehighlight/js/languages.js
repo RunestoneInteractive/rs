@@ -154,6 +154,7 @@ const aliases = {
     python3: "python",
     htmlmixed: "html",
     c: "cpp",
+    "c++": "cpp",
     matlab: "octave",
     MATLAB: "octave",
     lisp: "commonlisp",

@@ -39,6 +39,8 @@ import "./parsons-i18n.sr-Cyrl.js";
 import "./prettify.js";
 import "../css/parsons.less";
 import "../css/prettify.css";
+import { hasCodeLanguage } from "../../codehighlight/js/languages.js";
+import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 import LineBasedGrader from "./lineGrader";
 import DAGGrader from "./dagGrader";
 import ParsonsLine from "./parsonsLine";
@@ -170,6 +172,9 @@ export default class Parsons extends RunestoneBase {
             }
         }
         options["language"] = language;
+        // The code highlighter colors the languages it knows, as in an
+        // ActiveCode; prettify colors a few others.
+        options["codeLanguage"] = hasCodeLanguage(language) ? language : "";
         var prettifyLanguage = {
             python: "prettyprint lang-py",
             java: "prettyprint lang-java",
@@ -180,7 +185,7 @@ export default class Parsons extends RunestoneBase {
             cpp: "prettyprint lang-cpp",
             ruby: "prettyprint lang-rb",
         }[language];
-        if (prettifyLanguage == undefined) {
+        if (prettifyLanguage == undefined || options.codeLanguage) {
             prettifyLanguage = "";
         }
         options["prettifyLanguage"] = prettifyLanguage;
@@ -921,22 +926,10 @@ export default class Parsons extends RunestoneBase {
             document.body.appendChild(this.outerDiv);
         }
 
-        // only do prettify if prism is not loaded
-        if (
-            this.options.prettifyLanguage !== "" &&
-            typeof Prism === "undefined"
-        ) {
+        if (this.options.prettifyLanguage !== "") {
             prettyPrint();
         }
-
-        const lang = this.options["language"];
-        if (lang && typeof Prism !== "undefined") {
-            const codeEls = this.containerDiv.querySelectorAll("code");
-            for (const el of codeEls) {
-                el.classList.add(`language-${lang}`);
-            }
-            Prism.highlightAllUnder(this.containerDiv);
-        }
+        highlightCodeUnder(this.containerDiv);
 
         for (let i = 0; i < this.lines.length; i++) {
             this.lines[i].initializeWidth();
