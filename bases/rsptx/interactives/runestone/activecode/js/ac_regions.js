@@ -41,6 +41,7 @@ import {
     gutter,
 } from "@codemirror/view";
 import { t } from "../../common/js/rsi18n.js";
+import { lineFills } from "../../codehighlight/js/colors.js";
 import "./activecode-i18n.en.js";
 
 // Marks a transaction made by code (``setValue``) rather than by the user.
@@ -353,23 +354,24 @@ const announceLineStatus = EditorState.transactionExtender.of((tr) => {
     return message ? { effects: EditorView.announce.of(message) } : null;
 });
 
-// Fills for locked and highlighted lines under any theme: ``&light`` and
-// ``&dark`` follow the active theme's ``dark`` flag. Translucent, so the
-// selection (drawn behind the text) shows through, and specific enough to
-// win over a theme's active-line fill, so a highlighted line keeps its color
-// under the cursor. A highlighted locked line shows the highlight.
+// Fills for locked and highlighted lines under any theme, from
+// ``codehighlight/js/colors.js``: ``&light`` and ``&dark`` follow the
+// active theme's ``dark`` flag. Translucent, so the selection (drawn behind
+// the text) shows through, and specific enough to win over a theme's
+// active-line fill, so a highlighted line keeps its color under the cursor.
+// A highlighted locked line shows the highlight.
 const regionColors = EditorView.baseTheme({
     "&light .cm-line.ac-locked-line": {
-        backgroundColor: "rgba(0, 0, 0, 0.03)",
+        backgroundColor: lineFills.light.locked,
     },
     "&dark .cm-line.ac-locked-line": {
-        backgroundColor: "rgba(255, 255, 255, 0.06)",
+        backgroundColor: lineFills.dark.locked,
     },
     "&light .cm-line.ac-highlight-line": {
-        backgroundColor: "rgba(255, 255, 0, 0.1)",
+        backgroundColor: lineFills.light.highlighted,
     },
     "&dark .cm-line.ac-highlight-line": {
-        backgroundColor: "rgba(255, 255, 43, 0.085)",
+        backgroundColor: lineFills.dark.highlighted,
     },
 });
 
