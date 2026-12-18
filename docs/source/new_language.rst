@@ -116,7 +116,7 @@ Here is `an example pull request <https://github.com/RunestoneInteractive/rs/pul
 
   * If CodeMirror has a ``@codemirror/lang-*`` package for the language, run ``npm install @codemirror/lang-<name>`` in ``bases/rsptx/interactives`` and use it, as Java and C++ do.
   * Otherwise, look for a mode in ``@codemirror/legacy-modes`` (already installed; see the `list of legacy modes <https://github.com/codemirror/legacy-modes/tree/main/mode>`_) and wrap it with ``StreamLanguage.define``, as Kotlin and Octave do.
-  * If neither exists, write a stream parser, using ``gdscript_language.js`` as the model.
+  * If neither exists, write a stream parser, using ``runestone/codehighlight/js/gdscript_mode.js`` as the model, and wrap it with ``StreamLanguage.define``.
 
   A language with no completions of its own should also get ``withWords(...)`` with a keyword list. Without it, courses that set ActiveCode autocomplete to "as you type" get no suggestions in that language.
 

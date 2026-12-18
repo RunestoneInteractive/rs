@@ -20,10 +20,11 @@ import { java, javaLanguage } from "@codemirror/lang-java";
 import { cpp, cppLanguage } from "@codemirror/lang-cpp";
 import { kotlin } from "@codemirror/legacy-modes/mode/clike";
 import { octave } from "@codemirror/legacy-modes/mode/octave";
-import { gdscriptLanguage } from "./gdscript_language.js";
+import { gdscriptMode } from "../../codehighlight/js/gdscript_mode.js";
 
 const kotlinLanguage = StreamLanguage.define(kotlin);
 const octaveLanguage = StreamLanguage.define(octave);
+const gdscriptLanguage = StreamLanguage.define(gdscriptMode);
 
 const javaKeywords = (
     "abstract assert boolean break byte case catch char class continue " +
