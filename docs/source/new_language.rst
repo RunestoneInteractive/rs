@@ -122,6 +122,13 @@ Here is `an example pull request <https://github.com/RunestoneInteractive/rs/pul
 
   Add the language to the tables in ``runestone/activecode/test/ac_languages.test.js``, and run ``npm test`` in ``bases/rsptx/interactives``.
 
+* Code outside the editor (program listings, inline code, and code in other components) is colored by the code highlighter, which can't load the editor's ``@codemirror/lang-*`` packages. Add the language to ``loaders`` in ``bases/rsptx/interactives/runestone/codehighlight/js/languages.js`` too, under the name PreTeXt uses for it:
+
+  * For a ``@codemirror/lang-*`` package, import the Lezer grammar it wraps (its ``@lezer/*`` dependency) and add that package to ``package.json``.
+  * For a legacy mode or your own stream parser, import the mode object itself, as Kotlin and GDScript do.
+
+  Give it a short sample program in ``runestone/codehighlight/test/samples.js``; the tests check that the highlighter colors it exactly as the editor does.
+
 Verify that the updates worked, and submit them
 +++++++++++++++++++++++++++++++++++++++++++++++
 
