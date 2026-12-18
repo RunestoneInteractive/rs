@@ -205,13 +205,15 @@ export const vscodeDarkStyle = [
 
 // Colors under 4.5:1 (WCAG AA) on the background or the locked and
 // highlighted line fills below are darkened (light) or lightened (dark)
-// just enough to pass, keeping their hue. ac_theme.test.js rechecks every
+// just enough to pass, keeping their hue. Light colors also pass on the
+// light gray backgrounds PreTeXt gives code, since the highlighter keeps
+// the page's background in light mode. ac_theme.test.js rechecks every
 // color.
 export const vscodeLightFixes = {
     "#267f99": "#247891", // types, classes, self
     "#098658": "#097f53", // numbers
     "#4078f2": "#2665f0", // links
-    "#e45649": "#d52f20", // invalid
+    "#e45649": "#d02e1f", // invalid
 };
 export const vscodeDarkFixes = {
     "#569cd6": "#5a9ed7", // keywords, True/False/None

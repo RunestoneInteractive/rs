@@ -235,4 +235,19 @@ describe("vscode theme contrast", () => {
             expect(failures([settings.gutterForeground], [gutter])).toEqual([]);
         });
     }
+
+    // Outside editors, light code keeps the page's background: PreTeXt's
+    // program listings, inline code and ebook code. Lines there can be
+    // highlighted but never locked.
+    it("keeps light highlighted code at 4.5:1 or better on PreTeXt pages", () => {
+        const backgrounds = ["#fdfdfd", "#f4f4f4", "#f5f5f5"].flatMap(
+            (color) => {
+                const bg = parse(color).slice(0, 3);
+                return [bg, over(lineFills.light.highlighted, bg)];
+            },
+        );
+        const { settings, styles } = vscodeLight;
+        const colors = [settings.foreground, ...styles.map((s) => s.color)];
+        expect(failures(colors, backgrounds)).toEqual([]);
+    });
 });

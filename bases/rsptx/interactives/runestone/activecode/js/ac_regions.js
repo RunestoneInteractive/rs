@@ -408,23 +408,6 @@ export function highlightEffect(lineNumbers) {
     return setHighlights.of(lineNumbers);
 }
 
-/**
- * Parse a ``data-highlight-lines`` value such as ``"1, 3-5"`` into line
- * numbers (here ``[1, 3, 4, 5]``).
- *
- * @param {string|number} spec
- * @returns {number[]}
- */
-export function parseLineList(spec) {
-    const lines = [];
-    for (const part of String(spec ?? "").split(",")) {
-        const [start, end] = part
-            .trim()
-            .split("-")
-            .map((n) => parseInt(n));
-        if (Number.isNaN(start)) continue;
-        const last = Number.isNaN(end) || end === undefined ? start : end;
-        for (let n = start; n <= last; n++) lines.push(n);
-    }
-    return lines;
-}
+// ``parseLineList`` lives with the code highlighter, which also reads
+// ``data-highlight-lines``; ActiveCode imports it from here.
+export { parseLineList } from "../../codehighlight/js/line_list.js";
