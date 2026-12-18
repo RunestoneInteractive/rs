@@ -12,10 +12,7 @@ export const mathJaxConfig = {
     load: ["output/chtml", "[tex]/ams", "[tex]/newcommand", "[tex]/boldsymbol"]
   },
   tex: {
-    inlineMath: [
-      ["\\(", "\\)"],
-      ["$", "$"]
-    ],
+    inlineMath: [["\\(", "\\)"]],
     displayMath: [
       ["\\[", "\\]"],
       ["$$", "$$"]

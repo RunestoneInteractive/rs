@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef } from "react";
 
 import { renderRunestoneComponent } from "@/componentFuncs";
 import { Exercise } from "@/types/exercises";
+import { normalizeLegacyInlineMath } from "@/utils/legacyMath";
 
 export const ExercisePreview = ({
   htmlsrc
@@ -13,7 +14,7 @@ export const ExercisePreview = ({
 
   useEffect(() => {
     if (ref.current) {
-      ref.current.innerHTML = htmlsrc;
+      ref.current.innerHTML = normalizeLegacyInlineMath(htmlsrc);
       renderRunestoneComponent(ref, { isCalledFromBuilder: true }).then(forceUpdate);
     }
   }, [htmlsrc]);

@@ -3,6 +3,7 @@ import { MathJax } from "better-react-mathjax";
 import React, { useEffect, useReducer, useRef } from "react";
 
 import { renderRunestoneComponent } from "@/componentFuncs";
+import { normalizeLegacyInlineMath } from "@/utils/legacyMath";
 
 import styles from "../AnswerViews.module.css";
 
@@ -32,7 +33,7 @@ export const RunestoneGraderPreview: React.FC<RunestoneGraderPreviewProps> = ({
       }
     } catch {}
 
-    ref.current.innerHTML = htmlsrc;
+    ref.current.innerHTML = normalizeLegacyInlineMath(htmlsrc);
     turnOffShuffling(ref.current);
 
     const useFetch = !attempt;
