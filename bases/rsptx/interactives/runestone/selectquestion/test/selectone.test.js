@@ -215,3 +215,50 @@ describe("toggle questions (assignment page)", () => {
         expect(select.value).toBe("q_a");
     });
 });
+
+describe("transferring a Parsons answer to an ActiveCode", () => {
+    const AC_SRC =
+        '<div data-component="activecode" id="q_c"><textarea data-lang="python">old code</textarea></div>';
+
+    // An answer space as Parsons builds it: blocks of lines, a block's
+    // indent in its style, a line's indent within its block as a class.
+    // Lines may be colored by the code highlighter or by prettify.
+    function makeAnswer() {
+        document.body.innerHTML = `
+          <div id="sel">
+            <div id="sel-toggleSelectedQuestion">
+              <div class="answer2">
+                <div class="block" style="left: 0px">
+                  <div class="lines">
+                    <code data-syntax-highlight-language="python"><span class="k">def</span> f(x):</code>
+                  </div>
+                </div>
+                <div class="block" style="left: 30px">
+                  <div class="lines">
+                    <div class="block-label">2 </div>
+                    <code>y = x &lt; 2 &amp;&amp; "a"</code>
+                    <code class="prettyprint lang-py indent1"><span class="kwd">return</span><span class="pln"> y</span></code>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+    }
+
+    it("copies each line with its indent into the ActiveCode's source", async () => {
+        const so = new SelectOne({ orig: makeFixture({ id: "selq_t" }) });
+        makeAnswer();
+        const set = vi.spyOn(so, "toggleSet").mockResolvedValue();
+        await so.toggleTransfer("sel", "q_c", AC_SRC, ["Active Write Code"]);
+        expect(set).toHaveBeenCalledWith(
+            "sel",
+            "q_c",
+            '<div data-component="activecode" id="q_c"><textarea data-lang="python">' +
+                "def f(x):\n" +
+                '    y = x &lt; 2 &amp;&amp; "a"\n' +
+                "        return y" +
+                "</textarea></div>",
+            ["Active Write Code"],
+        );
+    });
+});
