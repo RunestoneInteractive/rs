@@ -21,6 +21,7 @@ import { cpp, cppLanguage } from "@codemirror/lang-cpp";
 import { kotlin } from "@codemirror/legacy-modes/mode/clike";
 import { octave } from "@codemirror/legacy-modes/mode/octave";
 import { gdscriptLanguage } from "./gdscript_language.js";
+import { pyret } from "@exercism/codemirror-lang-pyret";
 
 const kotlinLanguage = StreamLanguage.define(kotlin);
 const octaveLanguage = StreamLanguage.define(octave);
@@ -84,6 +85,7 @@ const languages = new Map([
         () => [octaveLanguage, withWords(octaveLanguage, octaveKeywords)],
     ],
     ["gdscript", () => [gdscriptLanguage, withWords(gdscriptLanguage)]],
+    ["pyret", pyret],
 ]);
 
 /**

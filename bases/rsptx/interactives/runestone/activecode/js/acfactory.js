@@ -4,6 +4,7 @@ import HTMLActiveCode from "./activecode_html.js";
 import SQLActiveCode from "./activecode_sql.js";
 import LiveCode from "./livecode.js";
 import GodotActiveCode from "./activecode_gdscript";
+import PyretActiveCode from "./activecode_pyret";
 
 import {
     TimedActiveCode,
@@ -12,6 +13,7 @@ import {
     TimedHTMLActiveCode,
     TimedSQLActiveCode,
     TimedGodotActiveCode,
+    TimedPyretActiveCode,
 } from "./timed_activecode";
 
 export default class ACFactory {
@@ -51,6 +53,8 @@ export default class ACFactory {
                 return new TimedSQLActiveCode(opts);
             } else if (lang === "gdscript") {
                 return new TimedGodotActiveCode(opts);
+            } else if (lang === "pyret") {
+                return new TimedPyretActiveCode(opts);
             } else {
                 return new TimedActiveCode(opts);
             }
@@ -63,6 +67,8 @@ export default class ACFactory {
                 return new SQLActiveCode(opts);
             } else if (lang === "gdscript") {
                 return new GodotActiveCode(opts);
+            } else if (lang === "pyret") {
+                return new PyretActiveCode(opts);
             } else if (
                 [
                     "java",
