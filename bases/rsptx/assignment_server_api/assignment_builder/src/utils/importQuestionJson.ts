@@ -1,4 +1,5 @@
 import { ExerciseType, QuestionJSON } from "@/types/exercises";
+import { ACTIVE_CODE_ADVANCED_OPTION_KEYS } from "@/utils/preview/activeCode";
 
 export interface ParsedQuestionJsonResult {
   data?: QuestionJSON;
@@ -6,6 +7,53 @@ export interface ParsedQuestionJsonResult {
 }
 
 export type RequiredFieldType = "string" | "array" | "object";
+
+const QUESTION_JSON_FIELDS = new Set<string>([
+  "prefix_code",
+  "starter_code",
+  "suffix_code",
+  "instructions",
+  "language",
+  "attachment",
+  "statement",
+  "optionList",
+  "left",
+  "right",
+  "correctAnswers",
+  "feedback",
+  "blocks",
+  "questionText",
+  "blanks",
+  "poll_type",
+  "scale_min",
+  "scale_max",
+  "results",
+  "forceCheckboxes",
+  "random",
+  "questionList",
+  "questionLabels",
+  "abExperimentName",
+  "toggleOptions",
+  "dataLimitBasecourse",
+  "stdin",
+  "selectedExistingDataFiles",
+  "enableCodeTailor",
+  "parsonspersonalize",
+  "parsonsexample",
+  "parsonsPersonalized",
+  "enableCodelens",
+  "iframeSrc",
+  "adaptive",
+  "numbered",
+  "noindent",
+  "grader",
+  "orderMode",
+  "customOrder",
+  "runnable",
+  "runnableCode",
+  "runnableOptions",
+  ...ACTIVE_CODE_ADVANCED_OPTION_KEYS
+] satisfies (keyof QuestionJSON)[]);
 
 export interface RequiredFieldRule {
   field: string;
@@ -67,6 +115,16 @@ export const parseQuestionJsonInput = (input: string): ParsedQuestionJsonResult 
 
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return { error: "The JSON must be an object containing the question fields." };
+  }
+
+  const unknownFields = Object.keys(parsed).filter((field) => !QUESTION_JSON_FIELDS.has(field));
+
+  if (unknownFields.length > 0) {
+    const fields = unknownFields.map((field) => `"${field}"`).join(", ");
+
+    return {
+      error: `Unknown question JSON field${unknownFields.length === 1 ? "" : "s"}: ${fields}.`
+    };
   }
 
   return { data: parsed as QuestionJSON };

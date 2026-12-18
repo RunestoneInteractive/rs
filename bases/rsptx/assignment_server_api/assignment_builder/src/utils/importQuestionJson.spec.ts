@@ -46,6 +46,25 @@ describe("parseQuestionJsonInput", () => {
 
     expect(result.data).toEqual({ iframeSrc: "https://x" });
   });
+
+  it("rejects metadata and misspelled fields", () => {
+    const result = parseQuestionJsonInput(
+      '{ "name": "new-name", "statement": "Hi", "optionLsit": [] }'
+    );
+
+    expect(result.data).toBeUndefined();
+    expect(result.error).toContain('"name"');
+    expect(result.error).toContain('"optionLsit"');
+  });
+
+  it("accepts documented advanced ActiveCode fields", () => {
+    const result = parseQuestionJsonInput(
+      '{ "language": "python", "timeLimit": 1000, "compileArgs": "-O2" }'
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.data).toEqual({ language: "python", timeLimit: 1000, compileArgs: "-O2" });
+  });
 });
 
 const VALID_PAYLOADS: Record<ExerciseType, QuestionJSON> = {

@@ -14,6 +14,9 @@ export const createExerciseId = (): string => {
   return `exercise_${date}_${randInt}`;
 };
 
+export const isGeneratedExerciseId = (name: string): boolean =>
+  /^exercise_\d{8}_\d{1,4}$/.test(name);
+
 export const getLeafNodes = (tree: TreeNode[]): TreeNode[] => {
   const leaves: TreeNode[] = [];
 

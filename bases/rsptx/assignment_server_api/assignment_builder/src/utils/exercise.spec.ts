@@ -9,6 +9,7 @@ import {
   getExercisesWithoutReadings,
   getLeafNodes,
   getSelectedKeys,
+  isGeneratedExerciseId,
   removeChildrenWithoutTitleImmutable
 } from "@/utils/exercise";
 
@@ -85,6 +86,18 @@ describe("createExerciseId", () => {
     const ids = new Set(Array.from({ length: 20 }, () => createExerciseId()));
 
     expect(ids.size).toBeGreaterThan(1);
+  });
+});
+
+describe("isGeneratedExerciseId", () => {
+  it("recognizes generated exercise names", () => {
+    expect(isGeneratedExerciseId("exercise_20261214_0")).toBe(true);
+    expect(isGeneratedExerciseId("exercise_20261214_9999")).toBe(true);
+  });
+
+  it("does not treat customized names as generated", () => {
+    expect(isGeneratedExerciseId("exercise_20261214_10000")).toBe(false);
+    expect(isGeneratedExerciseId("my_exercise_20261214_1234")).toBe(false);
   });
 });
 

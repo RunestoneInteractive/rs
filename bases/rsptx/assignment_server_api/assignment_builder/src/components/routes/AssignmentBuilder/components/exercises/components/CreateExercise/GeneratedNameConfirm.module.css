@@ -1,0 +1,50 @@
+.modalContent {
+  border: 1px solid var(--rs-border);
+}
+
+.modalHeader {
+  min-height: 3.5rem;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-md) 0;
+}
+
+.accessibleTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.modalBody {
+  padding: 0 var(--mantine-spacing-xl) var(--mantine-spacing-xl);
+}
+
+.message {
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm) var(--mantine-spacing-md);
+}
+
+.icon {
+  margin-bottom: var(--mantine-spacing-xs);
+  color: var(--rs-brand-600);
+  background: var(--rs-brand-50);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rs-brand-500) 12%, transparent);
+}
+
+.exerciseName {
+  color: var(--rs-text-strong);
+}
+
+.actions {
+  margin-top: var(--mantine-spacing-sm);
+}
+
+@media (max-width: 36rem) {
+  .modalBody {
+    padding-right: var(--mantine-spacing-md);
+    padding-left: var(--mantine-spacing-md);
+  }
+}

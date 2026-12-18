@@ -163,8 +163,7 @@ export const MatchingExercise: FC<ExerciseComponentProps> = ({
     onSave: handleMatchingSave,
     onCancel,
     resetForm,
-    onFormReset,
-    isEdit
+    onFormReset
   });
 
   const { validation, handleNext, handleStepSelect, handleSave, stepsValidity } =

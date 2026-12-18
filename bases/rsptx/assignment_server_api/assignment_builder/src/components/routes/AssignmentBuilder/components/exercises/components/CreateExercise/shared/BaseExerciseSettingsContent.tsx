@@ -10,6 +10,7 @@ import { validateIdName } from "@/utils/sanitize";
 import styles from "./styles/CreateExerciseSettings.module.css";
 
 export interface BaseExerciseSettings {
+  question_id?: number;
   name: string;
   author: string;
   topic: string;
@@ -31,6 +32,11 @@ const DEFAULT_POINTS = 3;
 const DEFAULT_DIFFICULTY = 1;
 const MAX_TAGS = 10;
 const REQUIRED_LABEL_STYLES = { required: { color: "var(--rs-danger-text)" } };
+const NAME_INPUT_STYLES = {
+  ...REQUIRED_LABEL_STYLES,
+  description: { color: "var(--rs-warning-text)" }
+};
+const NAME_WARNING = "Exercise names cannot be changed after the exercise is saved.";
 
 export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
   initialData,
@@ -38,6 +44,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
   additionalFields
 }: BaseExerciseSettingsContentProps<T>) => {
   const { chapters } = useExercisesSelector();
+  const isPersistedExercise = initialData?.question_id !== undefined;
 
   const [settings, setSettings] = useState<T>({
     ...initialData,
@@ -140,9 +147,11 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
           <TextInput
             id="name"
             label="Exercise name"
+            description={NAME_WARNING}
             withAsterisk
-            styles={REQUIRED_LABEL_STYLES}
+            styles={NAME_INPUT_STYLES}
             value={settings.name}
+            readOnly={isPersistedExercise}
             error={nameValidationError || undefined}
             // The name becomes the question's id; drop surrounding whitespace (often pasted in).
             onChange={(e) => updateSetting("name", e.target.value.trim())}

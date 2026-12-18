@@ -141,8 +141,7 @@ export const ActiveCodeExercise: FC<ExerciseComponentProps> = ({
     onSave: onSave as (data: Partial<CreateExerciseFormType>) => Promise<void>,
     onCancel,
     resetForm,
-    onFormReset,
-    isEdit
+    onFormReset
   });
 
   const handleLanguageChange = (language: string) => {
