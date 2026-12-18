@@ -159,8 +159,7 @@ export const DragAndDropExercise: FC<ExerciseComponentProps> = ({
     onSave: handleDragAndDropSave,
     onCancel,
     resetForm,
-    onFormReset,
-    isEdit
+    onFormReset
   });
 
   const { validation, handleNext, handleStepSelect, handleSave, stepsValidity } =

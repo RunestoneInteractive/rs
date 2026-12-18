@@ -55,6 +55,22 @@ describe("ImportQuestionJsonModal", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it("rejects fields that do not belong to question JSON", () => {
+    const onApply = vi.fn();
+
+    renderWithMantine(
+      <ImportQuestionJsonModal opened onClose={vi.fn()} onApply={onApply} lockedType="iframe" />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText(/statement/i), {
+      target: { value: '{ "iframeSrc": "https://example.com", "name": "renamed" }' }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(screen.getByText(/unknown question json field.*name/i)).toBeInTheDocument();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   it("applies valid JSON for the locked type", () => {
     const onApply = vi.fn();
     const onClose = vi.fn();

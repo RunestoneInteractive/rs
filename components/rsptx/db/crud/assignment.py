@@ -46,6 +46,19 @@ from ..async_session import async_session
 
 rslogger = logging.getLogger(__name__)
 
+EDITABLE_QUESTION_FIELDS = (
+    "question_json",
+    "htmlsrc",
+    "chapter",
+    "subchapter",
+    "author",
+    "topic",
+    "difficulty",
+    "tags",
+    "activities_required",
+    "is_private",
+)
+
 
 def is_assignment_visible_to_students(assignment: Assignment) -> bool:
     """
@@ -909,23 +922,8 @@ async def update_multiple_assignment_questions(
             if exercise.get("owner") == question.owner:
                 question_updates = {}
 
-                # List of fields to check and update in the Question table
-                editable_fields = [
-                    "question_json",
-                    "htmlsrc",
-                    "chapter",
-                    "subchapter",
-                    "author",
-                    "topic",
-                    "name",
-                    "difficulty",
-                    "tags",
-                    "activities_required",
-                    "is_private",
-                ]
-
-                # Check if any of the editable fields have changed
-                for field in editable_fields:
+                # The question name is intentionally absent: it is a stable identifier.
+                for field in EDITABLE_QUESTION_FIELDS:
                     if (
                         field in exercise_dict
                         and exercise_dict[field] is not None

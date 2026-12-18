@@ -17,7 +17,6 @@ export type UseBaseExerciseProps<T extends Partial<CreateExerciseFormType>> = {
   onCancel: () => void;
   resetForm?: boolean;
   onFormReset?: () => void;
-  isEdit?: boolean;
 };
 
 const handleOptionIds = (options?: OptionWithId[] | Option[]) => {
@@ -165,6 +164,7 @@ export const useBaseExercise = <T extends Partial<CreateExerciseFormType>>({
       } as T);
     } catch (error) {
       console.error(`Error saving ${exerciseType} exercise:`, error);
+    } finally {
       setIsSaving(false);
     }
   }, [validateForm, formData, steps, onSave, generateHtmlPreview, exerciseType]);
