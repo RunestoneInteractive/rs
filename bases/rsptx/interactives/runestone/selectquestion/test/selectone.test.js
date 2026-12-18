@@ -222,7 +222,7 @@ describe("transferring a Parsons answer to an ActiveCode", () => {
 
     // An answer space as Parsons builds it: blocks of lines, a block's
     // indent in its style, a line's indent within its block as a class.
-    // Lines may be colored by the code highlighter or by prettify.
+    // A line's text may sit in spans at any depth, or in none.
     function makeAnswer() {
         document.body.innerHTML = `
           <div id="sel">
@@ -237,7 +237,7 @@ describe("transferring a Parsons answer to an ActiveCode", () => {
                   <div class="lines">
                     <div class="block-label">2 </div>
                     <code>y = x &lt; 2 &amp;&amp; "a"</code>
-                    <code class="prettyprint lang-py indent1"><span class="kwd">return</span><span class="pln"> y</span></code>
+                    <code class="indent1"><span class="a"><span class="b">return</span></span> y</code>
                   </div>
                 </div>
               </div>

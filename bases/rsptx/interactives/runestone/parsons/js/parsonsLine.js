@@ -96,10 +96,6 @@ export default class ParsonsLine {
                     "data-syntax-highlight-language",
                     problem.options.codeLanguage,
                 );
-            } else if (problem.options.prettifyLanguage) {
-                view.classList.add(
-                    ...problem.options.prettifyLanguage.split(" "),
-                );
             }
         }
         view.id = problem.counterId + "-line-" + this.index;

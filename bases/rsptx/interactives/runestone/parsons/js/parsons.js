@@ -36,9 +36,7 @@ import {
 import "./parsons-i18n.en.js";
 import "./parsons-i18n.pt-br.js";
 import "./parsons-i18n.sr-Cyrl.js";
-import "./prettify.js";
 import "../css/parsons.less";
-import "../css/prettify.css";
 import { hasCodeLanguage } from "../../codehighlight/js/languages.js";
 import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 import LineBasedGrader from "./lineGrader";
@@ -173,22 +171,8 @@ export default class Parsons extends RunestoneBase {
         }
         options["language"] = language;
         // The code highlighter colors the languages it knows, as in an
-        // ActiveCode; prettify colors a few others.
+        // ActiveCode.
         options["codeLanguage"] = hasCodeLanguage(language) ? language : "";
-        var prettifyLanguage = {
-            python: "prettyprint lang-py",
-            java: "prettyprint lang-java",
-            javascript: "prettyprint lang-js",
-            html: "prettyprint lang-html",
-            c: "prettyprint lang-c",
-            "c++": "prettyprint lang-cpp",
-            cpp: "prettyprint lang-cpp",
-            ruby: "prettyprint lang-rb",
-        }[language];
-        if (prettifyLanguage == undefined || options.codeLanguage) {
-            prettifyLanguage = "";
-        }
-        options["prettifyLanguage"] = prettifyLanguage;
         //runnable if the parent has a parsons-runnable attr
         options["runnable"] = getDataValue(this.origElem, "runnable");
         // Parse block explanations if present
@@ -926,9 +910,6 @@ export default class Parsons extends RunestoneBase {
             document.body.appendChild(this.outerDiv);
         }
 
-        if (this.options.prettifyLanguage !== "") {
-            prettyPrint();
-        }
         highlightCodeUnder(this.containerDiv);
 
         for (let i = 0; i < this.lines.length; i++) {

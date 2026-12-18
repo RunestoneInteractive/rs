@@ -218,33 +218,18 @@ describe("option parsing", () => {
         });
         expect(p.options.language).toBe("python");
         expect(p.options.codeLanguage).toBe("python");
-        expect(p.options.prettifyLanguage).toBe("");
         expect(p.lines[0].view.tagName).toBe("CODE");
         expect(
             p.lines[0].view.getAttribute("data-syntax-highlight-language"),
         ).toBe("python");
-        expect(p.lines[0].view.classList.contains("prettyprint")).toBe(false);
     });
 
-    it("leaves languages the highlighter doesn't know to prettify", async () => {
+    it("marks other languages the highlighter knows, and no others", async () => {
         const p = await makeParsons({
-            blocks: FLAT_BLOCKS,
-            attrs: 'data-language="c++" data-order="0,1,2"',
-        });
-        expect(p.options.codeLanguage).toBe("c++");
-        expect(p.options.prettifyLanguage).toBe("");
-
-        const r = await makeParsons({
-            id: "test_parsons_ruby",
             blocks: FLAT_BLOCKS,
             attrs: 'data-language="ruby" data-order="0,1,2"',
         });
-        expect(r.options.codeLanguage).toBe("");
-        expect(r.options.prettifyLanguage).toBe("prettyprint lang-rb");
-        expect(r.lines[0].view.classList.contains("lang-rb")).toBe(true);
-        expect(
-            r.lines[0].view.hasAttribute("data-syntax-highlight-language"),
-        ).toBe(false);
+        expect(p.options.codeLanguage).toBe("ruby");
 
         const q = await makeParsons({
             id: "test_parsons_weird_lang",
@@ -252,7 +237,10 @@ describe("option parsing", () => {
             attrs: 'data-language="brainfudge" data-order="0,1,2"',
         });
         expect(q.options.codeLanguage).toBe("");
-        expect(q.options.prettifyLanguage).toBe("");
+        expect(q.lines[0].view.tagName).toBe("CODE");
+        expect(
+            q.lines[0].view.hasAttribute("data-syntax-highlight-language"),
+        ).toBe(false);
     });
 
     it("parses order, maxdist, noindent and numbered attributes", async () => {
