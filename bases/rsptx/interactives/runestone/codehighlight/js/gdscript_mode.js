@@ -1,10 +1,14 @@
 // ***********************************************************************
-// |docname| - GDScript (Godot 4) highlighting for the ActiveCode editor
+// |docname| - GDScript (Godot 4) highlighting
 // ***********************************************************************
-// A CodeMirror 6 stream parser. Tokens are CodeMirror 6 highlighting tag
-// names (see ``@lezer/highlight``'s ``tags``) rather than CodeMirror 5 style
-// names, so the active theme colors them like any other language.
-import { StreamLanguage } from "@codemirror/language";
+// A stream parser in CodeMirror 5's style. Tokens are CodeMirror 6
+// highlighting tag names (see ``@lezer/highlight``'s ``tags``) rather than
+// CodeMirror 5 style names, so a theme colors them like any other language.
+//
+// The ActiveCode editor wraps it in ``StreamLanguage.define`` (see
+// ``ac_languages.js``); the code highlighter runs it directly with
+// ``run_mode.js``. It imports nothing, so code outside editors can use it
+// without loading the editor.
 
 const keywordList = (
     "extends class_name class const var func return if elif else for while " +
@@ -15,7 +19,7 @@ const keywords = new RegExp(`^(${keywordList.join("|")})\\b`);
 const atomList = ["true", "false", "null", "PI", "TAU", "INF", "NAN"];
 const atoms = new RegExp(`^(${atomList.join("|")})\\b`);
 
-export const gdscriptLanguage = StreamLanguage.define({
+export const gdscriptMode = {
     name: "gdscript",
     token(stream) {
         if (stream.eatSpace()) return null;
@@ -68,4 +72,4 @@ export const gdscriptLanguage = StreamLanguage.define({
         // for autocomplete "as you type"
         autocomplete: [...keywordList, ...atomList, "int", "float", "bool"],
     },
-});
+};

@@ -48,6 +48,7 @@ module.exports = (env, argv) => {
         // Webpack configuration
         // =====================
         {
+            name: "client",
             // Cache build results between builds in development mode, per the `docs <https://webpack.js.org/configuration/cache/>`__.
             cache: is_dev_mode
                 ? {
@@ -193,6 +194,7 @@ module.exports = (env, argv) => {
         // -----------
         // Config for server-side code.
         {
+            name: "server",
             // See `mode <https://webpack.js.org/configuration/mode/>`_ for the conditional statement below.
             devtool:
                 argv.mode === "development"
@@ -237,6 +239,44 @@ module.exports = (env, argv) => {
             },
             // The server-side JS engine supports ECMAScript 5.1. See `target <https://webpack.js.org/configuration/target/>`_.
             target: ["es5", "web"],
+        },
+
+        // Code highlighter
+        // ----------------
+        // The code highlighter on its own, for pages that color code without loading Runestone, such as slideshows; see ``runestone/codehighlight/js/standalone.js``. Its file name has no hash, so a page can name it without reading ``webpack_static_imports.json``; the Runestone version in its URL keeps caches current. Its language chunks have their own names and runtime, so they never mix with the client's.
+        {
+            name: "code-highlight",
+            // Build after the configs above, which empty the output directory.
+            dependencies: ["client", "server"],
+            cache: is_dev_mode
+                ? {
+                      type: "filesystem",
+                  }
+                : false,
+            entry: {
+                "code-highlight": "./runestone/codehighlight/js/standalone.js",
+            },
+            devtool: is_dev_mode ? "inline-source-map" : "source-map",
+            output: {
+                path: dest_path,
+                filename: "prefix-code-highlight.js",
+                chunkFilename: is_dev_mode
+                    ? "code-highlight-[id].js"
+                    : "code-highlight-[id].[contenthash].js",
+                // Find the chunks beside the script, wherever it is served.
+                publicPath: "auto",
+                uniqueName: "runestoneCodeHighlight",
+                hashFunction: "xxhash64",
+                clean: false,
+            },
+            optimization: {
+                moduleIds: "deterministic",
+            },
+            plugins: [
+                new CompressionPlugin({
+                    test: is_dev_mode ? /^$/ : undefined,
+                }),
+            ],
         },
     ];
 };

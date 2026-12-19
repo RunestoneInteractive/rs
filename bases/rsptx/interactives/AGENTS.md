@@ -51,6 +51,12 @@ assignment server's pages. Repo-wide setup and traps are in the root `AGENTS.md`
   own. Change the theme there rather than styling `.cm-*` colors from CSS. Code
   that imports CodeMirror belongs in the four `activecode/js/ac_*.js` modules; see
   "The ActiveCode editor" in `docs/source/javascript_feature.rst`.
+- **Code outside the editor never loads the editor.** Program listings and the code in
+  components are colored by `codehighlight/js/`, which imports only `@lezer/*`,
+  `@codemirror/legacy-modes` and `@codemirror/streamparser`; `editor_free.test.js`
+  fails on anything else. Its colors, in `colors.js`, are shared with the editor's
+  theme, so change them there. A component colors its code by calling
+  `highlightCodeUnder(this.containerDiv)`, never Prism.
 - **Codelens CSS lives in two places.** `pytutor-embed.bundle.js` embeds its own copy
   of `codelens/css/pytutor.css` as a string; editing the `.css` file alone changes
   nothing.

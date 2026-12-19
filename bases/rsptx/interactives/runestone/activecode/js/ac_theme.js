@@ -20,12 +20,7 @@ import { EditorView, ViewPlugin } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 import { createTheme } from "@uiw/codemirror-themes";
-import {
-    defaultSettingsVscodeDark,
-    defaultSettingsVscodeLight,
-    vscodeDarkStyle,
-    vscodeLightStyle,
-} from "@uiw/codemirror-theme-vscode";
+import { vscodeDark, vscodeLight } from "../../codehighlight/js/colors.js";
 
 export const DEFAULT_THEME = "vscode";
 
@@ -105,7 +100,9 @@ export function pageTheme(name = DEFAULT_THEME) {
  * Font and size, the same under every theme. The font is PreTeXt's
  * ``--font-monospace`` where set. The size is always the page's: PreTeXt
  * sizes its other code at .93rem, but the CodeMirror 5 editor inherited
- * the page's size, and this keeps that.
+ * the page's size, and this keeps that. On a PreTeXt page the line height
+ * is PreTeXt's ``--code-line-height``, so the editor's lines match the
+ * page's other code, or 1.2 where PreTeXt does not set it.
  */
 export const editorLayout = EditorView.theme({
     ".cm-scroller": {
@@ -114,70 +111,21 @@ export const editorLayout = EditorView.theme({
         fontSize: "inherit",
     },
     ".ptx-runestone-container & .cm-scroller": {
-        lineHeight: "1.2",
+        lineHeight: "var(--code-line-height, 1.2)",
     },
 });
 
 // ---------------------------------------------------------------------------
-// The default "vscode" theme: VS Code's Light+ and Dark+ colors, as packaged
-// by @uiw/codemirror-theme-vscode, with two changes:
-//
-// - The package's font is dropped; it would override ``editorLayout`` and
-//   PreTeXt's monospace font.
-// - Colors under 4.5:1 (WCAG AA) on the background or the locked and
-//   highlighted line fills in ac_regions.js are darkened (light) or
-//   lightened (dark) just enough to pass, keeping their hue.
-//   ac_theme.test.js rechecks every color.
+// The default "vscode" theme: VS Code's Light+ and Dark+ colors, from
+// ``codehighlight/js/colors.js``, which also colors code outside editors.
+// The colors there are already adjusted for contrast and carry no font, so
+// ``editorLayout`` and PreTeXt's monospace font apply.
 //
 // The editor has no active-line highlight, so the theme's ``lineHighlight``
 // is never drawn.
-export const vscodeLightFixes = {
-    "#267f99": "#247891", // types, classes, self
-    "#098658": "#097f53", // numbers
-    "#4078f2": "#2665f0", // links
-    "#e45649": "#d52f20", // invalid
-};
-export const vscodeDarkFixes = {
-    "#569cd6": "#5a9ed7", // keywords, True/False/None
-    "#6a9955": "#75a65f", // comments
-    "#d16969": "#d88080", // regular expressions
-    "#ff0000": "#ff6666", // invalid
-    "#808080": "#9a9a9a", // HTML angle brackets
-    "#838383": "#878787", // gutter
-};
-
-function recolor(styles, fixes) {
-    return styles.map((style) =>
-        style.color in fixes ? { ...style, color: fixes[style.color] } : style,
-    );
-}
-
-function vscodeTheme(theme, settings, styles, fixes) {
-    return createTheme({
-        theme,
-        settings: {
-            ...settings,
-            fontFamily: undefined,
-            gutterForeground:
-                fixes[settings.gutterForeground] ?? settings.gutterForeground,
-        },
-        styles: recolor(styles, fixes),
-    });
-}
-
 registerTheme("vscode", {
-    light: vscodeTheme(
-        "light",
-        defaultSettingsVscodeLight,
-        vscodeLightStyle,
-        vscodeLightFixes,
-    ),
-    dark: vscodeTheme(
-        "dark",
-        defaultSettingsVscodeDark,
-        vscodeDarkStyle,
-        vscodeDarkFixes,
-    ),
+    light: createTheme({ theme: "light", ...vscodeLight }),
+    dark: createTheme({ theme: "dark", ...vscodeDark }),
 });
 
 // ---------------------------------------------------------------------------

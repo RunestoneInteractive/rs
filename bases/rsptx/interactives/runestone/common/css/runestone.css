@@ -25,31 +25,15 @@ div.assignment-nav a {
 
 /* Syntax//chrome color overrides for contrast (AA in BOTH light and dark).
    These were hard-coded light-mode values: readable on a white page, but the
-   same dark ink on the dark canvas in dark mode (e.g. prettify's .str fell to
-   2.9:1).  They now come from the --syn* theme variables in variables.less,
-   which is the only way to vary them here -- this file is imported *inside*
+   same dark ink on the dark canvas in dark mode.  They now come from the
+   --syn* theme variables in variables.less, which is the only way to vary
+   them here -- this file is imported *inside*
    .ptx-runestone-container / .runestone-sphinx, so a :root.dark-mode selector
    written here would be prefixed into a descendant selector and never match. */
 
 /* custom modification of basic.css */
 td.linenos pre {
     color: var(--synMuted, #6b6b6b);
-}
-
-/* The parsons code block's own text color.  prettify.css is imported
-   unscoped (straight through css-loader), so its `code.prettyprint` rule ties
-   on specificity with the book template's `code` styling and loses on order --
-   in dark mode that left black text on the dark canvas at 1.56:1.  Declaring
-   it here instead picks up the .runestone-sphinx / .ptx-runestone-container
-   prefix and wins. */
-code.prettyprint,
-pre.prettyprint {
-    color: var(--synPlain);
-}
-
-/* custom modification of prettify.css */
-.str {
-    color: var(--synString, #006b00);
 }
 
 /* custom modification of parsons.css */

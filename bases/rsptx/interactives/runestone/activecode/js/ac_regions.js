@@ -41,6 +41,7 @@ import {
     gutter,
 } from "@codemirror/view";
 import { t } from "../../common/js/rsi18n.js";
+import { lineFills } from "../../codehighlight/js/colors.js";
 import "./activecode-i18n.en.js";
 
 // Marks a transaction made by code (``setValue``) rather than by the user.
@@ -353,23 +354,24 @@ const announceLineStatus = EditorState.transactionExtender.of((tr) => {
     return message ? { effects: EditorView.announce.of(message) } : null;
 });
 
-// Fills for locked and highlighted lines under any theme: ``&light`` and
-// ``&dark`` follow the active theme's ``dark`` flag. Translucent, so the
-// selection (drawn behind the text) shows through, and specific enough to
-// win over a theme's active-line fill, so a highlighted line keeps its color
-// under the cursor. A highlighted locked line shows the highlight.
+// Fills for locked and highlighted lines under any theme, from
+// ``codehighlight/js/colors.js``: ``&light`` and ``&dark`` follow the
+// active theme's ``dark`` flag. Translucent, so the selection (drawn behind
+// the text) shows through, and specific enough to win over a theme's
+// active-line fill, so a highlighted line keeps its color under the cursor.
+// A highlighted locked line shows the highlight.
 const regionColors = EditorView.baseTheme({
     "&light .cm-line.ac-locked-line": {
-        backgroundColor: "rgba(0, 0, 0, 0.03)",
+        backgroundColor: lineFills.light.locked,
     },
     "&dark .cm-line.ac-locked-line": {
-        backgroundColor: "rgba(255, 255, 255, 0.06)",
+        backgroundColor: lineFills.dark.locked,
     },
     "&light .cm-line.ac-highlight-line": {
-        backgroundColor: "rgba(255, 255, 0, 0.1)",
+        backgroundColor: lineFills.light.highlighted,
     },
     "&dark .cm-line.ac-highlight-line": {
-        backgroundColor: "rgba(255, 255, 43, 0.085)",
+        backgroundColor: lineFills.dark.highlighted,
     },
 });
 
@@ -406,23 +408,6 @@ export function highlightEffect(lineNumbers) {
     return setHighlights.of(lineNumbers);
 }
 
-/**
- * Parse a ``data-highlight-lines`` value such as ``"1, 3-5"`` into line
- * numbers (here ``[1, 3, 4, 5]``).
- *
- * @param {string|number} spec
- * @returns {number[]}
- */
-export function parseLineList(spec) {
-    const lines = [];
-    for (const part of String(spec ?? "").split(",")) {
-        const [start, end] = part
-            .trim()
-            .split("-")
-            .map((n) => parseInt(n));
-        if (Number.isNaN(start)) continue;
-        const last = Number.isNaN(end) || end === undefined ? start : end;
-        for (let n = start; n <= last; n++) lines.push(n);
-    }
-    return lines;
-}
+// ``parseLineList`` lives with the code highlighter, which also reads
+// ``data-highlight-lines``; ActiveCode imports it from here.
+export { parseLineList } from "../../codehighlight/js/line_list.js";

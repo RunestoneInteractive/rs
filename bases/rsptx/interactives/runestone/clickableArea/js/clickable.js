@@ -12,6 +12,7 @@
 
 import RunestoneBase from "../../common/js/runestonebase.js";
 import "../css/clickable.css";
+import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 
 export default class ClickableArea extends RunestoneBase {
     constructor(opts) {
@@ -44,9 +45,7 @@ export default class ClickableArea extends RunestoneBase {
         this.caption = "Clickable";
         this.addCaption("runestone");
         this.checkServer("clickableArea", true);
-        if (typeof Prism !== "undefined") {
-            Prism.highlightAllUnder(this.containerDiv);
-        }
+        highlightCodeUnder(this.containerDiv);
     }
     /*===========================
     == Update basic attributes ==

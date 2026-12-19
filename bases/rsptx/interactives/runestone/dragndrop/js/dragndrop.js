@@ -40,6 +40,7 @@ import "../css/dragndrop.less";
 import "./dragndrop-i18n.en.js";
 import "./dragndrop-i18n.pt-br.js";
 import "./dragndrop-i18n.sr-Cyrl.js";
+import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 //import "./DragDropTouch.js";
 
 // The student must have at least this many gradeable tries before misplaced
@@ -70,9 +71,7 @@ export default class DragNDrop extends RunestoneBase {
         this.createNewElements();
         this.caption = "Drag-N-Drop";
         this.addCaption("runestone");
-        if (typeof Prism !== "undefined") {
-            Prism.highlightAllUnder(this.containerDiv);
-        }
+        highlightCodeUnder(this.containerDiv);
     }
 
     /*======================
