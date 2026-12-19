@@ -1,5 +1,7 @@
 /* eslint-disable no-restricted-imports -- the one place that wraps them */
 import {
+  Autocomplete as MantineAutocomplete,
+  AutocompleteProps,
   MultiSelect as MantineMultiSelect,
   MultiSelectProps,
   Select as MantineSelect,
@@ -54,6 +56,16 @@ export const Select = forwardRef<HTMLInputElement, SelectProps>(function Select(
   const combobox = useComboboxField(ref, onDropdownOpen, onDropdownClose);
 
   return <MantineSelect {...props} {...combobox} />;
+});
+
+/** Mantine's Autocomplete, its field marked as a combobox. The app uses it in place of Mantine's. */
+export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(function Autocomplete(
+  { onDropdownOpen, onDropdownClose, ...props },
+  ref
+) {
+  const combobox = useComboboxField(ref, onDropdownOpen, onDropdownClose);
+
+  return <MantineAutocomplete {...props} {...combobox} />;
 });
 
 /** Mantine's MultiSelect, its field marked as a combobox. The app uses it in place of Mantine's. */

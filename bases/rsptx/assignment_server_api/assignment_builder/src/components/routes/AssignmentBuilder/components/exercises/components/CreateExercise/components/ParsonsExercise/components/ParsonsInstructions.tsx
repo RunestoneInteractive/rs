@@ -19,7 +19,7 @@ export const ParsonsInstructions: FC<ParsonsInstructionsProps> = ({ instructions
   return (
     <>
       <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-        <Editor content={instructions} onChange={onChange} />
+        <Editor content={instructions} onChange={onChange} ariaLabel="Instructions" />
       </div>
 
       <div className={styles.questionTips}>

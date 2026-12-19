@@ -34,6 +34,7 @@ interface SortableBlockProps {
   allTags?: string[];
   mode?: "simple" | "enhanced";
   "data-tour"?: string;
+  reorder?: { index: number; count: number; onMove: (toIndex: number) => void };
 }
 
 export const SortableBlock: FC<SortableBlockProps> = ({
@@ -63,7 +64,8 @@ export const SortableBlock: FC<SortableBlockProps> = ({
   orderMode = "random",
   allTags = [],
   mode = "enhanced",
-  "data-tour": dataTour
+  "data-tour": dataTour,
+  reorder
 }) => {
   const handleRef = useRef<HTMLDivElement>(null);
 
@@ -136,6 +138,7 @@ export const SortableBlock: FC<SortableBlockProps> = ({
         allTags={allTags}
         mode={mode}
         dragHandleProps={showDragHandle ? { ref: handleRef, attributes, listeners } : undefined}
+        reorder={reorder}
       />
     </div>
   );

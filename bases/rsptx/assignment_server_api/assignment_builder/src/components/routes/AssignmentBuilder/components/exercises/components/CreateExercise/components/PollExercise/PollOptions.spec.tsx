@@ -37,7 +37,7 @@ describe("PollOptions", () => {
   it("disables the remove buttons when only two options remain", () => {
     renderWithMantine(<PollOptions options={makeOptions(2)} onChange={vi.fn()} />);
 
-    screen.getAllByRole("button", { name: "Remove option" }).forEach((btn) => {
+    screen.getAllByRole("button", { name: /^Remove option/ }).forEach((btn) => {
       expect(btn).toBeDisabled();
     });
   });
@@ -48,7 +48,7 @@ describe("PollOptions", () => {
 
     renderWithMantine(<PollOptions options={options} onChange={onChange} />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Remove option" })[2]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove option/ })[2]);
 
     expect(onChange).toHaveBeenCalledWith([
       { id: "option-1", choice: "Choice 1" },
@@ -61,7 +61,7 @@ describe("PollOptions", () => {
 
     renderWithMantine(<PollOptions options={makeOptions(3)} onChange={onChange} />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Remove option" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove option/ })[0]);
     expect(onChange).not.toHaveBeenCalled();
 
     expect(

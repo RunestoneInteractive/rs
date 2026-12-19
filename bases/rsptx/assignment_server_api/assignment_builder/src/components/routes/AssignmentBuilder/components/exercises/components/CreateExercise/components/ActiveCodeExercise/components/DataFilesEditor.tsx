@@ -450,7 +450,7 @@ export const DataFilesEditor: FC<DataFilesEditorProps> = ({
           <TextInput
             id="new-filename"
             label="Filename"
-            withAsterisk
+            required
             value={newDataFile.filename}
             error={filenameError || undefined}
             onChange={(e) => {

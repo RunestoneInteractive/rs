@@ -62,7 +62,9 @@ export const ExercisesToolbar = ({
         placeholder="Search exercises…"
         className={styles.search}
       />
-      <Menu position="bottom-end" withinPortal>
+      {/* Opens on its first item, so Enter picks it; Mantine's placeholder
+          focus left Enter doing nothing until an arrow key was pressed. */}
+      <Menu position="bottom-end" withinPortal withInitialFocusPlaceholder={false}>
         <Menu.Target>
           <Button leftSection={<Icon name="plus" size={16} />}>Add exercise</Button>
         </Menu.Target>

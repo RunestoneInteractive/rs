@@ -50,3 +50,11 @@
   font-size: var(--rs-font-size-sm);
   pointer-events: none;
 }
+
+/* Shown for keyboard users who can't see the editor's spoken name. */
+.tabHint {
+  margin-left: auto;
+  margin-right: var(--rs-space-2, 8px);
+  font-size: var(--rs-font-size-xs);
+  color: var(--rs-text-muted);
+}

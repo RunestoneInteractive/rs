@@ -102,14 +102,14 @@ test(
     await stageFirstChapterAdds(page);
 
     await page.getByRole("button", { name: "Reset" }).click();
-    await expect(page.getByText("No changes yet")).toBeVisible();
+    await expect(page.getByText("No changes yet", { exact: true })).toBeVisible();
 
     await stageFirstChapterAdds(page);
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("heading", { name: "Exercises" })).toBeVisible();
 
     await openBrowse(page);
-    await expect(page.getByText("No changes yet")).toBeVisible();
+    await expect(page.getByText("No changes yet", { exact: true })).toBeVisible();
 
     expect(writeCount()).toBe(0);
   }

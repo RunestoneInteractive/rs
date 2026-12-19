@@ -67,7 +67,7 @@ export const FilterMultiSelect = ({
           data-active={value.length > 0 || undefined}
           data-expanded={opened || undefined}
           aria-expanded={opened}
-          aria-label={label}
+          aria-label={value.length > 0 ? `${label}, ${value.length} selected` : label}
           onClick={() => setOpened((current) => !current)}
         >
           <span>{label}</span>

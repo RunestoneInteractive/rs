@@ -177,8 +177,12 @@ describe("ChooseExercises", () => {
 
     expect(screen.getByRole("heading", { name: "Choose from book" })).toBeInTheDocument();
     expect(screen.getByText("No changes yet")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Apply changes" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled();
+    // Inactive rather than disabled, so they keep focus.
+    expect(screen.getByRole("button", { name: "Apply changes" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Reset" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("summarizes staged additions and removals in the footer", () => {
@@ -244,8 +248,9 @@ describe("ChooseExercises", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Expand Chapter 1" }));
 
-    expect(screen.getByRole("button", { name: "From book" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "User created" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "From book" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "User created" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "From book" })).not.toBeInTheDocument();
   });
 
   it("shows the source tooltip when the indicator is hovered", async () => {
@@ -254,7 +259,7 @@ describe("ChooseExercises", () => {
     renderWithMantine(<ChooseExercises />);
 
     await userEvent.click(screen.getByRole("button", { name: "Expand Chapter 1" }));
-    await userEvent.hover(screen.getByRole("button", { name: "From book" }));
+    await userEvent.hover(screen.getByRole("img", { name: "From book" }));
 
     expect(await screen.findByText("From book")).toBeInTheDocument();
   });

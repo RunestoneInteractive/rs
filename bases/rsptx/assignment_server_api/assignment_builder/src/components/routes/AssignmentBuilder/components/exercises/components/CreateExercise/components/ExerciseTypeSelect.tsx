@@ -1,5 +1,5 @@
 import { Stack, Text, UnstyledButton } from "@mantine/core";
-import { CSSProperties } from "react";
+import { CSSProperties, useId } from "react";
 
 import { Icon } from "@/components/ui/Icon";
 import {
@@ -22,6 +22,7 @@ const familyOrder = Object.keys(exerciseFamilies) as ExerciseFamily[];
 
 export const ExerciseTypeSelect = ({ selectedType, onSelect }: ExerciseTypeSelectProps) => {
   const exerciseTypes = useExerciseTypes().filter((type) => !!type.description);
+  const idPrefix = useId();
 
   const groups = familyOrder
     .map((family) => ({
@@ -35,20 +36,25 @@ export const ExerciseTypeSelect = ({ selectedType, onSelect }: ExerciseTypeSelec
     <Stack gap="lg">
       {groups.map((group) => (
         <div key={group.family} className={styles.familyGroup} data-family={group.family}>
-          <Text component="span" className={styles.familyLabel}>
+          <Text component="h3" className={styles.familyLabel}>
             {group.label}
           </Text>
           <div className={styles.grid}>
             {group.types.map((type) => {
               const scheme = getExerciseColorScheme(type.value);
               const isSelected = selectedType === type.value;
+              const nameId = `${idPrefix}-${type.value}-name`;
+              const descriptionId = `${idPrefix}-${type.value}-description`;
 
               return (
                 <UnstyledButton
                   key={type.value}
                   className={styles.typeCard}
                   data-selected={isSelected || undefined}
-                  aria-pressed={isSelected}
+                  // A card opens its editor rather than toggling. Its name is
+                  // the type, and the sentence under it is its description.
+                  aria-labelledby={nameId}
+                  aria-describedby={descriptionId}
                   onClick={() => onSelect(type.value)}
                   style={
                     {
@@ -61,8 +67,12 @@ export const ExerciseTypeSelect = ({ selectedType, onSelect }: ExerciseTypeSelec
                     <Icon name={getExerciseTypeIcon(type.value)} size={20} />
                   </span>
                   <span className={styles.cardBody}>
-                    <span className={styles.cardName}>{type.label}</span>
-                    <span className={styles.cardDescription}>{type.description}</span>
+                    <span id={nameId} className={styles.cardName}>
+                      {type.label}
+                    </span>
+                    <span id={descriptionId} className={styles.cardDescription}>
+                      {type.description}
+                    </span>
                   </span>
                   {isSelected && (
                     <span className={styles.checkBadge} data-check-badge>

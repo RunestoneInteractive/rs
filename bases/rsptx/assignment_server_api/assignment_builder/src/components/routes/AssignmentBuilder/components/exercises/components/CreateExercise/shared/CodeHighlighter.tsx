@@ -9,6 +9,14 @@ import styles from "./CodeHighlighter.module.css";
 
 const COPY_FEEDBACK_MS = 1500;
 
+/**
+ * Tab indents in a code editor, which would trap keyboard users. Monaco's
+ * Ctrl+M (Ctrl+Shift+M on a Mac) makes Tab move focus instead, so the editor's
+ * name says so (2.1.2).
+ */
+export const codeEditorLabel = (name: string) =>
+  `${name}. Tab indents. Press Control+M to make Tab move focus out of the editor.`;
+
 export const MONACO_FONT_FAMILY =
   '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace';
 
@@ -70,6 +78,11 @@ export const CodeHighlighter: FC<CodeHighlighterProps> = ({
     <div className={classNames(styles.frame, className)} data-invalid={invalid || undefined}>
       <div className={styles.headerStrip}>
         <span className={styles.languageChip}>{language}</span>
+        {!readOnly && (
+          <span className={styles.tabHint} aria-hidden="true">
+            Ctrl+M: Tab leaves the editor
+          </span>
+        )}
         <Tooltip label={copied ? "Copied" : "Copy code"} position="left">
           <ActionIcon
             variant="subtle"
@@ -99,7 +112,7 @@ export const CodeHighlighter: FC<CodeHighlighterProps> = ({
             readOnly,
             tabSize: 2,
             automaticLayout: true,
-            ariaLabel
+            ariaLabel: readOnly ? ariaLabel : codeEditorLabel(ariaLabel)
           }}
         />
         {!code && !readOnly && <div className={styles.placeholder}>{placeholder}</div>}

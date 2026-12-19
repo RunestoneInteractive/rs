@@ -42,7 +42,9 @@ describe("BlockItem", () => {
       <BlockItem {...baseProps} block={{ id: "b1", content: "", indent: 0 }} onRemove={onRemove} />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove block" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Remove (block|source item|target match)/ })
+    );
     expect(onRemove).toHaveBeenCalledWith("b1");
   });
 
@@ -51,7 +53,9 @@ describe("BlockItem", () => {
 
     renderWithMantine(<BlockItem {...baseProps} onRemove={onRemove} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove block" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Remove (block|source item|target match)/ })
+    );
     expect(onRemove).not.toHaveBeenCalled();
 
     expect(

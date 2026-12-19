@@ -37,7 +37,7 @@ describe("MultiChoiceOptions", () => {
 
     renderWithMantine(<MultiChoiceOptions options={options} onChange={onChange} />);
 
-    await userEvent.click(screen.getAllByRole("button", { name: "Remove option" })[2]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^Remove option/ })[2]);
 
     expect(onChange).toHaveBeenCalledWith([options[0], options[1]]);
   });
@@ -51,7 +51,7 @@ describe("MultiChoiceOptions", () => {
 
     renderWithMantine(<MultiChoiceOptions options={options} onChange={onChange} />);
 
-    await userEvent.click(screen.getAllByRole("button", { name: "Remove option" })[2]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^Remove option/ })[2]);
     expect(onChange).not.toHaveBeenCalled();
 
     expect(
@@ -65,7 +65,7 @@ describe("MultiChoiceOptions", () => {
   it("disables remove when only two options remain", () => {
     renderWithMantine(<MultiChoiceOptions options={buildOptions()} onChange={vi.fn()} />);
 
-    const removeButtons = screen.getAllByRole("button", { name: "Remove option" });
+    const removeButtons = screen.getAllByRole("button", { name: /^Remove option/ });
 
     removeButtons.forEach((btn) => expect(btn).toBeDisabled());
   });
@@ -75,12 +75,34 @@ describe("MultiChoiceOptions", () => {
 
     renderWithMantine(<MultiChoiceOptions options={buildOptions()} onChange={onChange} />);
 
-    const correctCheckboxes = screen.getAllByRole("checkbox", { name: "Correct" });
+    const correctCheckboxes = screen.getAllByRole("checkbox", { name: /^Correct/ });
 
     await userEvent.click(correctCheckboxes[1]);
 
     expect(onChange).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ id: "b", correct: true })])
     );
+  });
+
+  it("numbers each option's controls", () => {
+    renderWithMantine(<MultiChoiceOptions options={buildOptions()} onChange={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Reorder option 2" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Correct, option 2" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove option 2" })).toBeInTheDocument();
+  });
+
+  it("moves an option from its handle's menu, without dragging", async () => {
+    const onChange = vi.fn();
+
+    renderWithMantine(<MultiChoiceOptions options={buildOptions()} onChange={onChange} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Reorder option 1" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Move down" }));
+
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "b" }),
+      expect.objectContaining({ id: "a" })
+    ]);
   });
 });

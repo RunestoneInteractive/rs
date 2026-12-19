@@ -38,12 +38,18 @@ export const QuestionEditor: FC<QuestionEditorProps> = ({ questionText, onChange
   return (
     <>
       <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-        <Editor content={text} onChange={handleChange} enableBlankOption />
+        <Editor
+          content={text}
+          onChange={handleChange}
+          enableBlankOption
+          ariaLabel="Question"
+          ariaDescribedBy="fill-in-the-blank-hint"
+        />
       </div>
 
       <div className={styles.questionTips}>
         <Icon name="lightbulb" style={{ marginRight: "4px" }} />
-        <span>
+        <span id="fill-in-the-blank-hint">
           Use {"{blank}"} in your text to indicate where blanks should appear. Each blank will be
           replaced with an input field.
         </span>

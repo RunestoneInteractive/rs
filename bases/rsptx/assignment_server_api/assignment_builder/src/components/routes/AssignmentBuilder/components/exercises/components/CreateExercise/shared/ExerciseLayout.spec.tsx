@@ -4,6 +4,10 @@ import { renderWithMantine, screen } from "@/test/renderWithMantine";
 
 import { ExerciseLayout } from "./ExerciseLayout";
 
+const { mockAnnounce } = vi.hoisted(() => ({ mockAnnounce: vi.fn() }));
+
+vi.mock("@/components/ui/Announcer", () => ({ announce: mockAnnounce }));
+
 vi.mock("@/hooks/useFullscreen", () => ({
   useFullscreen: () => ({
     isFullscreen: false,
@@ -91,12 +95,52 @@ describe("ExerciseLayout", () => {
       </ExerciseLayout>
     );
 
-    expect(screen.getByRole("button", { name: /Next/i })).toBeDisabled();
+    // Inactive rather than disabled, so it keeps focus.
+    expect(screen.getByRole("button", { name: /Next/i })).toHaveAttribute("aria-disabled", "true");
+    // The bar changes as the instructor types, so it isn't a live region.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("Exercise name is required")).toBeInTheDocument();
+    expect(screen.getByText("Points must be greater than 0")).toBeInTheDocument();
+  });
 
-    const alertBar = screen.getByRole("alert");
+  it("speaks what blocks the step when Next is pressed, without leaving it", async () => {
+    const onNext = vi.fn();
 
-    expect(alertBar).toHaveTextContent("Exercise name is required");
-    expect(alertBar).toHaveTextContent("Points must be greater than 0");
+    mockAnnounce.mockClear();
+    renderWithMantine(
+      <ExerciseLayout
+        {...baseProps}
+        onNext={onNext}
+        activeStep={0}
+        validation={{ isValid: false, errors: ["Exercise name is required"] }}
+      >
+        <div>content</div>
+      </ExerciseLayout>
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: /Next/i }));
+
+    expect(onNext).not.toHaveBeenCalled();
+    expect(mockAnnounce).toHaveBeenCalledWith("Exercise name is required", "assertive");
+  });
+
+  it("focuses its title when it opens, and each later step's heading", () => {
+    const { rerender } = renderWithMantine(
+      <ExerciseLayout {...baseProps} activeStep={0}>
+        <div>content</div>
+      </ExerciseLayout>
+    );
+
+    expect(screen.getByRole("heading", { name: "Create Active Code" })).toHaveFocus();
+
+    rerender(
+      <ExerciseLayout {...baseProps} activeStep={1}>
+        <div>content</div>
+      </ExerciseLayout>
+    );
+
+    // With no step heading in this test, focus stays on the title.
+    expect(screen.getByRole("heading", { name: "Create Active Code" })).toHaveFocus();
   });
 
   it("keeps Next enabled and shows no validation bar before an attempt", () => {
@@ -106,8 +150,8 @@ describe("ExerciseLayout", () => {
       </ExerciseLayout>
     );
 
-    expect(screen.getByRole("button", { name: /Next/i })).toBeEnabled();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Next/i })).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
   it("disables Save on the final step while validation fails", () => {
@@ -121,7 +165,7 @@ describe("ExerciseLayout", () => {
       </ExerciseLayout>
     );
 
-    expect(screen.getByRole("button", { name: /Save/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Save/i })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("cancels immediately when the form is not dirty", async () => {

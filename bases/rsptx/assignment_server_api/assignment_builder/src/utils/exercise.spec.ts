@@ -200,6 +200,23 @@ describe("getSelectedKeys", () => {
   it("returns empty object for empty tree", () => {
     expect(getSelectedKeys([], [])).toEqual({});
   });
+
+  it("checks a chapter whose only unchecked section has no exercises", () => {
+    const tree = [
+      makeParent("chapter", [makeParent("readings", []), makeParent("section", [makeLeaf("ex1")])])
+    ];
+    const result = getSelectedKeys(tree, [makeExercise({ name: "ex1" })]);
+
+    expect(result.chapter).toEqual({ checked: true, partialChecked: false });
+    expect(result.readings).toEqual({ checked: false, partialChecked: false });
+  });
+
+  it("leaves a chapter unchecked when none of its sections has exercises", () => {
+    const tree = [makeParent("chapter", [makeParent("readings", [])])];
+    const result = getSelectedKeys(tree, [], true);
+
+    expect(result.chapter).toEqual({ checked: false, partialChecked: false });
+  });
 });
 
 describe("filterAvailableExercises", () => {

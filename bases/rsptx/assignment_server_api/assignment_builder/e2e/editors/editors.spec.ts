@@ -259,10 +259,16 @@ for (const entry of enabledExerciseTypes) {
 
           await page.getByRole("button", { name: "Next" }).click();
 
-          const footer = page.getByRole("alert").filter({ hasText: validation.errorText });
+          const footer = page.getByRole("listitem").filter({ hasText: validation.errorText });
 
           await expect(footer).toBeVisible();
-          await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+          await expect(
+            page.getByRole("alert").filter({ hasText: validation.errorText })
+          ).toHaveCount(1);
+          await expect(page.getByRole("button", { name: "Next" })).toHaveAttribute(
+            "aria-disabled",
+            "true"
+          );
           await expect(
             page.getByRole("heading", { name: validation.blockedStepHeading })
           ).toBeVisible();
@@ -270,7 +276,10 @@ for (const entry of enabledExerciseTypes) {
           await validationFixByType[entry.type](page, { exerciseName: "" });
 
           await expect(footer).not.toBeVisible();
-          await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
+          await expect(page.getByRole("button", { name: "Next" })).not.toHaveAttribute(
+            "aria-disabled",
+            "true"
+          );
           await page.getByRole("button", { name: "Next" }).click();
 
           await expect(
@@ -282,6 +291,9 @@ for (const entry of enabledExerciseTypes) {
     }
   });
 }
+
+// In edit mode a valid step after the current one is named as completed.
+const OPTIONS_STEP = /Options(, completed)?$/;
 
 test(
   "mchoice edit round-trip persists an option change",
@@ -298,11 +310,11 @@ test(
 
     await row.getByRole("button", { name: "Edit exercise" }).click();
 
-    await page.getByRole("button", { name: /Options$/ }).click();
+    await page.getByRole("button", { name: OPTIONS_STEP }).click();
     await expect(tipTapEditors(page).first()).toContainText("4");
     await typeIntoTipTap(tipTapEditors(page).first(), " extra");
 
-    await page.getByRole("button", { name: /Preview$/ }).click();
+    await page.getByRole("button", { name: /Preview(, completed)?$/ }).click();
 
     const updatePromise = page.waitForResponse(
       (response) =>
@@ -318,7 +330,7 @@ test(
     await expect(page.getByText("Exercise updated")).toBeVisible();
 
     await row.getByRole("button", { name: "Edit exercise" }).click();
-    await page.getByRole("button", { name: /Options$/ }).click();
+    await page.getByRole("button", { name: OPTIONS_STEP }).click();
     await expect(tipTapEditors(page).first()).toContainText("extra");
   }
 );

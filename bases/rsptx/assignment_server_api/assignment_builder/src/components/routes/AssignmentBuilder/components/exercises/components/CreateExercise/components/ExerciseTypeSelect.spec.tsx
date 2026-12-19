@@ -52,14 +52,16 @@ describe("ExerciseTypeSelect", () => {
     expect(onSelect).toHaveBeenCalledWith("activecode");
   });
 
-  it("marks the selected card pressed with a check badge", () => {
+  it("names each card by its type, describes it, and gives no pressed state", () => {
     const { container } = renderWithMantine(
       <ExerciseTypeSelect selectedType="mchoice" onSelect={vi.fn()} />
     );
 
-    const selected = screen.getByRole("button", { pressed: true });
+    // A card opens its editor rather than toggling.
+    const selected = screen.getByRole("button", { name: "Multiple Choice" });
 
-    expect(selected).toHaveTextContent("Multiple Choice");
+    expect(selected).not.toHaveAttribute("aria-pressed");
+    expect(selected.getAttribute("aria-describedby")).toBeTruthy();
     expect(selected).toHaveAttribute("data-selected");
     expect(selected.querySelector("[data-check-badge]")).toBeInTheDocument();
     expect(container.querySelectorAll("[data-check-badge]")).toHaveLength(1);

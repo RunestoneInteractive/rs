@@ -39,7 +39,7 @@ export const IframeUrlInput: FC<IframeUrlInputProps> = ({ iframeSrc, onChange })
       <TextInput
         id="iframeSrc"
         label="Iframe URL"
-        withAsterisk
+        required
         value={iframeSrc}
         onChange={(e) => onChange(e.target.value)}
         placeholder="https://example.com/exercise"

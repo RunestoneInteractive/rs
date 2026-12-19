@@ -2,7 +2,13 @@ import { RefObject, useCallback, useEffect, useState } from "react";
 
 import { notify } from "@/components/ui/notify";
 
-import { CONNECTION_TOAST_COPY } from "../../../shared/connections";
+import {
+  CONNECTION_TOAST_COPY,
+  announceConnectionMade,
+  announceConnectionStarted,
+  makeConnectionLabelResolver,
+  refocusConnectHandle
+} from "../../../shared/connections";
 import styles from "../DragAndDropExercise.module.css";
 import { DragAndDropData } from "../types";
 
@@ -65,10 +71,13 @@ export const useDragAndDropConnections = ({
     [getScrollableContainer]
   );
 
+  const labelOf = makeConnectionLabelResolver(formData.left || [], formData.right || []);
+
   const handleStartConnection = useCallback(
     (sourceId: string) => {
       setActiveSource(sourceId);
       setHasMovedEnough(false);
+      announceConnectionStarted(labelOf(sourceId));
 
       const position = getBlockPosition(sourceId, true);
 
@@ -76,7 +85,8 @@ export const useDragAndDropConnections = ({
         setMousePosition(position);
       }
     },
-    [getBlockPosition]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labelOf follows formData
+    [getBlockPosition, formData.left, formData.right]
   );
 
   const handleCompleteConnection = useCallback(
@@ -95,6 +105,7 @@ export const useDragAndDropConnections = ({
           autoClose: 3000
         });
         setActiveSource(null);
+        refocusConnectHandle(containerRef.current, activeSource);
         return;
       }
 
@@ -102,8 +113,11 @@ export const useDragAndDropConnections = ({
 
       updateFormData("correctAnswers", [...(formData.correctAnswers || []), newConnection]);
       setActiveSource(null);
+      announceConnectionMade(labelOf(activeSource), labelOf(targetId));
+      refocusConnectHandle(containerRef.current, activeSource);
     },
-    [activeSource, formData.correctAnswers, updateFormData]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labelOf follows formData
+    [activeSource, formData.correctAnswers, formData.left, formData.right, updateFormData]
   );
 
   const cancelConnection = useCallback(() => {

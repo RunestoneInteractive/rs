@@ -5,6 +5,7 @@
 }
 
 .familyLabel {
+  margin: 0;
   font-size: var(--rs-font-size-xs);
   font-weight: var(--rs-font-weight-semibold);
   color: var(--rs-text-muted);

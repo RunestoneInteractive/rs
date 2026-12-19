@@ -1,5 +1,4 @@
 import {
-  Announcements,
   closestCenter,
   DndContext,
   DragEndEvent,
@@ -18,14 +17,20 @@ import {
   verticalListSortingStrategy
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Checkbox, Menu, Table, VisuallyHidden } from "@mantine/core";
+import { Checkbox, Table, VisuallyHidden } from "@mantine/core";
 import classNames from "classnames";
-import { ReactNode, Ref, RefCallback, useEffect, useMemo, useRef } from "react";
+import { ReactNode, Ref, RefCallback, useMemo, useRef } from "react";
 
 import { DraggingExerciseColumns } from "@/types/components/editableTableCell";
 
-import { announce } from "../Announcer";
 import { Icon } from "../Icon";
+import { ReorderMenu } from "../sortable/ReorderMenu";
+import {
+  REORDER_KEYBOARD_CODES,
+  reorderInstructions,
+  useReorderMenuMove,
+  useSortableAnnouncements
+} from "../sortable/sortableAccessibility";
 
 import styles from "./EditableDataTable.module.css";
 
@@ -74,15 +79,6 @@ interface EditableRowProps<T extends RowEntity> {
 
 const SETTLE_DURATION_MS = 200;
 
-// Space picks a row up to drag it with the arrow keys. Enter is left to click
-// the handle, which opens its menu of moves, as a click or tap does.
-const KEYBOARD_CODES = { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] };
-
-const SCREEN_READER_INSTRUCTIONS = {
-  draggable:
-    "Press Enter for ways to move this row. Or press Space to pick it up, the arrow keys to move it, and Space again to drop it, or Escape to cancel."
-};
-
 const EditableRow = <T extends RowEntity>({
   row,
   index,
@@ -99,10 +95,6 @@ const EditableRow = <T extends RowEntity>({
   });
 
   const baseTransform = CSS.Transform.toString(transform);
-  // The handle opens a menu, so it says so rather than calling itself sortable.
-  const handleAttributes = { ...attributes, "aria-roledescription": undefined };
-  const isFirst = index === 0;
-  const isLast = index === rowCount - 1;
 
   return (
     <Table.Tr
@@ -137,56 +129,17 @@ const EditableRow = <T extends RowEntity>({
         </Table.Td>
       ))}
       <Table.Td className={styles.controlCell}>
-        {/* Dragging needs a steady pointer, so a click or tap opens moves too.
-            Opening puts focus on the first move that applies, rather than on
-            a placeholder, so a screen reader names a move at once. Mantine
-            would otherwise take a disabled item, so it is marked here. */}
-        <Menu position="bottom-end" returnFocus withInitialFocusPlaceholder={false}>
-          <Menu.Target>
-            <button
-              type="button"
-              className={styles.dragHandle}
-              aria-label={`Reorder ${rowLabel}`}
-              data-reorder-handle={row.id}
-              {...handleAttributes}
-              {...listeners}
-            >
-              <Icon name="bars" size={16} />
-            </button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item
-              leftSection={<Icon name="arrow-up" size={16} />}
-              disabled={isFirst}
-              data-autofocus={!isFirst || undefined}
-              onClick={() => onMove(row, index - 1)}
-            >
-              Move up
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<Icon name="arrow-down" size={16} />}
-              disabled={isLast}
-              data-autofocus={(isFirst && !isLast) || undefined}
-              onClick={() => onMove(row, index + 1)}
-            >
-              Move down
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<Icon name="arrow-bar-to-up" size={16} />}
-              disabled={isFirst}
-              onClick={() => onMove(row, 0)}
-            >
-              Move to top
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<Icon name="arrow-bar-to-down" size={16} />}
-              disabled={isLast}
-              onClick={() => onMove(row, rowCount - 1)}
-            >
-              Move to bottom
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+        <ReorderMenu
+          label={`Reorder ${rowLabel}`}
+          itemId={row.id}
+          index={index}
+          count={rowCount}
+          onMove={(toIndex) => onMove(row, toIndex)}
+          handleProps={{ ...attributes, ...listeners }}
+          className={styles.dragHandle}
+        >
+          <Icon name="bars" size={16} />
+        </ReorderMenu>
       </Table.Td>
     </Table.Tr>
   );
@@ -211,7 +164,7 @@ export const EditableDataTable = <T extends RowEntity>({
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: KEYBOARD_CODES
+      keyboardCodes: REORDER_KEYBOARD_CODES
     })
   );
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -251,73 +204,22 @@ export const EditableDataTable = <T extends RowEntity>({
     onReorder(arrayMove(data, fromIndex, toIndex).map((row) => row.id));
   };
 
-  // A move from a handle's menu shows once the rows come back in the new
-  // order. Moving the row's element can drop focus to the page, so focus goes
-  // back to the row's handle, and the move is announced.
-  const pendingMoveRef = useRef<{ id: number; toIndex: number } | null>(null);
-
-  const moveRow = (row: T, toIndex: number) => {
-    const fromIndex = data.findIndex((item) => item.id === row.id);
-
-    if (fromIndex === -1 || fromIndex === toIndex) {
-      return;
-    }
-    pendingMoveRef.current = { id: row.id, toIndex };
-    onReorder(arrayMove(data, fromIndex, toIndex).map((item) => item.id));
-  };
-
-  useEffect(() => {
-    const pending = pendingMoveRef.current;
-    const movedRow = pending && data[pending.toIndex];
-
-    if (!pending || !movedRow || movedRow.id !== pending.id) {
-      return;
-    }
-    pendingMoveRef.current = null;
-    if (!document.activeElement || document.activeElement === document.body) {
-      wrapRef.current?.querySelector<HTMLElement>(`[data-reorder-handle="${pending.id}"]`)?.focus();
-    }
-    announce(
-      `${getRowLabel?.(movedRow) ?? `row ${movedRow.id}`} moved to position ${pending.toIndex + 1} of ${data.length}.`
-    );
-  }, [data, getRowLabel]);
-
   const rowIds = useMemo(() => data.map((row) => row.id), [data]);
   const columnCount = columns.length + 2;
 
   const rowLabelOf = (row: T) => getRowLabel?.(row) ?? `row ${row.id}`;
 
-  // dnd-kit's own announcements name rows by their ids ("Draggable item 660
-  // was dropped over droppable area 659"), so say which row moved and where.
   const labelOf = (id: UniqueIdentifier) => {
     const row = data.find((item) => item.id === id);
 
     return row ? rowLabelOf(row) : `row ${id}`;
   };
-  const positionOf = (id: UniqueIdentifier) =>
-    `position ${data.findIndex((item) => item.id === id) + 1} of ${data.length}`;
-  // Picking a row up also reports it as over its own place, which would
-  // replace "Picked up"; only a change of place is announced.
-  const lastOverIdRef = useRef<UniqueIdentifier | null>(null);
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => {
-      lastOverIdRef.current = active.id;
-      return `Picked up ${labelOf(active.id)}, ${positionOf(active.id)}.`;
-    },
-    onDragOver: ({ active, over }) => {
-      if (!over || over.id === lastOverIdRef.current) {
-        return undefined;
-      }
-      lastOverIdRef.current = over.id;
-      return `${labelOf(active.id)} moved to ${positionOf(over.id)}.`;
-    },
-    onDragEnd: ({ active, over }) =>
-      over
-        ? `Dropped ${labelOf(active.id)} at ${positionOf(over.id)}.`
-        : `Dropped ${labelOf(active.id)}. It stays at ${positionOf(active.id)}.`,
-    onDragCancel: ({ active }) =>
-      `Move cancelled. ${labelOf(active.id)} stays at ${positionOf(active.id)}.`
-  };
+  const announcements = useSortableAnnouncements(rowIds, labelOf);
+  const moveWithMenu = useReorderMenuMove(rowIds, labelOf, wrapRef);
+  const moveRow = (row: T, toIndex: number) =>
+    moveWithMenu(row.id, toIndex, (fromIndex) =>
+      onReorder(arrayMove(data, fromIndex, toIndex).map((item) => item.id))
+    );
 
   return (
     <div
@@ -333,7 +235,7 @@ export const EditableDataTable = <T extends RowEntity>({
         collisionDetection={closestCenter}
         modifiers={[restrictToVerticalAxis]}
         onDragEnd={handleDragEnd}
-        accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_INSTRUCTIONS }}
+        accessibility={{ announcements, screenReaderInstructions: reorderInstructions("row") }}
       >
         <Table stickyHeader verticalSpacing="xs">
           {ariaLabel && (

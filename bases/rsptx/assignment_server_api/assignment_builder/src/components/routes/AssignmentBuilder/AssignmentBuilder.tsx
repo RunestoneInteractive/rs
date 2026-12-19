@@ -21,6 +21,7 @@ import sortBy from "lodash/sortBy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
 
+import { useExerciseTypes } from "@/hooks/useExerciseTypes";
 import { useSelectedAssignment } from "@/hooks/useSelectedAssignment";
 import { Assignment, CreateAssignmentPayload } from "@/types/assignment";
 
@@ -38,7 +39,12 @@ import { AssignmentList } from "./components/list/AssignmentList";
 import { AssignmentWizard } from "./components/wizard/AssignmentWizard";
 import { defaultAssignment } from "./defaultAssignment";
 import { useAssignmentForm } from "./hooks/useAssignmentForm";
-import { EditTab, useAssignmentRouting, WizardStep } from "./hooks/useAssignmentRouting";
+import {
+  EditTab,
+  ExerciseViewMode,
+  useAssignmentRouting,
+  WizardStep
+} from "./hooks/useAssignmentRouting";
 import { useAssignmentState } from "./hooks/useAssignmentState";
 import { omitInvalidName, useNameValidation } from "./hooks/useNameValidation";
 
@@ -52,6 +58,12 @@ const EDIT_TAB_TITLES: Record<EditTab, string> = {
   basic: "Basic info",
   readings: "Readings",
   exercises: "Exercises"
+};
+const EXERCISE_SCREEN_TITLES: Record<Exclude<ExerciseViewMode, "list">, string> = {
+  browse: "Choose from book",
+  search: "Search exercises",
+  create: "New exercise",
+  edit: "Edit exercise"
 };
 
 export const AssignmentBuilder = () => {
@@ -83,6 +95,8 @@ export const AssignmentBuilder = () => {
     selectedAssignmentId,
     wizardStep,
     activeTab,
+    exerciseViewMode,
+    exerciseType,
     navigateToList,
     navigateToCreate,
     navigateToEdit,
@@ -101,11 +115,19 @@ export const AssignmentBuilder = () => {
     }
   }, [selectedAssignmentId, selectedAssignment?.id, dispatch]);
 
+  const exerciseTypes = useExerciseTypes();
+  const exerciseTypeLabel = exerciseTypes.find((type) => type.value === exerciseType)?.label;
+  const editScreenTitle =
+    activeTab === "exercises" && exerciseViewMode !== "list"
+      ? exerciseViewMode === "create" && exerciseTypeLabel
+        ? `New ${exerciseTypeLabel} exercise`
+        : EXERCISE_SCREEN_TITLES[exerciseViewMode]
+      : EDIT_TAB_TITLES[activeTab];
   const screenTitle =
     mode === "create"
       ? `New assignment: ${WIZARD_STEP_TITLES[wizardStep]}`
       : mode === "edit"
-        ? `${selectedAssignment?.name || "Edit assignment"}: ${EDIT_TAB_TITLES[activeTab]}`
+        ? `${selectedAssignment?.name || "Edit assignment"}: ${editScreenTitle}`
         : "Assignments";
 
   // The server's page title is shared by every screen of this app, so each

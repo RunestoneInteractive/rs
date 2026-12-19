@@ -56,9 +56,9 @@ module.exports = {
         paths: [
           {
             name: "@mantine/core",
-            importNames: ["Select", "MultiSelect"],
+            importNames: ["Select", "MultiSelect", "Autocomplete"],
             message:
-              "Use Select or MultiSelect from @/components/ui/Pickers, which mark the field as a combobox for screen readers."
+              "Use Select, MultiSelect or Autocomplete from @/components/ui/Pickers, which mark the field as a combobox for screen readers."
           }
         ]
       }

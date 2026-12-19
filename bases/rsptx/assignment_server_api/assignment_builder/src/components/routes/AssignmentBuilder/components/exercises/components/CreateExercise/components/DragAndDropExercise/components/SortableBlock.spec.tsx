@@ -38,7 +38,9 @@ describe("DragAndDrop SortableBlock", () => {
       <SortableBlock {...baseProps} block={{ id: "left-1", content: "" }} onRemove={onRemove} />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove block" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Remove (block|source item|target match)/ })
+    );
 
     expect(onRemove).toHaveBeenCalledWith("left-1");
   });
@@ -48,7 +50,9 @@ describe("DragAndDrop SortableBlock", () => {
 
     renderWithMantine(<SortableBlock {...baseProps} onRemove={onRemove} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove block" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Remove (block|source item|target match)/ })
+    );
     expect(onRemove).not.toHaveBeenCalled();
 
     expect(
@@ -62,7 +66,9 @@ describe("DragAndDrop SortableBlock", () => {
   it("disables the remove button when canRemove is false", () => {
     renderWithMantine(<SortableBlock {...baseProps} canRemove={false} />);
 
-    expect(screen.getByRole("button", { name: "Remove block" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /^Remove (block|source item|target match)/ })
+    ).toBeDisabled();
   });
 
   it("starts a connection on mouse down of the connect handle for a left block", () => {

@@ -11,6 +11,7 @@ import {
 import React, { FC, useRef, useCallback, useMemo, useState, useEffect, CSSProperties } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { ReorderMenu } from "@/components/ui/sortable/ReorderMenu";
 import { ParsonsBlock } from "@/utils/preview/parsonsPreview";
 
 import { REMOVE_BLOCK_CONFIRM, confirmRemoval } from "../../../utils/removeConfirm";
@@ -54,6 +55,8 @@ interface BlockItemProps {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     listeners?: Record<string, any>;
   };
+  /** The block's line and how to move it, for the handle's menu of moves. */
+  reorder?: { index: number; count: number; onMove: (toIndex: number) => void };
 }
 
 const LINE_HEIGHT = 18;
@@ -87,7 +90,8 @@ export const BlockItem: FC<BlockItemProps> = ({
   allTags = [],
   mode = "enhanced",
   style = {},
-  dragHandleProps
+  dragHandleProps,
+  reorder
 }) => {
   const contentRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -328,7 +332,11 @@ export const BlockItem: FC<BlockItemProps> = ({
           onMouseDown={handleInputMouseDown}
           style={{ minHeight: "32px", width: "100%" }}
         >
-          <Editor content={block.content} onChange={handleContentChange} />
+          <Editor
+            content={block.content}
+            onChange={handleContentChange}
+            ariaLabel={`Block ${(blockIndex ?? 0) + 1}`}
+          />
           {renderSplitOverlay()}
         </div>
       );
@@ -393,7 +401,8 @@ export const BlockItem: FC<BlockItemProps> = ({
               }}
               onMouseDown={(e) => e.stopPropagation()}
               role="switch"
-              aria-checked={block.isDistractor}
+              aria-label="Distractor block"
+              aria-checked={!!block.isDistractor}
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -598,16 +607,19 @@ export const BlockItem: FC<BlockItemProps> = ({
         <div className={`${styles.blockStrip} ${stripClass}`} />
 
         {/* Drag handle */}
-        {showDragHandle && dragHandleProps && (
-          <div
-            ref={dragHandleProps.ref}
-            {...dragHandleProps.attributes}
-            {...dragHandleProps.listeners}
-            className={styles.dragHandle}
-            title="Drag to reorder"
-            data-tour={blockIndex === 0 ? "drag-handle" : undefined}
-          >
-            <Icon name="bars" />
+        {showDragHandle && dragHandleProps && reorder && (
+          <div ref={dragHandleProps.ref} data-tour={blockIndex === 0 ? "drag-handle" : undefined}>
+            <ReorderMenu
+              label={`Reorder line ${reorder.index + 1}`}
+              itemId={block.id}
+              index={reorder.index}
+              count={reorder.count}
+              onMove={reorder.onMove}
+              handleProps={{ ...dragHandleProps.attributes, ...dragHandleProps.listeners }}
+              className={styles.dragHandle}
+            >
+              <Icon name="bars" />
+            </ReorderMenu>
           </div>
         )}
 
@@ -632,7 +644,10 @@ export const BlockItem: FC<BlockItemProps> = ({
                 }}
                 onMouseDown={(e) => e.stopPropagation()}
                 role="switch"
-                aria-checked={block.isDistractor}
+                // "S" and "D" are the visible letters; the switch is on when
+                // the block is a distractor.
+                aria-label={`Block ${(blockIndex ?? 0) + 1} is a distractor`}
+                aria-checked={!!block.isDistractor}
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -762,7 +777,7 @@ export const BlockItem: FC<BlockItemProps> = ({
             color="red"
             onClick={handleRemove}
             className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-            aria-label="Remove block"
+            aria-label={`Remove block ${(blockIndex ?? 0) + 1}`}
           >
             <Icon name="trash" size={16} />
           </ActionIcon>

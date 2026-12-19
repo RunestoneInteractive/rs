@@ -1,6 +1,7 @@
 import { Checkbox, Paper, Title } from "@mantine/core";
 import { FC } from "react";
 
+import { inlineDescriptionProps } from "@/components/ui/inlineDescriptionProps";
 import { CreateExerciseFormType } from "@/types/exercises";
 
 import {
@@ -37,7 +38,10 @@ export const PollExerciseSettings: FC<PollExerciseSettingsProps> = ({ initialDat
           checked={initialData.results === "all"}
           onChange={(e) => handleResultsChange(e.currentTarget.checked)}
           label="Show the results to students"
-          description="After voting, students see how the class answered. Instructors always see the results."
+          {...inlineDescriptionProps(
+            "showResultsToStudents-description",
+            "After voting, students see how the class answered. Instructors always see the results."
+          )}
         />
       </Paper>
     </>

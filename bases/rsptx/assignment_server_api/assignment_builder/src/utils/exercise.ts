@@ -46,9 +46,13 @@ export const getSelectedKeys = (
   const result: Record<string, SelectedKey> = {};
   const exercisesNames = exercises.map((ex) => ex.name);
 
-  const traverse = (node: TreeNode): SelectedKey => {
+  // An exercise is a node without children. A section with no exercises under
+  // it, such as a section of readings once its pages are filtered out, has
+  // nothing to check: it returns null and counts toward neither state of its
+  // chapter, which it would otherwise keep from ever being fully checked.
+  const traverse = (node: TreeNode): SelectedKey | null => {
     const key = node.key as string;
-    const isLeaf = !node.children || node.children.length === 0;
+    const isLeaf = !node.children;
     const isChecked = checkedByDefault || exercisesNames.includes(key);
 
     if (isLeaf) {
@@ -58,19 +62,23 @@ export const getSelectedKeys = (
 
     let anyChildChecked = false;
     let allChildrenChecked = true;
+    let hasExercises = false;
 
     for (const child of node.children || []) {
       const childStatus = traverse(child);
 
-      if (childStatus.checked || childStatus.partialChecked) {
-        anyChildChecked = true;
-      }
-      if (!childStatus.checked) {
-        allChildrenChecked = false;
+      if (childStatus) {
+        hasExercises = true;
+        if (childStatus.checked || childStatus.partialChecked) {
+          anyChildChecked = true;
+        }
+        if (!childStatus.checked) {
+          allChildrenChecked = false;
+        }
       }
     }
 
-    const nodeChecked = allChildrenChecked;
+    const nodeChecked = hasExercises && allChildrenChecked;
     const nodePartialChecked = anyChildChecked && !allChildrenChecked;
 
     result[key] = {
@@ -78,7 +86,7 @@ export const getSelectedKeys = (
       partialChecked: nodePartialChecked
     };
 
-    return result[key];
+    return hasExercises ? result[key] : null;
   };
 
   for (const node of tree) {

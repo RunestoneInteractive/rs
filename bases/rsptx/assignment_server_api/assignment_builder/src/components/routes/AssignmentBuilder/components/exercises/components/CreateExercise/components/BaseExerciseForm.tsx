@@ -90,6 +90,7 @@ export const BaseExerciseForm = ({
           <Editor
             content={data.description ?? ""}
             onChange={(html) => updateData({ description: html })}
+            ariaLabel="Description"
           />
         </Grid.Col>
 
