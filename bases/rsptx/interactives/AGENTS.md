@@ -26,11 +26,11 @@ assignment server's pages. Repo-wide setup and traps are in the root `AGENTS.md`
   of those to call. Log answers with `logBookEvent`; the book server grades from that.
 - **Text shown to students** goes through `t("key")` from `rsi18n.js`, with the strings
   in the component's `*-i18n.<lang>.js` catalog. `t()` substitutes `$1`, `$2`
-  arguments itself. The old `$.i18n` library is gone; see `I18N.md`.
+  arguments itself. There is no `$.i18n`; see `I18N.md`.
 - **No new jQuery.** Every component except codelens is jQuery-free. Codelens still
   uses the page's jQuery in `codelens.js`, which is why `jquery` is still a webpack
   external. The vendored `pytutor-embed.bundle.js` carries its own jQuery and jQuery
-  UI, so the bundle no longer loads jQuery UI globally. Use `domutil.js` or plain
+  UI, so the bundle does not load jQuery UI globally. Use `domutil.js` or plain
   DOM APIs.
 
 ## Traps
