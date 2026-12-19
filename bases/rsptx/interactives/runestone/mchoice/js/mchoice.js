@@ -19,6 +19,7 @@ import {
 } from "../../common/js/mathjax-a11y.js";
 //import "./../styles/runestone.css";
 import "../css/mchoice.css";
+import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 
 // MC constructor
 export default class MultipleChoice extends RunestoneBase {
@@ -61,9 +62,7 @@ export default class MultipleChoice extends RunestoneBase {
             this.updateMathJaxOptionLabels();
             this.disableOptionMathJaxTabStops();
         });
-        if (typeof Prism !== "undefined") {
-            Prism.highlightAllUnder(this.containerDiv);
-        }
+        highlightCodeUnder(this.containerDiv);
     }
 
     /*====================================

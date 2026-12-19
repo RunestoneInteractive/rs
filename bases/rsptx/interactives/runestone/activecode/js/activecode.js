@@ -25,6 +25,7 @@ import { renderRunestoneComponent } from "../../common/js/renderComponent.js";
 import "./skulpt.min.js";
 import "./skulpt-stdlib.js";
 import PyflakesCoach from "./coach-python-pyflakes.js";
+import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 // Used by Skulpt.
 import embed from "vega-embed";
 // Adapt for use outside webpack -- see https://github.com/vega/vega-embed.
@@ -296,9 +297,7 @@ export class ActiveCode extends RunestoneBase {
             }
         }
         this.indicate_component_ready();
-        if (typeof Prism !== "undefined") {
-            Prism.highlightAllUnder(this.containerDiv);
-        }
+        highlightCodeUnder(this.containerDiv);
 
         this.initCodeTailorHelp();
     }

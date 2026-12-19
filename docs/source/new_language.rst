@@ -116,11 +116,18 @@ Here is `an example pull request <https://github.com/RunestoneInteractive/rs/pul
 
   * If CodeMirror has a ``@codemirror/lang-*`` package for the language, run ``npm install @codemirror/lang-<name>`` in ``bases/rsptx/interactives`` and use it, as Java and C++ do.
   * Otherwise, look for a mode in ``@codemirror/legacy-modes`` (already installed; see the `list of legacy modes <https://github.com/codemirror/legacy-modes/tree/main/mode>`_) and wrap it with ``StreamLanguage.define``, as Kotlin and Octave do.
-  * If neither exists, write a stream parser, using ``gdscript_language.js`` as the model.
+  * If neither exists, write a stream parser, using ``runestone/codehighlight/js/gdscript_mode.js`` as the model, and wrap it with ``StreamLanguage.define``.
 
   A language with no completions of its own should also get ``withWords(...)`` with a keyword list. Without it, courses that set ActiveCode autocomplete to "as you type" get no suggestions in that language.
 
   Add the language to the tables in ``runestone/activecode/test/ac_languages.test.js``, and run ``npm test`` in ``bases/rsptx/interactives``.
+
+* Code outside the editor (program listings, inline code, and code in other components) is colored by the code highlighter, which can't load the editor's ``@codemirror/lang-*`` packages. Add the language to ``loaders`` in ``bases/rsptx/interactives/runestone/codehighlight/js/languages.js`` too, under the name PreTeXt uses for it:
+
+  * For a ``@codemirror/lang-*`` package, import the Lezer grammar it wraps (its ``@lezer/*`` dependency) and add that package to ``package.json``.
+  * For a legacy mode or your own stream parser, import the mode object itself, as Kotlin and GDScript do.
+
+  Give it a short sample program in ``runestone/codehighlight/test/samples.js``; the tests check that the highlighter colors it exactly as the editor does.
 
 Verify that the updates worked, and submit them
 +++++++++++++++++++++++++++++++++++++++++++++++

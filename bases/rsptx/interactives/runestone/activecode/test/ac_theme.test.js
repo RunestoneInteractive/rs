@@ -6,19 +6,16 @@ import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { ACEditor } from "../js/ac_editor.js";
 import {
-    defaultSettingsVscodeDark,
-    defaultSettingsVscodeLight,
-    vscodeDarkStyle,
-    vscodeLightStyle,
-} from "@uiw/codemirror-theme-vscode";
-import {
     DEFAULT_THEME,
     isDarkPage,
     registerTheme,
     themeFor,
-    vscodeDarkFixes,
-    vscodeLightFixes,
 } from "../js/ac_theme.js";
+import {
+    lineFills,
+    vscodeDark,
+    vscodeLight,
+} from "../../codehighlight/js/colors.js";
 
 const root = document.documentElement;
 
@@ -179,8 +176,7 @@ describe("theme registry", () => {
 });
 
 // WCAG contrast of every text color in the vscode theme, on each fill a line
-// can have, and of the line numbers on the gutter. The locked and
-// highlighted fills are copied from ac_regions.js.
+// can have, and of the line numbers on the gutter.
 describe("vscode theme contrast", () => {
     const parse = (color) => {
         const rgba = color.match(/rgba\((.*)\)/);
@@ -208,25 +204,13 @@ describe("vscode theme contrast", () => {
     };
 
     const cases = [
-        {
-            mode: "light",
-            settings: defaultSettingsVscodeLight,
-            styles: vscodeLightStyle,
-            fixes: vscodeLightFixes,
-            fills: ["rgba(0, 0, 0, 0.03)", "rgba(255, 255, 0, 0.1)"],
-        },
-        {
-            mode: "dark",
-            settings: defaultSettingsVscodeDark,
-            styles: vscodeDarkStyle,
-            fixes: vscodeDarkFixes,
-            fills: ["rgba(255, 255, 255, 0.06)", "rgba(255, 255, 43, 0.085)"],
-        },
+        { mode: "light", ...vscodeLight, fills: lineFills.light },
+        { mode: "dark", ...vscodeDark, fills: lineFills.dark },
     ];
 
-    // Each color, after the fixes, that is under 4.5:1 on any background.
-    const failures = (colors, fixes, backgrounds) =>
-        [...new Set(colors.filter(Boolean).map((c) => fixes[c] ?? c))]
+    // Each color that is under 4.5:1 on any background.
+    const failures = (colors, backgrounds) =>
+        [...new Set(colors.filter(Boolean))]
             .map((color) => [
                 color,
                 Math.min(...backgrounds.map((b) => contrast(parse(color), b))),
@@ -234,20 +218,36 @@ describe("vscode theme contrast", () => {
             .filter(([, worst]) => worst < 4.5)
             .map(([color, worst]) => `${color} ${worst.toFixed(2)}`);
 
-    for (const { mode, settings, styles, fixes, fills } of cases) {
+    for (const { mode, settings, styles, fills } of cases) {
         const bg = parse(settings.background).slice(0, 3);
 
         it(`keeps ${mode} code text at 4.5:1 or better`, () => {
-            const lines = [bg, ...fills.map((fill) => over(fill, bg))];
+            const lines = [
+                bg,
+                ...Object.values(fills).map((fill) => over(fill, bg)),
+            ];
             const colors = [settings.foreground, ...styles.map((s) => s.color)];
-            expect(failures(colors, fixes, lines)).toEqual([]);
+            expect(failures(colors, lines)).toEqual([]);
         });
 
         it(`keeps ${mode} line numbers at 4.5:1 or better`, () => {
             const gutter = parse(settings.gutterBackground).slice(0, 3);
-            expect(
-                failures([settings.gutterForeground], fixes, [gutter]),
-            ).toEqual([]);
+            expect(failures([settings.gutterForeground], [gutter])).toEqual([]);
         });
     }
+
+    // Outside editors, light code keeps the page's background: PreTeXt's
+    // program listings, inline code and ebook code. Lines there can be
+    // highlighted but never locked.
+    it("keeps light highlighted code at 4.5:1 or better on PreTeXt pages", () => {
+        const backgrounds = ["#fdfdfd", "#f4f4f4", "#f5f5f5"].flatMap(
+            (color) => {
+                const bg = parse(color).slice(0, 3);
+                return [bg, over(lineFills.light.highlighted, bg)];
+            },
+        );
+        const { settings, styles } = vscodeLight;
+        const colors = [settings.foreground, ...styles.map((s) => s.color)];
+        expect(failures(colors, backgrounds)).toEqual([]);
+    });
 });

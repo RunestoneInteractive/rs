@@ -3,9 +3,9 @@
 
 }
 
-/* make entire block background match background of code */
+/* make entire block background match the code highlighter's dark background */
 :root.dark-mode {
-    .ptx-runestone-container .parsons .block:has(code[class*=language-]) {
-            background: hsl(0, 0%, 8%);
+    .ptx-runestone-container .parsons .block:has(code[data-syntax-highlight-language]) {
+            background: #1e1e1e;
     }
 }
