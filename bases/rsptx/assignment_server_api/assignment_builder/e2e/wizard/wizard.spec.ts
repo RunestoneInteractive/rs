@@ -37,7 +37,7 @@ for (const kind of assignmentKinds) {
       const name = scratchName(testInfo.workerIndex, slugify(`kind-${kind.kind}`));
 
       await fillBasicStep(page, name);
-      await page.getByRole("button", { name: kind.cardLabel }).first().click();
+      await page.getByRole("radio", { name: kind.cardLabel }).first().click();
       await expect(page.getByText(kind.settingsProbe).first()).toBeVisible();
 
       await page.getByRole("button", { name: "Next" }).click();
@@ -69,7 +69,7 @@ for (const mode of visibilityModes) {
 
       await fillBasicStep(page, name);
       await page
-        .getByRole("button", { name: /Regular/ })
+        .getByRole("radio", { name: /Regular/ })
         .first()
         .click();
       await page.getByRole("button", { name: "Next" }).click();
@@ -123,6 +123,7 @@ test(
     );
 
     await page.getByRole("radio", { name: "Visible", exact: true }).click();
+    await page.getByRole("button", { name: "Apply" }).click();
 
     expect((await putResponse).ok()).toBe(true);
     await expect(page.getByText("Assignment is now visible")).toBeVisible();

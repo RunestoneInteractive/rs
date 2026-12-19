@@ -1,7 +1,7 @@
 import { withEditAllExercises } from "@components/routes/AssignmentBuilder/components/exercises/components/EditAllExercises/withEditAllExercises";
-import { Select } from "@mantine/core";
 import { useEffect } from "react";
 
+import { Select } from "@/components/ui/Pickers";
 import { useTableDropdownOptions } from "@/hooks/useTableDropdownOptions";
 import {
   DraggingExerciseDropdownColumns,

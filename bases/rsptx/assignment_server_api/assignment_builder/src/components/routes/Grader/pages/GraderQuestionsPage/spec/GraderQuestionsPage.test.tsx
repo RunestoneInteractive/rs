@@ -103,7 +103,7 @@ describe("GraderQuestionsPage table pagination", () => {
 
     expect(screen.getByText("Question 11")).toBeInTheDocument();
     expect(screen.queryByText("Question 01")).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Rows per page" })).toHaveValue("10");
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveValue("10");
   });
 
   it("links each question name to its grading page", () => {
@@ -115,10 +115,10 @@ describe("GraderQuestionsPage table pagination", () => {
     );
   });
 
-  it("announces how many questions the filters leave", () => {
+  it("shows how many questions the filters leave", () => {
     renderWithMantine(<GraderQuestionsPage />);
 
-    expect(screen.getByRole("status")).toHaveTextContent("30 of 30 questions shown.");
+    expect(screen.getByText("30 of 30 questions shown.")).toBeVisible();
   });
 
   it("returns focus to the select-all checkbox after clearing the selection", () => {
@@ -144,7 +144,7 @@ describe("GraderQuestionsPage table pagination", () => {
     fireEvent.click(screen.getByRole("button", { name: "2" }));
     expect(localStorage.getItem("grader.questionsTable_pageIndex")).toBe("1");
 
-    fireEvent.click(screen.getByRole("textbox", { name: "Rows per page" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Rows per page" }));
     fireEvent.click(screen.getByRole("option", { name: "10" }));
 
     expect(localStorage.getItem("grader.questionsTable_pageSize")).toBe("10");
@@ -163,7 +163,7 @@ describe("GraderQuestionsPage table pagination", () => {
     renderWithMantine(<GraderQuestionsPage />);
 
     expect(screen.getByText("Question 01")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Rows per page" })).toHaveValue("10");
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveValue("10");
   });
 
   it("pulls back to the last page when a column filter shrinks the table", () => {

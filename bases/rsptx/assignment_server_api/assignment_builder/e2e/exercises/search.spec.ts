@@ -125,7 +125,7 @@ test(
 
     test.skip(total <= 10, "needs more than 10 searchable exercises in the dev book");
 
-    await page.getByRole("textbox", { name: "Rows per page" }).click();
+    await page.getByRole("combobox", { name: "Rows per page" }).click();
     await page.getByRole("option", { name: "10", exact: true }).click();
 
     const nextPage = page.getByRole("button", { name: "Next page" });

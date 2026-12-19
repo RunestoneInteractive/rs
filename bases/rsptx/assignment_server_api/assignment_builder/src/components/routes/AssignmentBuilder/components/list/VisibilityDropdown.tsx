@@ -1,11 +1,15 @@
 import { Icon, PrimeIconName } from "@components/ui/Icon";
-import { Group, Popover, Radio, Stack, Text, UnstyledButton } from "@mantine/core";
-import { KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { Button, Group, Popover, Radio, Stack, Text, UnstyledButton } from "@mantine/core";
+import { KeyboardEvent, useId, useState } from "react";
 
 import { Assignment } from "@/types/assignment";
-import { convertDateToISO, parseUTCDate } from "@/utils/date";
 
 import { DateTimePicker } from "../../../../ui/DateTimePicker";
+import {
+  adjustDatesForHiddenOnChange,
+  adjustDatesForVisibleOnChange,
+  applyModeDateDefaults
+} from "../edit/visibilityDates";
 import { getVisibilityMode, getVisibilityValues, VisibilityMode } from "../edit/visibilityMode";
 
 import { getVisibilityStatus, VisibilityChip } from "./VisibilityStatusBadge";
@@ -18,8 +22,6 @@ interface VisibilityDropdownProps {
     data: { visible: boolean; visible_on: string | null; hidden_on: string | null }
   ) => void;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const modeOf = (assignment: Assignment): VisibilityMode =>
   getVisibilityMode(assignment.visible, assignment.visible_on, assignment.hidden_on);
@@ -61,6 +63,14 @@ const radioLabel = (option: RadioOption) => (
   </Group>
 );
 
+/**
+ * A row's visibility chip, and the popover that changes it.
+ *
+ * Choosing an option only drafts the change; Apply saves it, and Escape or a
+ * click outside drops it. Radio buttons select as the arrow keys move between
+ * them, so saving on every change would save each option a keyboard passed on
+ * the way, briefly showing a hidden assignment to students.
+ */
 export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownProps) => {
   const periodInputId = useId();
   const [opened, setOpened] = useState(false);
@@ -68,18 +78,13 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
   const [visibleOn, setVisibleOn] = useState<string | null>(assignment.visible_on);
   const [hiddenOn, setHiddenOn] = useState<string | null>(assignment.hidden_on);
   const [calendarOpened, setCalendarOpened] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const firstRadioRef = useRef<HTMLInputElement>(null);
-  const focusFirstRadioOnOpen = useRef(false);
 
   const status = getVisibilityStatus(assignment);
 
-  useEffect(() => {
-    if (opened && focusFirstRadioOnOpen.current) {
-      firstRadioRef.current?.focus();
-      focusFirstRadioOnOpen.current = false;
-    }
-  }, [opened]);
+  // The checked option takes focus when the popover opens.
+  const autofocusIf = (value: VisibilityMode) => ({
+    "data-autofocus": mode === value || undefined
+  });
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
@@ -90,22 +95,6 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
       setCalendarOpened(false);
     }
     setOpened(next);
-  };
-
-  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (opened || !["Enter", " ", "ArrowDown"].includes(event.key)) {
-      return;
-    }
-
-    event.preventDefault();
-    focusFirstRadioOnOpen.current = true;
-    handleOpenChange(true);
-  };
-
-  const handleDropdownKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      window.setTimeout(() => triggerRef.current?.focus(), 0);
-    }
   };
 
   const focusPeriodDateInput = (
@@ -124,58 +113,38 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
   };
 
   const handleModeChange = (newMode: VisibilityMode) => {
-    let newVisibleOn = visibleOn;
-    let newHiddenOn = hiddenOn;
-
-    if ((newMode === "scheduled_visible" || newMode === "scheduled_period") && !newVisibleOn) {
-      const startOfDay = new Date();
-
-      startOfDay.setHours(0, 0, 0, 0);
-      newVisibleOn = convertDateToISO(startOfDay);
-    }
-    if ((newMode === "scheduled_hidden" || newMode === "scheduled_period") && !newHiddenOn) {
-      const endOfDay = new Date();
-
-      endOfDay.setHours(23, 59, 0, 0);
-      newHiddenOn = convertDateToISO(endOfDay);
-    }
+    const dates = applyModeDateDefaults(newMode, visibleOn, hiddenOn);
 
     setMode(newMode);
-    setVisibleOn(newVisibleOn);
-    setHiddenOn(newHiddenOn);
-    onChange(assignment, getVisibilityValues(newMode, newVisibleOn, newHiddenOn));
+    setVisibleOn(dates.visibleOn);
+    setHiddenOn(dates.hiddenOn);
   };
 
   const handleVisibleOnChange = (val: string) => {
-    let newHiddenOn = hiddenOn;
+    const dates = adjustDatesForVisibleOnChange(mode, val, hiddenOn);
 
-    if (mode === "scheduled_period" && newHiddenOn) {
-      const newVisibleDate = parseUTCDate(val);
-      const currentHiddenDate = parseUTCDate(newHiddenOn);
-
-      if (newVisibleDate >= currentHiddenDate) {
-        newHiddenOn = convertDateToISO(new Date(newVisibleDate.getTime() + DAY_MS));
-        setHiddenOn(newHiddenOn);
-      }
-    }
-    setVisibleOn(val);
-    onChange(assignment, getVisibilityValues(mode, val, newHiddenOn));
+    setVisibleOn(dates.visibleOn);
+    setHiddenOn(dates.hiddenOn);
   };
 
   const handleHiddenOnChange = (val: string) => {
-    let newVisibleOn = visibleOn;
+    const dates = adjustDatesForHiddenOnChange(mode, visibleOn, val);
 
-    if (mode === "scheduled_period" && newVisibleOn) {
-      const newHiddenDate = parseUTCDate(val);
-      const currentVisibleDate = parseUTCDate(newVisibleOn);
+    setVisibleOn(dates.visibleOn);
+    setHiddenOn(dates.hiddenOn);
+  };
 
-      if (newHiddenDate <= currentVisibleDate) {
-        newVisibleOn = convertDateToISO(new Date(newHiddenDate.getTime() - DAY_MS));
-        setVisibleOn(newVisibleOn);
-      }
+  const handleApply = () => {
+    const values = getVisibilityValues(mode, visibleOn, hiddenOn);
+    const unchanged =
+      values.visible === Boolean(assignment.visible) &&
+      values.visible_on === (assignment.visible_on ?? null) &&
+      values.hidden_on === (assignment.hidden_on ?? null);
+
+    handleOpenChange(false);
+    if (!unchanged) {
+      onChange(assignment, values);
     }
-    setHiddenOn(val);
-    onChange(assignment, getVisibilityValues(mode, newVisibleOn, val));
   };
 
   return (
@@ -183,19 +152,21 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
       width={300}
       position="bottom"
       withArrow
+      trapFocus
       returnFocus
+      // While a date's calendar is open, Escape and clicks on it belong to the
+      // calendar; closing the popover would drop the unapplied choice.
       closeOnClickOutside={!calendarOpened}
+      closeOnEscape={!calendarOpened}
       opened={opened}
       onChange={handleOpenChange}
     >
       <Popover.Target>
         <UnstyledButton
-          ref={triggerRef}
           className={styles.trigger}
           data-expanded={opened || undefined}
           onClick={() => handleOpenChange(!opened)}
-          onKeyDown={handleTriggerKeyDown}
-          aria-label={`${status.label}. Change visibility`}
+          aria-label={`${status.label}. Change visibility of ${assignment.name}`}
           title={status.tooltip || "Click to change visibility"}
         >
           <VisibilityChip status={status} />
@@ -204,17 +175,26 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
           </span>
         </UnstyledButton>
       </Popover.Target>
-      <Popover.Dropdown onKeyDownCapture={handleDropdownKeyDownCapture}>
-        <Radio.Group value={mode} onChange={(value) => handleModeChange(value as VisibilityMode)}>
+      <Popover.Dropdown>
+        <Radio.Group
+          label="Visibility status"
+          styles={{ label: { fontWeight: 600, marginBottom: "var(--mantine-spacing-sm)" } }}
+          value={mode}
+          onChange={(value) => handleModeChange(value as VisibilityMode)}
+        >
           <Stack gap="sm">
-            <Text fw={600} size="sm">
-              Visibility status
-            </Text>
+            <Radio value="hidden" label={radioLabel(RADIO_OPTIONS[0])} {...autofocusIf("hidden")} />
+            <Radio
+              value="visible"
+              label={radioLabel(RADIO_OPTIONS[1])}
+              {...autofocusIf("visible")}
+            />
 
-            <Radio ref={firstRadioRef} value="hidden" label={radioLabel(RADIO_OPTIONS[0])} />
-            <Radio value="visible" label={radioLabel(RADIO_OPTIONS[1])} />
-
-            <Radio value="scheduled_visible" label={radioLabel(RADIO_OPTIONS[2])} />
+            <Radio
+              value="scheduled_visible"
+              label={radioLabel(RADIO_OPTIONS[2])}
+              {...autofocusIf("scheduled_visible")}
+            />
             {mode === "scheduled_visible" && (
               <Stack pl="xl">
                 <DateTimePicker
@@ -227,7 +207,11 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
               </Stack>
             )}
 
-            <Radio value="scheduled_hidden" label={radioLabel(RADIO_OPTIONS[3])} />
+            <Radio
+              value="scheduled_hidden"
+              label={radioLabel(RADIO_OPTIONS[3])}
+              {...autofocusIf("scheduled_hidden")}
+            />
             {mode === "scheduled_hidden" && (
               <Stack pl="xl">
                 <DateTimePicker
@@ -240,7 +224,11 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
               </Stack>
             )}
 
-            <Radio value="scheduled_period" label={radioLabel(RADIO_OPTIONS[4])} />
+            <Radio
+              value="scheduled_period"
+              label={radioLabel(RADIO_OPTIONS[4])}
+              {...autofocusIf("scheduled_period")}
+            />
             {mode === "scheduled_period" && (
               <Stack pl="xl" gap="xs">
                 <div>
@@ -265,7 +253,7 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
                     id={`${periodInputId}-end`}
                     value={hiddenOn}
                     onChange={handleHiddenOnChange}
-                    ariaLabel="Hidden after date"
+                    ariaLabel="Visible until date"
                     onCalendarOpen={() => setCalendarOpened(true)}
                     onCalendarClose={() => setCalendarOpened(false)}
                     onKeyDown={(event) =>
@@ -277,6 +265,9 @@ export const VisibilityDropdown = ({ assignment, onChange }: VisibilityDropdownP
             )}
           </Stack>
         </Radio.Group>
+        <Button size="xs" fullWidth mt="sm" onClick={handleApply}>
+          Apply
+        </Button>
       </Popover.Dropdown>
     </Popover>
   );

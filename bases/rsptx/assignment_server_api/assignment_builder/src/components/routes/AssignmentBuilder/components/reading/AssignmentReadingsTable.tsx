@@ -1,10 +1,13 @@
 import { EditableCellFactory } from "@components/ui/EditableTable/EditableCellFactory";
 import { EditableColumn, EditableDataTable } from "@components/ui/EditableTable/EditableDataTable";
 import { TableSelectionOverlay } from "@components/ui/EditableTable/TableOverlay";
+import { reorderShownRows } from "@components/ui/EditableTable/reorderShownRows";
 import { Icon } from "@components/ui/Icon";
+import { VisuallyHidden } from "@mantine/core";
 import { useReorderAssignmentExercisesMutation } from "@store/assignmentExercise/assignmentExercise.logic.api";
-import { RefCallback, useMemo, useState } from "react";
+import { Ref, RefCallback, useMemo, useState } from "react";
 
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 import { Nullable } from "@/types/common";
 import { DraggingExerciseColumns } from "@/types/components/editableTableCell";
 import { Exercise } from "@/types/exercises";
@@ -29,6 +32,7 @@ interface AssignmentReadingsTableProps {
     value: string | number
   ) => void;
   scrollSentinelRef?: RefCallback<HTMLElement>;
+  selectAllRef?: Ref<HTMLInputElement>;
 }
 
 const getNumQuestionsOrDefault = (numQuestions: Nullable<number>): number =>
@@ -70,7 +74,8 @@ export const AssignmentReadingsTable = ({
   handleMouseDown,
   handleMouseUp,
   handleChange,
-  scrollSentinelRef
+  scrollSentinelRef,
+  selectAllRef
 }: AssignmentReadingsTableProps) => {
   const [reorderReadings] = useReorderAssignmentExercisesMutation();
   const [containerEl, setContainerEl] = useState<HTMLElement | null>(null);
@@ -82,6 +87,12 @@ export const AssignmentReadingsTable = ({
   const filteredReadings = useMemo(
     () => assignmentReadings.filter((reading) => matchesFilter(reading, globalFilter)),
     [assignmentReadings, globalFilter]
+  );
+  const searchStatus = useSearchAnnouncement(
+    globalFilter.trim()
+      ? `${filteredReadings.length} of ${assignmentReadings.length} sections shown.`
+      : "",
+    globalFilter
   );
 
   const columns = useMemo<EditableColumn<Exercise>[]>(
@@ -168,41 +179,54 @@ export const AssignmentReadingsTable = ({
   );
 
   return (
-    <EditableDataTable
-      data={filteredReadings}
-      columns={columns}
-      selection={selectedReadings}
-      onSelectionChange={setSelectedReadings}
-      onReorder={reorderReadings}
-      ariaLabel="Assignment readings"
-      getRowLabel={(row) => row.name || row.title || `row ${row.id}`}
-      containerRef={setContainerEl}
-      scrollSentinelRef={scrollSentinelRef}
-      flush
-      emptyMessage={
-        <div className={styles.empty}>
-          <div className={styles.emptyIcon}>
-            <Icon name="book" size={22} />
+    <>
+      <EditableDataTable
+        data={filteredReadings}
+        columns={columns}
+        selection={selectedReadings}
+        onSelectionChange={setSelectedReadings}
+        onReorder={(shownIds) =>
+          reorderReadings(
+            reorderShownRows(
+              assignmentReadings.map((reading) => reading.id),
+              shownIds
+            )
+          )
+        }
+        ariaLabel="Assignment readings"
+        getRowLabel={(row) => row.name || row.title || `row ${row.id}`}
+        containerRef={setContainerEl}
+        scrollSentinelRef={scrollSentinelRef}
+        selectAllRef={selectAllRef}
+        flush
+        emptyMessage={
+          <div className={styles.empty}>
+            <div className={styles.emptyIcon}>
+              <Icon name="book" size={22} />
+            </div>
+            <p className={styles.emptyTitle}>
+              {globalFilter ? "No readings match your search" : "No readings yet"}
+            </p>
+            <p className={styles.emptyText}>
+              {globalFilter
+                ? "Try a different search term."
+                : "Use “Choose readings” to add sections from the book."}
+            </p>
           </div>
-          <p className={styles.emptyTitle}>
-            {globalFilter ? "No readings match your search" : "No readings yet"}
-          </p>
-          <p className={styles.emptyText}>
-            {globalFilter
-              ? "Try a different search term."
-              : "Use “Choose readings” to add sections from the book."}
-          </p>
-        </div>
-      }
-    >
-      <TableSelectionOverlay
-        startItemId={startItemId}
-        draggingFieldName={draggingFieldName}
-        containerEl={containerEl}
-        handleMouseUp={handleMouseUp}
-        type="readings"
-        exercises={filteredReadings}
-      />
-    </EditableDataTable>
+        }
+      >
+        <TableSelectionOverlay
+          startItemId={startItemId}
+          draggingFieldName={draggingFieldName}
+          containerEl={containerEl}
+          handleMouseUp={handleMouseUp}
+          type="readings"
+          exercises={filteredReadings}
+        />
+      </EditableDataTable>
+      <VisuallyHidden role="status" aria-atomic="true">
+        {searchStatus}
+      </VisuallyHidden>
+    </>
   );
 };

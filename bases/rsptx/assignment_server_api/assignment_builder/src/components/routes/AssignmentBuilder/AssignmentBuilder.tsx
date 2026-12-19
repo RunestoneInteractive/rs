@@ -18,7 +18,7 @@ import {
 } from "@store/dataset/dataset.logic.api";
 import { useGetAvailableReadingsQuery } from "@store/readings/readings.logic.api";
 import sortBy from "lodash/sortBy";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
 
 import { useSelectedAssignment } from "@/hooks/useSelectedAssignment";
@@ -38,9 +38,21 @@ import { AssignmentList } from "./components/list/AssignmentList";
 import { AssignmentWizard } from "./components/wizard/AssignmentWizard";
 import { defaultAssignment } from "./defaultAssignment";
 import { useAssignmentForm } from "./hooks/useAssignmentForm";
-import { useAssignmentRouting } from "./hooks/useAssignmentRouting";
+import { EditTab, useAssignmentRouting, WizardStep } from "./hooks/useAssignmentRouting";
 import { useAssignmentState } from "./hooks/useAssignmentState";
-import { useNameValidation } from "./hooks/useNameValidation";
+import { omitInvalidName, useNameValidation } from "./hooks/useNameValidation";
+
+// Each names its screen in the browser tab, matching the screen's heading.
+const WIZARD_STEP_TITLES: Record<WizardStep, string> = {
+  basic: "Basic information",
+  type: "Select assignment type",
+  visibility: "Visibility"
+};
+const EDIT_TAB_TITLES: Record<EditTab, string> = {
+  basic: "Basic info",
+  readings: "Readings",
+  exercises: "Exercises"
+};
 
 export const AssignmentBuilder = () => {
   const dispatch = useDispatch();
@@ -89,6 +101,38 @@ export const AssignmentBuilder = () => {
     }
   }, [selectedAssignmentId, selectedAssignment?.id, dispatch]);
 
+  const screenTitle =
+    mode === "create"
+      ? `New assignment: ${WIZARD_STEP_TITLES[wizardStep]}`
+      : mode === "edit"
+        ? `${selectedAssignment?.name || "Edit assignment"}: ${EDIT_TAB_TITLES[activeTab]}`
+        : "Assignments";
+
+  // The server's page title is shared by every screen of this app, so each
+  // builder screen names itself in the browser tab.
+  useEffect(() => {
+    const previousTitle = document.title;
+
+    document.title = `${screenTitle} — Assignment builder`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [screenTitle]);
+
+  // An assignment being edited may keep its own name, so only the others count
+  // as duplicates.
+  const otherAssignments = useMemo(
+    () =>
+      mode === "edit" ? assignments.filter((a) => a.id !== selectedAssignment?.id) : assignments,
+    [mode, assignments, selectedAssignment?.id]
+  );
+
+  const handleAssignmentUpdate = useCallback(
+    (values: Partial<Assignment>) =>
+      updateSelectedAssignment(omitInvalidName(values, otherAssignments)),
+    [otherAssignments, updateSelectedAssignment]
+  );
+
   // Custom hooks for state management
   const { globalFilter, setGlobalFilter, isCollapsed, setIsCollapsed, handleTypeSelect } =
     useAssignmentState();
@@ -97,12 +141,12 @@ export const AssignmentBuilder = () => {
   const { control, watch, setValue, reset, getValues, handleNameChange } = useAssignmentForm({
     selectedAssignment: selectedAssignment || null,
     mode,
-    onAssignmentUpdate: updateSelectedAssignment
+    onAssignmentUpdate: handleAssignmentUpdate
   });
 
   // Name validation
-  const { nameError, canProceed } = useNameValidation({
-    assignments,
+  const { nameError, canProceed, showNameError } = useNameValidation({
+    assignments: otherAssignments,
     watch
   });
 
@@ -249,6 +293,7 @@ export const AssignmentBuilder = () => {
           wizardStep={wizardStep}
           nameError={nameError}
           canProceed={canProceed}
+          onShowNameError={showNameError}
           isCreating={isCreating}
           onBack={() => {
             if (wizardStep === "visibility") {
@@ -282,6 +327,7 @@ export const AssignmentBuilder = () => {
           onCollapse={() => setIsCollapsed(!isCollapsed)}
           onBack={() => navigateToList()}
           onTabChange={updateEditTab}
+          nameError={nameError}
           onTypeSelect={(type) => handleTypeSelect(type, setValue)}
           watch={watch}
           setValue={setValue}

@@ -88,7 +88,8 @@
 }
 
 .wrap tbody tr:hover .dragHandle,
-.dragHandle:focus-visible {
+.dragHandle:focus-visible,
+.dragHandle[aria-expanded="true"] {
   opacity: 1;
 }
 

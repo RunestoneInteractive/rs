@@ -56,7 +56,7 @@ describe("ActivitiesRequiredCell", () => {
     expect(notify.error).not.toHaveBeenCalled();
   });
 
-  it("rejects a value above the activity count with the canonical toast", async () => {
+  it("rejects a value above the activity count, naming the reading and the saved value", async () => {
     const onUpdate = vi.fn();
 
     renderWithMantine(
@@ -70,8 +70,29 @@ describe("ActivitiesRequiredCell", () => {
 
     expect(notify.error).toHaveBeenCalledWith({
       title: "Too many required activities",
-      message: "Required activities (9) can't exceed the activity count (5)."
+      message:
+        "Required activities (9) for 1.2 Variables can't exceed its activity count (5). It stays at 3."
     });
     expect(onUpdate).not.toHaveBeenCalledWith(7, "activities_required", 9);
+    expect(input).toHaveValue("9");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("puts the saved value back, without saving the maximum, when the field is left", async () => {
+    const onUpdate = vi.fn();
+
+    renderWithMantine(
+      <ActivitiesRequiredCell value={3} exercise={reading} onUpdate={onUpdate} itemId={7} />
+    );
+
+    const input = screen.getByRole("textbox", { name: "Required activities for 1.2 Variables" });
+
+    await userEvent.tripleClick(input);
+    await userEvent.keyboard("9");
+    await userEvent.tab();
+
+    expect(input).toHaveValue("3");
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 });

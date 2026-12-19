@@ -57,7 +57,9 @@ describe("ChooseReadingsButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "Choose readings" }));
     await userEvent.click(screen.getByRole("button", { name: "Expand 1 Chapter 1" }));
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select 1.1 Section 1" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Select 1.1 Section 1 in 1 Chapter 1" })
+    );
 
     expect(mockUpdate).toHaveBeenCalledWith({ idsToAdd: [11], isReading: true });
   });
@@ -72,7 +74,9 @@ describe("ChooseReadingsButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "Choose readings" }));
     await userEvent.click(screen.getByRole("button", { name: "Expand 1 Chapter 1" }));
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select 1.1 Section 1" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Select 1.1 Section 1 in 1 Chapter 1" })
+    );
 
     expect(mockUpdate).toHaveBeenCalledWith({ idsToRemove: [99], isReading: true });
   });
@@ -102,7 +106,9 @@ describe("ChooseReadingsButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "Choose readings" }));
     await userEvent.click(screen.getByRole("button", { name: "Expand 1 Chapter 1" }));
 
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select 1.1 Section 1" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Select 1.1 Section 1 in 1 Chapter 1" })
+    );
 
     expect(mockUpdate).not.toHaveBeenCalled();
   });

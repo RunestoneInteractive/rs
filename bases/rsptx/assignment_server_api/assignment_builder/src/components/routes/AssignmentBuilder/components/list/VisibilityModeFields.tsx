@@ -5,12 +5,16 @@ import { Group, Radio, Stack, Text } from "@mantine/core";
 import { VisibilityMode } from "../edit/visibilityMode";
 
 interface VisibilityModeFieldsProps {
+  /** Names the group of options. */
+  label: string;
   mode: VisibilityMode;
   visibleOn: string | null;
   hiddenOn: string | null;
   onModeChange: (mode: VisibilityMode) => void;
   onVisibleOnChange: (value: string) => void;
   onHiddenOnChange: (value: string) => void;
+  /** Called as a date's calendar opens and closes. */
+  onCalendarOpenChange?: (opened: boolean) => void;
 }
 
 interface RadioOption {
@@ -51,69 +55,103 @@ const radioLabel = (option: RadioOption) => (
 );
 
 export const VisibilityModeFields = ({
+  label,
   mode,
   visibleOn,
   hiddenOn,
   onModeChange,
   onVisibleOnChange,
-  onHiddenOnChange
-}: VisibilityModeFieldsProps) => (
-  <Radio.Group value={mode} onChange={(value) => onModeChange(value as VisibilityMode)}>
-    <Stack gap="sm">
-      <Radio value="hidden" label={radioLabel(RADIO_OPTIONS[0])} />
-      <Radio value="visible" label={radioLabel(RADIO_OPTIONS[1])} />
+  onHiddenOnChange,
+  onCalendarOpenChange
+}: VisibilityModeFieldsProps) => {
+  // The checked option takes focus when the popover around the fields opens.
+  const autofocusIf = (value: VisibilityMode) => ({
+    "data-autofocus": mode === value || undefined
+  });
 
-      <Radio value="scheduled_visible" label={radioLabel(RADIO_OPTIONS[2])} />
-      {mode === "scheduled_visible" && (
-        <Stack pl="xl">
-          <DateTimePicker
-            value={visibleOn}
-            onChange={onVisibleOnChange}
-            withinPortal={false}
-            ariaLabel="Visible on date"
-          />
-        </Stack>
-      )}
+  return (
+    <Radio.Group
+      label={label}
+      styles={{ label: { fontWeight: 600, marginBottom: "var(--mantine-spacing-sm)" } }}
+      value={mode}
+      onChange={(value) => onModeChange(value as VisibilityMode)}
+    >
+      <Stack gap="sm">
+        <Radio value="hidden" label={radioLabel(RADIO_OPTIONS[0])} {...autofocusIf("hidden")} />
+        <Radio value="visible" label={radioLabel(RADIO_OPTIONS[1])} {...autofocusIf("visible")} />
 
-      <Radio value="scheduled_hidden" label={radioLabel(RADIO_OPTIONS[3])} />
-      {mode === "scheduled_hidden" && (
-        <Stack pl="xl">
-          <DateTimePicker
-            value={hiddenOn}
-            onChange={onHiddenOnChange}
-            withinPortal={false}
-            ariaLabel="Hidden on date"
-          />
-        </Stack>
-      )}
-
-      <Radio value="scheduled_period" label={radioLabel(RADIO_OPTIONS[4])} />
-      {mode === "scheduled_period" && (
-        <Stack pl="xl" gap="xs">
-          <div>
-            <Text size="xs" mb={4}>
-              From:
-            </Text>
+        <Radio
+          value="scheduled_visible"
+          label={radioLabel(RADIO_OPTIONS[2])}
+          {...autofocusIf("scheduled_visible")}
+        />
+        {mode === "scheduled_visible" && (
+          <Stack pl="xl">
             <DateTimePicker
               value={visibleOn}
               onChange={onVisibleOnChange}
               withinPortal={false}
-              ariaLabel="Visible from date"
+              onCalendarOpen={() => onCalendarOpenChange?.(true)}
+              onCalendarClose={() => onCalendarOpenChange?.(false)}
+              ariaLabel="Visible on date"
             />
-          </div>
-          <div>
-            <Text size="xs" mb={4}>
-              Until:
-            </Text>
+          </Stack>
+        )}
+
+        <Radio
+          value="scheduled_hidden"
+          label={radioLabel(RADIO_OPTIONS[3])}
+          {...autofocusIf("scheduled_hidden")}
+        />
+        {mode === "scheduled_hidden" && (
+          <Stack pl="xl">
             <DateTimePicker
               value={hiddenOn}
               onChange={onHiddenOnChange}
               withinPortal={false}
-              ariaLabel="Hidden after date"
+              onCalendarOpen={() => onCalendarOpenChange?.(true)}
+              onCalendarClose={() => onCalendarOpenChange?.(false)}
+              ariaLabel="Hidden on date"
             />
-          </div>
-        </Stack>
-      )}
-    </Stack>
-  </Radio.Group>
-);
+          </Stack>
+        )}
+
+        <Radio
+          value="scheduled_period"
+          label={radioLabel(RADIO_OPTIONS[4])}
+          {...autofocusIf("scheduled_period")}
+        />
+        {mode === "scheduled_period" && (
+          <Stack pl="xl" gap="xs">
+            <div>
+              <Text size="xs" mb={4}>
+                From:
+              </Text>
+              <DateTimePicker
+                value={visibleOn}
+                onChange={onVisibleOnChange}
+                withinPortal={false}
+                onCalendarOpen={() => onCalendarOpenChange?.(true)}
+                onCalendarClose={() => onCalendarOpenChange?.(false)}
+                ariaLabel="Visible from date"
+              />
+            </div>
+            <div>
+              <Text size="xs" mb={4}>
+                Until:
+              </Text>
+              <DateTimePicker
+                value={hiddenOn}
+                onChange={onHiddenOnChange}
+                withinPortal={false}
+                onCalendarOpen={() => onCalendarOpenChange?.(true)}
+                onCalendarClose={() => onCalendarOpenChange?.(false)}
+                ariaLabel="Visible until date"
+              />
+            </div>
+          </Stack>
+        )}
+      </Stack>
+    </Radio.Group>
+  );
+};

@@ -4,6 +4,7 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { act, fireEvent, renderWithMantine, screen } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 
 import { DataGrid } from "./DataGrid";
 
@@ -220,7 +221,7 @@ describe("DataGrid", () => {
 
   it("labels the rows-per-page select", () => {
     renderGrid();
-    expect(screen.getByRole("textbox", { name: "Rows per page" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toBeInTheDocument();
   });
 
   it("announces the empty state through a status role with the default copy", () => {
@@ -244,7 +245,8 @@ describe("DataGrid", () => {
     expect(screen.getByRole("textbox", { name: "Search assignments" })).toBeInTheDocument();
   });
 
-  it("announces the number of results after global filtering", async () => {
+  it("shows the number of results at once and announces it once typing pauses", () => {
+    holdSearchAnnouncements();
     renderGrid({
       enableGlobalFilter: true,
       globalFilterPlaceholder: "Search assignments",
@@ -254,12 +256,18 @@ describe("DataGrid", () => {
 
     const status = screen.getByRole("status");
 
-    expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveAttribute("aria-atomic", "true");
-    expect(status).toBeVisible();
-    expect(status).toHaveTextContent("3 of 5 assignments shown.");
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.getByText("3 of 5 assignments shown.")).toHaveAttribute("aria-hidden", "true");
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search assignments" }), "Alp");
+    fireEvent.change(screen.getByRole("textbox", { name: "Search assignments" }), {
+      target: { value: "Alp" }
+    });
+
+    expect(screen.getByText("1 of 5 assignments shown.")).toBeVisible();
+    expect(status).toBeEmptyDOMElement();
+
+    settleSearchAnnouncement();
 
     expect(status).toHaveTextContent("1 of 5 assignments shown.");
   });
@@ -346,6 +354,7 @@ describe("DataGrid column filters", () => {
   });
 
   it("announces the number of results after column filtering", () => {
+    holdSearchAnnouncements();
     renderWithMantine(
       <DataGrid<Row>
         data={ROWS}
@@ -358,6 +367,7 @@ describe("DataGrid column filters", () => {
     const status = screen.getByRole("status");
 
     fireEvent.change(screen.getByPlaceholderText("filter-name"), { target: { value: "Alp" } });
+    settleSearchAnnouncement();
 
     expect(status).toHaveTextContent("1 of 3 results shown.");
   });

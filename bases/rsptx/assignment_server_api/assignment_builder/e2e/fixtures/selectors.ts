@@ -12,9 +12,9 @@ export const openAssignmentTab = async (
 ): Promise<void> => {
   await page.goto(appPath("/builder"));
   await assignmentRow(page, assignmentName)
-    .getByRole("button", { name: "Edit", exact: true })
+    .getByRole("button", { name: `Edit ${assignmentName}`, exact: true })
     .click();
-  await page.getByRole("button", { name: tab }).click();
+  await page.getByRole("button", { name: tab, exact: true }).click();
 };
 
 export const tipTapEditors = (page: Page): Locator => page.locator('[contenteditable="true"]');

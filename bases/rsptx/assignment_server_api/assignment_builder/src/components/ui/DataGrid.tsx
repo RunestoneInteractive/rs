@@ -4,7 +4,6 @@ import {
   Loader,
   NumberInput,
   Pagination,
-  Select,
   Table,
   Text,
   TextInput,
@@ -28,6 +27,9 @@ import {
   useReactTable
 } from "@tanstack/react-table";
 import React, { RefCallback, useEffect, useMemo, useState } from "react";
+
+import { Select } from "@/components/ui/Pickers";
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 
 import styles from "./DataGrid.module.css";
 import { Icon } from "./Icon";
@@ -261,6 +263,16 @@ export function DataGrid<T>({
   const filteredRowCount = table.getFilteredRowModel().rows.length;
   const announcesFilterResults =
     showFilterResultsStatus && (enableGlobalFilter || enableColumnFilters);
+  const filterResultsStatus = `${filteredRowCount} of ${filterResultsTotal} ${filterResultsLabel} shown.`;
+  // Empty until a filter is applied, so loading the data announces nothing.
+  const isFiltered = Boolean(
+    (enableGlobalFilter && globalFilter.trim()) ||
+      columnFilters.some(({ value }) => value !== undefined && value !== "")
+  );
+  const announcedFilterResults = useSearchAnnouncement(
+    announcesFilterResults && !loading && isFiltered ? filterResultsStatus : "",
+    JSON.stringify([globalFilter, columnFilters])
+  );
 
   // Column filters shrink the table from the inside, so a page index that came
   // from somewhere else (a restored preference, say) can point past the last
@@ -475,10 +487,17 @@ export function DataGrid<T>({
         </Group>
       )}
 
+      {/* The count shows at once. Screen readers get it from the status
+          region once typing pauses, so the shown count is hidden from them. */}
       {announcesFilterResults && !loading && (
-        <Text size="sm" c="dimmed" mb="xs" role="status" aria-live="polite" aria-atomic="true">
-          {filteredRowCount} of {filterResultsTotal} {filterResultsLabel} shown.
+        <Text size="sm" c="dimmed" mb="xs" aria-hidden="true">
+          {filterResultsStatus}
         </Text>
+      )}
+      {announcesFilterResults && (
+        <VisuallyHidden role="status" aria-atomic="true">
+          {announcedFilterResults}
+        </VisuallyHidden>
       )}
 
       {tableFrameClassName ? (

@@ -15,10 +15,11 @@ import {
 import { modals } from "@mantine/modals";
 import { ColumnDef, OnChangeFn, RowSelectionState, SortingState } from "@tanstack/react-table";
 import classNames from "classnames";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { usePersistedPagination } from "@/hooks/usePersistedPagination";
 import { useRouteHeadingFocus } from "@/hooks/useRouteHeadingFocus";
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 import { Assignment } from "@/types/assignment";
 import { formatUTCDateForDisplay } from "@/utils/date";
 
@@ -62,6 +63,16 @@ const DATE_FORMAT: Intl.DateTimeFormatOptions = {
   minute: "2-digit"
 };
 
+/** Where focus goes once a deletion takes rows out of the table. */
+interface FocusAfterRemoval {
+  removedIds: number[];
+  /**
+   * Rows whose Delete button takes focus, in order of preference, or null for
+   * the "Select all" checkbox.
+   */
+  nextRowIds: number[] | null;
+}
+
 const ListSkeleton = () => (
   <div className={styles.tableCard}>
     <div className={styles.skeletonRows} data-testid="assignment-list-skeleton">
@@ -97,6 +108,9 @@ export const AssignmentList = ({
 }: AssignmentListProps) => {
   const headingRef = useRouteHeadingFocus(window.location.pathname);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [focusAfterRemoval, setFocusAfterRemoval] = useState<FocusAfterRemoval | null>(null);
+  const tableCardRef = useRef<HTMLDivElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
   const [sortField, setSortField] = useState<string>(
     () => localStorage.getItem(SORT_STORAGE_KEY) || "name"
@@ -152,23 +166,34 @@ export const AssignmentList = ({
     clearSelection();
   }, [globalFilter, clearSelection]);
 
+  // Clearing the selection removes the bulk actions bar, and with it the
+  // focused button, so focus goes to the checkbox that starts a selection.
+  const handleClearSelection = useCallback(() => {
+    selectAllRef.current?.focus();
+    clearSelection();
+  }, [clearSelection]);
+
+  // Bulk changes keep the selection, so the bar and the button that made the
+  // change stay put, ready for another change to the same assignments.
   const handleBulkVisibilityApply = useCallback(
     (values: VisibilityValues) => {
       onBulkVisibilityChange(selectedAssignments, values);
-      clearSelection();
     },
-    [onBulkVisibilityChange, selectedAssignments, clearSelection]
+    [onBulkVisibilityChange, selectedAssignments]
   );
 
   const handleBulkEnforceDueApply = useCallback(
     (enforceDue: boolean) => {
       onBulkEnforceDueChange(selectedAssignments, enforceDue);
-      clearSelection();
     },
-    [onBulkEnforceDueChange, selectedAssignments, clearSelection]
+    [onBulkEnforceDueChange, selectedAssignments]
   );
 
   const handleBulkDelete = useCallback(() => {
+    setFocusAfterRemoval({
+      removedIds: selectedAssignments.map((assignment) => assignment.id),
+      nextRowIds: null
+    });
     onBulkRemove(selectedAssignments);
     clearSelection();
   }, [onBulkRemove, selectedAssignments, clearSelection]);
@@ -182,11 +207,58 @@ export const AssignmentList = ({
         ),
         labels: { confirm: "Delete", cancel: "Cancel" },
         confirmProps: { color: "red" },
-        onConfirm: () => onRemove(rowData)
+        onConfirm: () => {
+          const rowIds = Array.from(
+            tableCardRef.current?.querySelectorAll<HTMLElement>("[data-delete-assignment]") ?? [],
+            (button) => Number(button.dataset.deleteAssignment)
+          );
+          const index = rowIds.indexOf(rowData.id);
+
+          setFocusAfterRemoval({
+            removedIds: [rowData.id],
+            nextRowIds:
+              index < 0
+                ? []
+                : [rowIds[index + 1], rowIds[index - 1]].filter((id) => id !== undefined)
+          });
+          onRemove(rowData);
+        }
       });
     },
     [onRemove]
   );
+
+  // A bulk delete removes the bulk actions bar at once, taking focus with it.
+  useEffect(() => {
+    if (focusAfterRemoval?.nextRowIds === null) {
+      selectAllRef.current?.focus();
+    }
+  }, [focusAfterRemoval]);
+
+  // Once the deleted rows leave the table, move focus from the button that
+  // went with them: to a neighboring row's Delete button after one deletion,
+  // to "Select all" after a bulk one, or to the heading when neither is left.
+  useEffect(() => {
+    if (
+      !focusAfterRemoval ||
+      assignments.some((assignment) => focusAfterRemoval.removedIds.includes(assignment.id))
+    ) {
+      return;
+    }
+
+    const { nextRowIds } = focusAfterRemoval;
+    const target =
+      nextRowIds === null
+        ? selectAllRef.current
+        : nextRowIds
+            .map((id) =>
+              tableCardRef.current?.querySelector<HTMLElement>(`[data-delete-assignment="${id}"]`)
+            )
+            .find(Boolean);
+
+    setFocusAfterRemoval(null);
+    (target ?? headingRef.current)?.focus();
+  }, [assignments, focusAfterRemoval, headingRef]);
 
   const selectColumn = useMemo<ColumnDef<Assignment, unknown>>(
     () => ({
@@ -199,6 +271,7 @@ export const AssignmentList = ({
       },
       header: ({ table }) => (
         <Checkbox
+          ref={selectAllRef}
           size="sm"
           aria-label="Select all assignments"
           checked={table.getIsAllRowsSelected()}
@@ -218,9 +291,11 @@ export const AssignmentList = ({
     []
   );
 
-  const columns = useMemo<ColumnDef<Assignment, unknown>[]>(
+  // TanStack renders each `cell` function as a component, so a new column
+  // definition remounts every cell, focused button and all. The data columns
+  // therefore change only when a handler does, not when a row comes or goes.
+  const dataColumns = useMemo<ColumnDef<Assignment, unknown>[]>(
     () => [
-      ...(filteredAssignments.length > 1 ? [selectColumn] : []),
       {
         accessorKey: "name",
         header: "Name",
@@ -327,7 +402,7 @@ export const AssignmentList = ({
                 variant="subtle"
                 color="gray"
                 size={40}
-                aria-label="Preview as student"
+                aria-label={`Preview as student: ${row.original.name} (opens in a new tab)`}
                 onClick={() => {
                   const { protocol, hostname } = window.location;
                   const previewUrl = `${protocol}//${hostname}/assignment/student/doAssignment?assignment_id=${row.original.id}`;
@@ -343,7 +418,7 @@ export const AssignmentList = ({
                 variant="subtle"
                 color="gray"
                 size={40}
-                aria-label="Edit"
+                aria-label={`Edit ${row.original.name}`}
                 onClick={() => onEdit(row.original)}
               >
                 <Icon name="pencil" />
@@ -354,7 +429,7 @@ export const AssignmentList = ({
                 variant="subtle"
                 color="gray"
                 size={40}
-                aria-label="Duplicate"
+                aria-label={`Duplicate ${row.original.name}`}
                 onClick={() => onDuplicate(row.original)}
               >
                 <Icon name="copy" />
@@ -365,7 +440,8 @@ export const AssignmentList = ({
                 variant="subtle"
                 color="red"
                 size={40}
-                aria-label="Delete"
+                aria-label={`Delete ${row.original.name}`}
+                data-delete-assignment={row.original.id}
                 onClick={() => confirmRemove(row.original)}
               >
                 <Icon name="trash" />
@@ -375,16 +451,26 @@ export const AssignmentList = ({
         )
       }
     ],
-    [
-      confirmRemove,
-      onDuplicate,
-      onEdit,
-      onEnforceDueChange,
-      onVisibilityChange,
-      selectColumn,
-      filteredAssignments.length
-    ]
+    [confirmRemove, onDuplicate, onEdit, onEnforceDueChange, onVisibilityChange]
   );
+
+  const showSelectColumn = filteredAssignments.length > 1;
+  const columns = useMemo(
+    () => (showSelectColumn ? [selectColumn, ...dataColumns] : dataColumns),
+    [showSelectColumn, selectColumn, dataColumns]
+  );
+
+  const selectedCount = selectedAssignments.length;
+  const searchStatus = useSearchAnnouncement(
+    !loading && globalFilter.trim()
+      ? `${filteredAssignments.length} of ${assignments.length} assignments shown.`
+      : "",
+    globalFilter
+  );
+  const selectionStatus =
+    selectedCount > 0
+      ? `${selectedCount} ${selectedCount === 1 ? "assignment" : "assignments"} selected. Bulk actions are above the table.`
+      : "";
 
   const showEmptyState = !loading && assignments.length === 0;
 
@@ -416,6 +502,13 @@ export const AssignmentList = ({
           </Button>
         </div>
       </div>
+      {/* Mounted throughout, so screen readers announce each change. */}
+      <VisuallyHidden role="status" aria-atomic="true">
+        {searchStatus}
+      </VisuallyHidden>
+      <VisuallyHidden role="status" aria-atomic="true">
+        {selectionStatus}
+      </VisuallyHidden>
       {loading ? (
         <ListSkeleton />
       ) : showEmptyState ? (
@@ -443,10 +536,10 @@ export const AssignmentList = ({
               onVisibilityApply={handleBulkVisibilityApply}
               onEnforceDueApply={handleBulkEnforceDueApply}
               onDelete={handleBulkDelete}
-              onClear={clearSelection}
+              onClear={handleClearSelection}
             />
           )}
-          <div className={styles.tableCard}>
+          <div ref={tableCardRef} className={styles.tableCard}>
             <DataGrid
               data={filteredAssignments}
               columns={columns}

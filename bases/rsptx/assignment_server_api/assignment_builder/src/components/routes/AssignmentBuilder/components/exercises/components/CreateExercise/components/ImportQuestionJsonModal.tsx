@@ -1,7 +1,8 @@
-import { Alert, Button, Group, Modal, Select, Stack, Text, Textarea } from "@mantine/core";
+import { Alert, Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { useEffect, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { Select } from "@/components/ui/Pickers";
 import { useExerciseTypes } from "@/hooks/useExerciseTypes";
 import { ExerciseType, QuestionJSON, supportedExerciseTypes } from "@/types/exercises";
 import { parseQuestionJsonInput, validateQuestionJsonForType } from "@/utils/importQuestionJson";

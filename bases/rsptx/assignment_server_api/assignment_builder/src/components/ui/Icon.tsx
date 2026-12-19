@@ -2,8 +2,12 @@ import {
   Icon as TablerIconType,
   IconAlertTriangle,
   IconArrowBackUp,
+  IconArrowBarToDown,
+  IconArrowBarToUp,
+  IconArrowDown,
   IconArrowLeft,
   IconArrowRight,
+  IconArrowUp,
   IconBan,
   IconBell,
   IconBolt,
@@ -145,6 +149,10 @@ export type PrimeIconName =
   | "file"
   | "arrow-left"
   | "arrow-right"
+  | "arrow-up"
+  | "arrow-down"
+  | "arrow-bar-to-up"
+  | "arrow-bar-to-down"
   | "check-square"
   | "palette"
   | "ban"
@@ -233,6 +241,10 @@ const MAP: Record<PrimeIconName, TablerIconType> = {
   file: IconFile,
   "arrow-left": IconArrowLeft,
   "arrow-right": IconArrowRight,
+  "arrow-up": IconArrowUp,
+  "arrow-down": IconArrowDown,
+  "arrow-bar-to-up": IconArrowBarToUp,
+  "arrow-bar-to-down": IconArrowBarToDown,
   "check-square": IconSquareCheck,
   palette: IconPalette,
   ban: IconBan,

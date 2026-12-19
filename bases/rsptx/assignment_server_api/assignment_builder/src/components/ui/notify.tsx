@@ -1,5 +1,6 @@
 import { notifications, NotificationData } from "@mantine/notifications";
 
+import { announce } from "./Announcer";
 import { Icon } from "./Icon";
 
 type NotifyInput = string | (Omit<NotificationData, "color"> & { color?: string });
@@ -11,33 +12,66 @@ const toData = (input: NotifyInput, defaults: Partial<NotificationData>): Notifi
   return { ...defaults, ...input };
 };
 
-const POLITE = { role: "status" } as const;
+/**
+ * A toast is added to the page with its text already in it, which screen
+ * readers skip in a live region, so the Announcer speaks it instead and the
+ * toast itself is not a live region.
+ */
+const NOT_LIVE = { role: "none" } as const;
+
+const spokenText = ({ title, message }: NotificationData) => {
+  if (!title) {
+    return message;
+  }
+  const separator = typeof title === "string" && /[.!?]$/.test(title) ? " " : ". ";
+
+  return (
+    <>
+      {title}
+      {separator}
+      {message}
+    </>
+  );
+};
+
+const showAndAnnounce = (
+  data: NotificationData,
+  politeness: "polite" | "assertive" = "polite"
+): string => {
+  announce(spokenText(data), politeness);
+  return notifications.show(data) as string;
+};
 
 export const notify = {
   show: (input: NotifyInput): string =>
-    notifications.show(toData(input, { color: "brand", ...POLITE })) as string,
+    showAndAnnounce(toData(input, { color: "brand", ...NOT_LIVE })),
 
   success: (input: NotifyInput): string =>
-    notifications.show(
-      toData(input, { color: "teal", icon: <Icon name="check" size={16} />, ...POLITE })
-    ) as string,
+    showAndAnnounce(
+      toData(input, { color: "teal", icon: <Icon name="check" size={16} />, ...NOT_LIVE })
+    ),
 
   error: (input: NotifyInput): string =>
-    notifications.show(
+    showAndAnnounce(
       toData(input, {
         color: "red",
         icon: <Icon name="exclamation-triangle" size={16} />,
-        autoClose: false
-      })
-    ) as string,
+        autoClose: false,
+        ...NOT_LIVE
+      }),
+      "assertive"
+    ),
 
   info: (input: NotifyInput): string =>
-    notifications.show(
-      toData(input, { color: "blue", icon: <Icon name="info-circle" size={16} />, ...POLITE })
-    ) as string,
+    showAndAnnounce(
+      toData(input, { color: "blue", icon: <Icon name="info-circle" size={16} />, ...NOT_LIVE })
+    ),
 
   update: (id: string, input: NotifyInput): void => {
-    notifications.update({ id, ...toData(input, { color: "brand" }) });
+    const data = toData(input, { color: "brand", ...NOT_LIVE });
+
+    announce(spokenText(data));
+    notifications.update({ id, ...data });
   },
 
   hide: (id: string): void => {

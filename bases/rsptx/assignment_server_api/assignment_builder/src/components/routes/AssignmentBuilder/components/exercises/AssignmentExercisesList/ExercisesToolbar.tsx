@@ -3,6 +3,7 @@ import { SearchInput } from "@components/ui/SearchInput";
 import { TabToolbar } from "@components/ui/TabToolbar/TabToolbar";
 import { Button, Menu, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
+import { Ref } from "react";
 
 import { Exercise } from "@/types/exercises";
 
@@ -18,6 +19,7 @@ interface ExercisesToolbarProps {
   setViewMode: ViewModeSetter;
   setResetExerciseForm: (reset: boolean) => void;
   scrolled?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 export const ExercisesToolbar = ({
@@ -28,7 +30,8 @@ export const ExercisesToolbar = ({
   handleRemoveSelected,
   setViewMode,
   setResetExerciseForm,
-  scrolled = false
+  scrolled = false,
+  headingRef
 }: ExercisesToolbarProps) => {
   const onRemoveClick = () => {
     modals.openConfirmModal({
@@ -46,7 +49,13 @@ export const ExercisesToolbar = ({
   };
 
   return (
-    <TabToolbar title="Exercises" count={totalCount} headingLevel={2} scrolled={scrolled}>
+    <TabToolbar
+      title="Exercises"
+      count={totalCount}
+      headingLevel={2}
+      scrolled={scrolled}
+      headingRef={headingRef}
+    >
       <SearchInput
         value={globalFilter}
         onChange={setGlobalFilter}

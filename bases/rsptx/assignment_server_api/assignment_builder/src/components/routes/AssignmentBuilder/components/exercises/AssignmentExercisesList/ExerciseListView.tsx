@@ -1,4 +1,5 @@
 import { useScrollShadow } from "@components/shell/useScrollShadow";
+import { useFocusAfterRemoval } from "@components/ui/EditableTable/useFocusAfterRemoval";
 
 import { DraggingExerciseColumns } from "@/types/components/editableTableCell";
 import { Exercise } from "@/types/exercises";
@@ -13,7 +14,8 @@ interface ExerciseListViewProps {
   setGlobalFilter: (filter: string) => void;
   selectedExercises: Exercise[];
   setSelectedExercises: (exercises: Exercise[]) => void;
-  handleRemoveSelected: () => void;
+  /** Resolves to whether the exercises were removed. */
+  handleRemoveSelected: () => Promise<boolean>;
   assignmentExercises: Exercise[];
   setViewMode: ViewModeSetter;
   setResetExerciseForm: (reset: boolean) => void;
@@ -46,6 +48,17 @@ export const ExerciseListView = ({
   handleChange
 }: ExerciseListViewProps) => {
   const { sentinelRef, scrolled } = useScrollShadow();
+  const { selectAllRef, headingRef, focusAfterRemoving } =
+    useFocusAfterRemoval(assignmentExercises);
+
+  const removeSelected = async () => {
+    focusAfterRemoving(
+      selectedExercises.map((x) => x.id).filter((id): id is number => id !== undefined)
+    );
+    if (!(await handleRemoveSelected())) {
+      focusAfterRemoving(null);
+    }
+  };
 
   return (
     <section className={styles.card} aria-label="Exercises">
@@ -54,10 +67,11 @@ export const ExerciseListView = ({
         setGlobalFilter={setGlobalFilter}
         totalCount={assignmentExercises.length}
         selectedExercises={selectedExercises}
-        handleRemoveSelected={handleRemoveSelected}
+        handleRemoveSelected={removeSelected}
         setViewMode={setViewMode}
         setResetExerciseForm={setResetExerciseForm}
         scrolled={scrolled}
+        headingRef={headingRef}
       />
       <AssignmentExercisesTable
         assignmentExercises={assignmentExercises}
@@ -72,6 +86,7 @@ export const ExerciseListView = ({
         handleMouseUp={handleMouseUp}
         handleChange={handleChange}
         scrollSentinelRef={sentinelRef}
+        selectAllRef={selectAllRef}
       />
     </section>
   );

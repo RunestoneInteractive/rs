@@ -1,0 +1,8 @@
+/* The look of a light Mantine Alert, without its alert role. */
+.note {
+  padding: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-default);
+  background-color: var(--note-bg);
+  color: var(--mantine-color-black);
+  font-size: var(--mantine-font-size-sm);
+}

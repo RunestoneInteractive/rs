@@ -1302,6 +1302,11 @@
 .multiSelectHead {
   margin-bottom: 0;
 }
+.multiSelectError {
+  margin: 0;
+  font-size: var(--rs-font-size-sm);
+  color: var(--rs-danger-text);
+}
 .rosterEmpty {
   margin: var(--rs-space-2);
 }

@@ -17,6 +17,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { Provider } from "react-redux";
 
+import { Announcer } from "@/components/ui/Announcer";
 import { store } from "@/store/store";
 
 import App from "./App.js";
@@ -47,6 +48,7 @@ const main = () => {
       >
         <ModalsProvider>
           <Notifications position="bottom-right" autoClose={4000} transitionDuration={320} />
+          <Announcer />
           <App />
         </ModalsProvider>
       </MantineProvider>

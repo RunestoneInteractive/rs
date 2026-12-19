@@ -61,7 +61,7 @@ export const createMchoiceViaEditor = async (
   await page.getByRole("checkbox", { name: "Correct" }).first().check();
   await page.getByRole("button", { name: "Next" }).click();
 
-  const sectionSelect = page.getByRole("textbox", { name: "Section" });
+  const sectionSelect = page.getByRole("combobox", { name: "Section" });
 
   await expect(sectionSelect).toBeEnabled();
   if (!(await sectionSelect.inputValue())) {
