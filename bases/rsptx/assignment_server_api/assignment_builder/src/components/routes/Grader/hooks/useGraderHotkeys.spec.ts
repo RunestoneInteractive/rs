@@ -1,9 +1,10 @@
 import { renderHook } from "@testing-library/react";
 
-import { useGraderHotkeys, GraderHotkeyHandlers } from "./useGraderHotkeys";
-import { detectPlatform } from "./usePlatform";
+import { detectPlatform } from "@/utils/platform";
 
-vi.mock("./usePlatform", () => ({
+import { useGraderHotkeys, GraderHotkeyHandlers } from "./useGraderHotkeys";
+
+vi.mock("@/utils/platform", () => ({
   detectPlatform: vi.fn(() => "other")
 }));
 

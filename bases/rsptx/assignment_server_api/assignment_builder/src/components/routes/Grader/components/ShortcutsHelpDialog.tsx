@@ -2,10 +2,10 @@ import { Modal, Stack, Switch, Text } from "@mantine/core";
 import React, { useId } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { Platform } from "@/utils/platform";
 
 import styles from "../Grader.module.css";
 import { useGraderPrefs } from "../hooks/useGraderPrefs";
-import { Platform } from "../hooks/usePlatform";
 
 interface Props {
   visible: boolean;
