@@ -331,6 +331,13 @@
   background: var(--rs-brand-500);
 }
 
+/* Holds dnd-kit's activator ref, which ReorderMenu does not take, and lets
+   the handle inside fill the row's height. */
+.dragHandleSlot {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .dragHandle {
   display: flex;
   align-items: center;

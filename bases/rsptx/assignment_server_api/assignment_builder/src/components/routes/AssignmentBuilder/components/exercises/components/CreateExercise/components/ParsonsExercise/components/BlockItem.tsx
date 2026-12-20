@@ -608,7 +608,11 @@ export const BlockItem: FC<BlockItemProps> = ({
 
         {/* Drag handle */}
         {showDragHandle && dragHandleProps && reorder && (
-          <div ref={dragHandleProps.ref} data-tour={blockIndex === 0 ? "drag-handle" : undefined}>
+          <div
+            ref={dragHandleProps.ref}
+            className={styles.dragHandleSlot}
+            data-tour={blockIndex === 0 ? "drag-handle" : undefined}
+          >
             <ReorderMenu
               label={`Reorder line ${reorder.index + 1}`}
               itemId={block.id}
