@@ -166,7 +166,7 @@ export const ParsonsExerciseTour: FC<ParsonsExerciseTourProps> = ({
     8: async () => {
       await ensureBlockExists();
       await nextTick();
-      await waitForElement('[data-tour="first-block"] [aria-label="Remove block"]');
+      await waitForElement('[data-tour="remove-block"]');
     },
     /* 10 — Drag Handle */
     9: async () => {

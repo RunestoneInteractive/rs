@@ -782,6 +782,7 @@ export const BlockItem: FC<BlockItemProps> = ({
             onClick={handleRemove}
             className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
             aria-label={`Remove block ${(blockIndex ?? 0) + 1}`}
+            data-tour={blockIndex === 0 ? "remove-block" : undefined}
           >
             <Icon name="trash" size={16} />
           </ActionIcon>

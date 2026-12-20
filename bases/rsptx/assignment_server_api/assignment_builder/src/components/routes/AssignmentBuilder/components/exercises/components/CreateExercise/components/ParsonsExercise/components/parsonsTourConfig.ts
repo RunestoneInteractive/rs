@@ -91,7 +91,7 @@ export const PARSONS_TOUR_STEPS: TourStepConfig[] = [
 
   /* 9 — Remove block */
   {
-    element: '[data-tour="first-block"] [aria-label="Remove block"]',
+    element: '[data-tour="remove-block"]',
     title: "Remove block",
     description:
       "Click the trash icon to remove a block. If the block is part of an alternative group with only two members, the group is dissolved automatically.",

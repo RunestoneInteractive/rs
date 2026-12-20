@@ -66,6 +66,19 @@ describe("BlockItem", () => {
     expect(onRemove).toHaveBeenCalledWith("b1");
   });
 
+  it("marks only the first block's remove button for the tour", () => {
+    const { unmount } = renderWithMantine(<BlockItem {...baseProps} blockIndex={0} />);
+
+    expect(screen.getByRole("button", { name: "Remove block 1" })).toHaveAttribute(
+      "data-tour",
+      "remove-block"
+    );
+    unmount();
+
+    renderWithMantine(<BlockItem {...baseProps} blockIndex={1} />);
+    expect(screen.getByRole("button", { name: "Remove block 2" })).not.toHaveAttribute("data-tour");
+  });
+
   it("names the correct-answer checkbox after its block number", async () => {
     const onCorrectChange = vi.fn();
 
