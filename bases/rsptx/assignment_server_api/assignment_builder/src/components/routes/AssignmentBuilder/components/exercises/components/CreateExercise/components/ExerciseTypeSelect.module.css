@@ -15,7 +15,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  /* A card is never wider than the list, so a narrow window keeps it whole. */
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: var(--rs-space-3);
 }
 

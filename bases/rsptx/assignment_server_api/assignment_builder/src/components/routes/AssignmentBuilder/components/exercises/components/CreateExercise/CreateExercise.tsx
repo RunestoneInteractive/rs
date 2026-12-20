@@ -201,7 +201,7 @@ export const CreateExercise = ({
   if (!selectedType) {
     return (
       <>
-        <Card withBorder radius="md" padding="lg">
+        <Card withBorder radius="md" padding="lg" className={styles.typePicker}>
           <Group justify="space-between" align="center" mb="md">
             <Title order={2} size="h4" ref={typeHeadingRef} tabIndex={-1}>
               {isEdit ? "Edit exercise type" : "Select exercise type"}
@@ -214,7 +214,9 @@ export const CreateExercise = ({
               Paste JSON
             </Button>
           </Group>
-          <ExerciseTypeSelect selectedType={selectedType} onSelect={handleTypeSelect} />
+          <div className={styles.typeList}>
+            <ExerciseTypeSelect selectedType={selectedType} onSelect={handleTypeSelect} />
+          </div>
           <Group justify="flex-end" gap="sm" mt="md">
             <Button
               variant="subtle"

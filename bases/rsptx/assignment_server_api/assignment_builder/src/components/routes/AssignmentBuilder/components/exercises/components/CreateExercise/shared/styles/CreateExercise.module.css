@@ -7,6 +7,21 @@
   min-height: 0;
 }
 
+/* The type picker sits in the same pane. Its list of types scrolls, so the
+   heading, Paste JSON and Cancel stay in view in a short window. The padding
+   keeps each card's focus ring and hover shadow inside the scroller, and the
+   negative margin leaves the cards where they would be without it. */
+.typePicker {
+  min-height: 0;
+}
+
+.typeList {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--rs-space-1);
+  margin: calc(-1 * var(--rs-space-1));
+}
+
 .questionContainer {
   display: flex;
   flex-direction: column;
