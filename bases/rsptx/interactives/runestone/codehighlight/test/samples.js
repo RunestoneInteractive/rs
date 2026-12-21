@@ -16,6 +16,7 @@ export const samples = {
     gdscript:
         'extends Node2D\n@export var speed: float = 1.5\nfunc _ready():\n\t# c\n\tprint(&"name", $Sprite, PI)\n',
     go: 'package main\n// c\nfunc main() {\n\tfmt.Println("hi", 42)\n}\n',
+    julia: '# c\nfunction f(x::Int = 1)\n    println("hi $(x + 2.5)", :sym)\nend\n',
     lua: '-- c\nlocal function f(x)\n  return x .. "s" + 1\nend\n',
     pascal: "program A;\n{ c }\nbegin\n  writeln('hi', 1);\nend.\n",
     perl: 'my $x = "hi"; # c\nprint $x . 1 if $x =~ /h/;\n',
