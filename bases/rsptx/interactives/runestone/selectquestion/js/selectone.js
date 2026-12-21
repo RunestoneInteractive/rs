@@ -426,80 +426,29 @@ export default class SelectOne extends RunestoneBase {
         htmlsrc,
         toggleQuestionTypes,
     ) {
-        // retrieve all Parsons lines within the answer space and loop through this list
-        var currentParsons = document
+        // Each line of code in the answer space, in order. A line's indent is
+        // its own (an ``indentN`` class, for blocks of several lines) plus
+        // its block's, where students choose the indent (30px a level).
+        const answer = document
             .getElementById(parentID + "-toggleSelectedQuestion")
-            .querySelectorAll("div[class^='answer']")[0]
-            .getElementsByClassName("prettyprint lang-py");
-        var currentParsonsClass;
-        var currentBlockIndent;
-        var indentCount;
-        var indent;
-        var parsonsLine;
-        var parsonsLines = ``;
-        var count;
-        for (var p = 0; p < currentParsons.length; p++) {
-            indentCount = 0;
-            indent = "";
-            // for Parsons blocks that have built-in indentation in their lines
-            currentParsonsClass = currentParsons[p].classList[2];
-            if (currentParsonsClass) {
-                if (currentParsonsClass.includes("indent")) {
-                    indentCount =
-                        parseInt(indentCount) +
-                        parseInt(
-                            currentParsonsClass.slice(
-                                6,
-                                currentParsonsClass.length,
-                            ),
-                        );
-                }
+            .querySelectorAll("div[class^='answer']")[0];
+        const lines = [];
+        for (const line of answer.querySelectorAll(".block .lines > code")) {
+            let indentCount = 0;
+            for (const name of line.classList) {
+                const own = name.match(/^indent(\d+)$/);
+                if (own) indentCount += parseInt(own[1]);
             }
-            // for Parsons answer spaces with vertical lines that allow student to define their own line indentation
-            currentBlockIndent =
-                currentParsons[p].parentElement.parentElement.style.left;
-            if (currentBlockIndent) {
-                indentCount =
-                    parseInt(indentCount) +
-                    parseInt(
-                        currentBlockIndent.slice(
-                            0,
-                            currentBlockIndent.indexOf("px"),
-                        ) / 30,
-                    );
-            }
-            for (var d = 0; d < indentCount; d++) {
-                indent += "    ";
-            }
-            // retrieve each text snippet of each Parsons line and loop through this list
-            parsonsLine = currentParsons[p].getElementsByTagName("span");
-            count = 0;
-            for (var l = 0; l < parsonsLine.length; l++) {
-                if (parsonsLine[l].childNodes[0].nodeName == "#text") {
-                    // Parsons blocks have differing amounts of hierarchy levels (spans within spans)
-                    if (p == 0 && count == 0) {
-                        // need different check than l == 0 because the l numbering doesn't align with location within line due to inconsistent span heirarchy
-                        parsonsLines += indent + parsonsLine[l].innerHTML;
-                        count++;
-                    } else if (count != 0) {
-                        parsonsLines += parsonsLine[l].innerHTML;
-                        count++;
-                    } else {
-                        parsonsLines =
-                            parsonsLines +
-                            `
-                            ` +
-                            indent +
-                            parsonsLine[l].innerHTML;
-                        parsonsLines = parsonsLines.replace(
-                            "                            ",
-                            "",
-                        );
-                        count++;
-                    }
-                }
-            }
+            const blockIndent = parseFloat(line.closest(".block").style.left);
+            if (blockIndent) indentCount += Math.round(blockIndent / 30);
+            // The text goes into the ActiveCode's HTML source, so escape it.
+            const text = line.textContent
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+            lines.push("    ".repeat(indentCount) + text);
         }
+        const parsonsLines = lines.join("\n");
         // replace all existing code within selected active code question with extracted Parsons text
         var htmlsrcFormer = htmlsrc.slice(
             0,

@@ -504,10 +504,10 @@
 }
 
 /* Override the red <code> color Bootstrap used to apply.  This has to stay a
-   theme variable rather than `black`: at (0,3,1) it outranks every prettify
-   rule, so a literal here painted parsons code black on the dark canvas
-   (1.56:1) no matter what the syntax palette said. */
-.parsons .block code {
+   theme variable rather than `black`, which painted parsons code black on
+   the dark canvas (1.56:1).  Code the code highlighter colored keeps its
+   colors. */
+.parsons .block code:not(.rs-code) {
     color: var(--synPlain);
 }
 

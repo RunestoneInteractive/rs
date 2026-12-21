@@ -14,6 +14,7 @@
 import RunestoneBase from "../../common/js/runestonebase.js";
 import { looksLikeLatexMath } from "../../common/js/latex-detect.js";
 import "./../css/shortanswer.css";
+import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 
 export default class ShortAnswer extends RunestoneBase {
     constructor(opts) {
@@ -40,9 +41,7 @@ export default class ShortAnswer extends RunestoneBase {
             this.caption = "shortanswer";
             this.addCaption("runestone");
             this.checkServer("shortanswer", true);
-            if (typeof Prism !== "undefined") {
-                Prism.highlightAllUnder(this.containerDiv);
-            }
+            highlightCodeUnder(this.containerDiv);
             if (this.attachment) {
                 this.getAttachmentName();
             }

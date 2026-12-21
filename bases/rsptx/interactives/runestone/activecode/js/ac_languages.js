@@ -3,7 +3,8 @@
 // ***********************************************************************
 // ``languageExtension(lang)`` turns an ActiveCode ``data-lang`` value into the
 // CodeMirror extension that highlights, indents and comments it. To support a
-// new language in the editor, add it to ``languages`` below.
+// new language in the editor, add it to ``languages`` below, and to
+// ``codehighlight/js/languages.js`` for code outside editors.
 //
 // The extension also carries the language's completions, which the editor
 // uses when a course sets autocomplete to "as you type". Python, JavaScript,
@@ -20,10 +21,11 @@ import { java, javaLanguage } from "@codemirror/lang-java";
 import { cpp, cppLanguage } from "@codemirror/lang-cpp";
 import { kotlin } from "@codemirror/legacy-modes/mode/clike";
 import { octave } from "@codemirror/legacy-modes/mode/octave";
-import { gdscriptLanguage } from "./gdscript_language.js";
+import { gdscriptMode } from "../../codehighlight/js/gdscript_mode.js";
 
 const kotlinLanguage = StreamLanguage.define(kotlin);
 const octaveLanguage = StreamLanguage.define(octave);
+const gdscriptLanguage = StreamLanguage.define(gdscriptMode);
 
 const javaKeywords = (
     "abstract assert boolean break byte case catch char class continue " +

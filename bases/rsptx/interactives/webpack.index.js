@@ -40,6 +40,10 @@ import "./runestone/common/js/presenter_mode.js";
 import "./runestone/common/css/presenter_mode.less";
 import { renderOneComponent } from "./runestone/common/js/renderComponent.js";
 import RunestoneBase from "./runestone/common/js/runestonebase.js";
+import {
+    highlightCodeUnder,
+    highlightMarkedCode,
+} from "./runestone/codehighlight/js/highlight_code_under.js";
 import { SpliceWrapper } from "./runestone/splice/js/spliceWrapper.ts";
 
 // Dynamically loaded components
@@ -161,6 +165,11 @@ export function runestone_auto_import() {
         s.add("webwork");
     }
 
+    // Color code marked for the highlighter
+    // (``data-syntax-highlight-language``); it loads only if the page has
+    // some. Components color their own code.
+    highlightMarkedCode(document);
+
     // Load JS for each of the components found.
     const a = [...s].map((value) => {
         let z;
@@ -252,5 +261,7 @@ rc.getSwitch = getSwitch;
 rc.switchTheme = switchTheme;
 rc.popupScratchAC = popupScratchAC;
 rc.renderOneComponent = renderOneComponent;
+// For code added to the page later, such as in a knowl.
+rc.highlightCodeUnder = highlightCodeUnder;
 window.componentMap = {};
 window.runestoneComponents = rc;

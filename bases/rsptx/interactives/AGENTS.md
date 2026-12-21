@@ -26,11 +26,11 @@ assignment server's pages. Repo-wide setup and traps are in the root `AGENTS.md`
   of those to call. Log answers with `logBookEvent`; the book server grades from that.
 - **Text shown to students** goes through `t("key")` from `rsi18n.js`, with the strings
   in the component's `*-i18n.<lang>.js` catalog. `t()` substitutes `$1`, `$2`
-  arguments itself. The old `$.i18n` library is gone; see `I18N.md`.
+  arguments itself. There is no `$.i18n`; see `I18N.md`.
 - **No new jQuery.** Every component except codelens is jQuery-free. Codelens still
   uses the page's jQuery in `codelens.js`, which is why `jquery` is still a webpack
   external. The vendored `pytutor-embed.bundle.js` carries its own jQuery and jQuery
-  UI, so the bundle no longer loads jQuery UI globally. Use `domutil.js` or plain
+  UI, so the bundle does not load jQuery UI globally. Use `domutil.js` or plain
   DOM APIs.
 
 ## Traps
@@ -51,6 +51,12 @@ assignment server's pages. Repo-wide setup and traps are in the root `AGENTS.md`
   own. Change the theme there rather than styling `.cm-*` colors from CSS. Code
   that imports CodeMirror belongs in the four `activecode/js/ac_*.js` modules; see
   "The ActiveCode editor" in `docs/source/javascript_feature.rst`.
+- **Code outside the editor never loads the editor.** Program listings and the code in
+  components are colored by `codehighlight/js/`, which imports only `@lezer/*`,
+  `@codemirror/legacy-modes` and `@codemirror/streamparser`; `editor_free.test.js`
+  fails on anything else. Its colors, in `colors.js`, are shared with the editor's
+  theme, so change them there. A component colors its code by calling
+  `highlightCodeUnder(this.containerDiv)`, never Prism.
 - **Codelens CSS lives in two places.** `pytutor-embed.bundle.js` embeds its own copy
   of `codelens/css/pytutor.css` as a string; editing the `.css` file alone changes
   nothing.

@@ -140,14 +140,54 @@ Runestone's ``data-theme="dark"``.  The editor never reads
 
 The default theme is ``vscode``, VS Code's Light+ and Dark+ colors from the
 ``@uiw/codemirror-theme-vscode`` package, without the package's font.  The
-few colors that fell below WCAG AA contrast (4.5:1) on the background or a
-line fill are adjusted in ``ac_theme.js``, and ``ac_theme.test.js`` checks
-every color.  ``runestone``, the colors
+colors are copied into ``runestone/codehighlight/js/colors.js``, which the
+code highlighter shares (see `Code outside the editor`_), and
+``colors.test.js`` checks the copy against the package.  The few colors that
+fell below WCAG AA contrast (4.5:1) on the background, a line fill or the
+backgrounds PreTeXt gives code are adjusted there, and ``ac_theme.test.js``
+checks every color.  ``runestone``, the colors
 ActiveCode had under CodeMirror 5, is also registered.  ``ACEditor``'s
 ``theme`` option picks a theme by name, but nothing lets readers or courses
 choose one yet.  Font and size are in
 ``editorLayout``, shared by every theme, and the fills for locked and
-highlighted lines are in ``ac_regions.js`` with a light and a dark value.
+highlighted lines are in ``colors.js`` with a light and a dark value.
+
+Code outside the editor
+.......................
+
+Program listings, inline code and the code in other components are colored
+by ``runestone/codehighlight/js/``, with the editor's grammars and colors but
+without the editor, which would add about 80 KB (compressed) to every page
+with code.  Code opts in with ``data-syntax-highlight-language`` on its
+``<code>`` element; on a ``<pre>`` around it, ``data-line-numbers`` and
+``data-highlight-lines`` number and highlight lines as in an ActiveCode.
+
+*   ``highlight_code_under.js`` — ``highlightCodeUnder(element)``, which
+    components call on their container once they have built it.  It is
+    tiny and loads the highlighter only when there is marked code.  The
+    page bundle calls it for the whole page and exports it as
+    ``runestoneComponents.highlightCodeUnder`` for code added later, such
+    as in a knowl.  It also runs Prism, if a book built before PreTeXt
+    marked code this way loads it.
+*   ``codehighlight.js`` — the highlighter.  Each token gets a class for the
+    light colors and one for the dark, and an injected style sheet picks
+    between them by the page's mode, so switching modes redraws nothing.
+    In dark mode code gets the editor's dark background.
+*   ``languages.js`` — the languages, each loaded only when a page uses it:
+    a Lezer grammar (``@lezer/*``, the grammars inside the
+    ``@codemirror/lang-*`` packages) or a CodeMirror 5 style stream parser,
+    which ``run_mode.js`` runs as ``StreamLanguage`` would.
+*   ``colors.js`` — the colors, shared with the editor.
+
+Nothing in ``codehighlight/js/`` may import the editor: no
+``@codemirror/view``, ``state``, ``language``, ``lang-*`` and the like, and
+no ``@uiw/*`` package.  ``editor_free.test.js`` follows every import and
+fails if one does.  ``run_mode.test.js`` and ``languages.test.js`` check
+that each language is tagged exactly as in the editor.
+
+Pages without Runestone, such as PreTeXt slideshows, load
+``prefix-code-highlight.js`` from the build instead: the highlighter alone,
+with its own language chunks.  See ``codehighlight/js/standalone.js``.
 
 Autocomplete
 ............

@@ -60,10 +60,11 @@ agree on every rule below:
 
 `grade_submission` and `score_reading_page` write through
 `upsert_question_grade_entry`, one `INSERT ... ON CONFLICT` statement, so two
-submissions arriving together can't collide. Don't go back to look-up-then-create:
-that race used to drop the losing score with an IntegrityError in the log.
+submissions arriving together can't collide. Don't replace it with look-up-then-create:
+two concurrent submissions race, and the losing score is dropped with an IntegrityError
+in the log.
 
-The upsert can't fail on a key mismatch, so a mismatch is now silent. If a branch
+The upsert can't fail on a key mismatch, so a mismatch is silent. If a branch
 looks up a grade under one key (the early `fetch_question_grade`) and writes it
 under another, the hand-graded and first-answer checks read the wrong row. Look up
 and write under the same `div_id`; the selectquestion test in `test_core.py` covers

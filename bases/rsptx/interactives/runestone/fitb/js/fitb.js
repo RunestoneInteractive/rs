@@ -77,6 +77,7 @@ import "./fitb-i18n.en.js";
 import "./fitb-i18n.pt-br.js";
 import "./fitb-i18n.sr-Cyrl.js";
 import "../css/fitb.css";
+import { highlightCodeUnder } from "../../codehighlight/js/highlight_code_under.js";
 
 // Object containing all instances of FITB that aren't a child of a timed assessment.
 export var FITBList = {};
@@ -225,9 +226,7 @@ export default class FITB extends RunestoneBase {
                     // No action needed.
                 }
 
-                if (typeof Prism !== "undefined") {
-                    Prism.highlightAllUnder(this.containerDiv);
-                }
+                highlightCodeUnder(this.containerDiv);
 
                 this.indicate_component_ready();
             });
