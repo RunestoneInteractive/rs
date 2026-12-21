@@ -36,6 +36,12 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
 
+          # Most PRs here come from contributors' forks. The action skips forks by
+          # default; this lets a maintainer's @claude comment run on them. The action
+          # still requires the commenter to have write access, and denies commands
+          # that run repo code when the PR author lacks it.
+          allow_fork_prs: "true"
+
           # This is an optional setting that allows Claude to read CI results on PRs
           additional_permissions: |
             actions: read
