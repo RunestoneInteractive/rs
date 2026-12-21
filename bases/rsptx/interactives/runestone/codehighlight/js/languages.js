@@ -104,6 +104,10 @@ const loaders = {
     go: legacy(
         async () => (await import("@codemirror/legacy-modes/mode/go")).go,
     ),
+    julia: legacy(
+        async () =>
+            (await import("@codemirror/legacy-modes/mode/julia")).julia,
+    ),
     lua: legacy(
         async () => (await import("@codemirror/legacy-modes/mode/lua")).lua,
     ),
