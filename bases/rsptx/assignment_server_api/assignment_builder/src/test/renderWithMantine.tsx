@@ -1,9 +1,9 @@
 import { MantineProvider } from "@mantine/core";
 import { ModalsProvider } from "@mantine/modals";
+import { Notifications } from "@mantine/notifications";
 import { render, RenderOptions, RenderResult } from "@testing-library/react";
 import React from "react";
 
-import { AccessibleNotifications } from "@/components/ui/AccessibleNotifications";
 import { mantineCssVariablesResolver, mantineTheme } from "@/theme/mantineTheme";
 
 const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -14,7 +14,7 @@ const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     env="test"
   >
     <ModalsProvider>
-      <AccessibleNotifications />
+      <Notifications />
       {children}
     </ModalsProvider>
   </MantineProvider>

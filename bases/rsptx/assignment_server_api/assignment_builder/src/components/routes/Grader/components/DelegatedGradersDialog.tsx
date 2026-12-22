@@ -1,4 +1,4 @@
-import { Button, Group, Loader, Modal, Select, Stack, Text } from "@mantine/core";
+import { Button, Group, Loader, Modal, Stack, Text } from "@mantine/core";
 import {
   DelegatedGraderUser,
   useGetDelegatedGradersQuery,
@@ -6,6 +6,8 @@ import {
   useRevokeDelegatedGraderMutation
 } from "@store/grader/grader.logic.api";
 import React, { useState } from "react";
+
+import { Select } from "@/components/ui/Pickers";
 
 interface Props {
   opened: boolean;

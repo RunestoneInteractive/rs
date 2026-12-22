@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 
-import { renderWithMantine, screen } from "@/test/renderWithMantine";
+import { renderWithMantine, screen, within } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 import { Exercise } from "@/types/exercises";
 
 import { AssignmentExercisesTable } from "./AssignmentExercisesTable";
@@ -129,13 +130,45 @@ describe("AssignmentExercisesTable", () => {
     vi.clearAllMocks();
   });
 
-  it("renders the row actions as labelled buttons", () => {
+  it("names each row action after its exercise", () => {
     renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
 
-    expect(screen.getAllByRole("button", { name: "Exercise details" })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Preview exercise" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Edit exercise" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Copy exercise" })).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: "Exercise details for exercise_one" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Preview exercise exercise_one" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit exercise exercise_one" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy exercise exercise_one" })).toBeInTheDocument();
+  });
+
+  it("gives screen readers the details as the details button's description", () => {
+    renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
+
+    expect(
+      screen.getByRole("button", { name: "Exercise details for exercise_one" })
+    ).toHaveAccessibleDescription("Author: Author A. Difficulty: Easy. Tags: loops. Chapter: ch1");
+  });
+
+  it("leaves out the details button for an exercise with no details", () => {
+    renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
+
+    const row = screen.getByRole("row", { name: /exercise_two/ });
+
+    expect(within(row).queryByRole("button", { name: /Exercise details/ })).not.toBeInTheDocument();
+  });
+
+  it("announces how many exercises a search leaves once typing pauses", () => {
+    holdSearchAnnouncements();
+    const { rerender } = renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
+
+    expect(screen.queryByText(/exercises shown/)).not.toBeInTheDocument();
+
+    rerender(<AssignmentExercisesTable {...baseProps} globalFilter="one" />);
+    settleSearchAnnouncement();
+
+    expect(screen.getByText("1 of 2 exercises shown.")).toHaveAttribute("role", "status");
   });
 
   it("opens the editor when the edit button is activated", async () => {
@@ -150,7 +183,7 @@ describe("AssignmentExercisesTable", () => {
       />
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Edit exercise" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit exercise exercise_one" }));
 
     expect(setCurrentEditExercise).toHaveBeenCalledWith(EXERCISES[0]);
     expect(setViewMode).toHaveBeenCalledWith("edit", { exerciseId: "911" });
@@ -159,7 +192,7 @@ describe("AssignmentExercisesTable", () => {
   it("opens the copy modal from the copy button", async () => {
     renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Copy exercise" }));
+    await userEvent.click(screen.getByRole("button", { name: "Copy exercise exercise_one" }));
 
     expect(screen.getByRole("dialog", { name: "Copy exercise" })).toBeInTheDocument();
   });
@@ -167,11 +200,13 @@ describe("AssignmentExercisesTable", () => {
   it("shows the details tooltip from the info button", async () => {
     renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
 
-    const [infoButton] = screen.getAllByRole("button", { name: "Exercise details" });
+    const infoButton = screen.getByRole("button", { name: "Exercise details for exercise_one" });
 
     await userEvent.hover(infoButton);
 
-    expect(await screen.findByText(/Author: Author A/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Author: Author A/, { selector: "[class*=tooltipText]" })
+    ).toBeInTheDocument();
   });
 
   it("titles the ellipsized exercise name and number cells", () => {
@@ -185,7 +220,7 @@ describe("AssignmentExercisesTable", () => {
     renderWithMantine(<AssignmentExercisesTable {...baseProps} />);
 
     expect(
-      screen.getByRole("textbox", { name: "Async mode for exercise_one" })
+      screen.getByRole("combobox", { name: "Async mode for exercise_one" })
     ).toBeInTheDocument();
     expect(screen.getByText("Async mode")).toBeInTheDocument();
     expect(screen.queryByText("Async Mode")).not.toBeInTheDocument();

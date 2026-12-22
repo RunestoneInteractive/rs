@@ -18,6 +18,7 @@ import { UnstyledButton } from "@mantine/core";
 import { FC, useCallback, useMemo, useRef, useState, useEffect } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { REORDER_KEYBOARD_CODES } from "@/components/ui/sortable/sortableAccessibility";
 import { CreateExerciseFormType, QuestionJSON } from "@/types/exercises";
 import { createExerciseId } from "@/utils/exercise";
 import { safeJsonParse } from "@/utils/json";
@@ -27,6 +28,7 @@ import { DEFAULT_INCORRECT_FEEDBACK, buildQuestionJson } from "@/utils/questionJ
 import { DRAG_AND_DROP_STEP_VALIDATORS } from "../../config/stepConfigs";
 import { useBaseExercise } from "../../hooks/useBaseExercise";
 import { useExerciseStepNavigation } from "../../hooks/useExerciseStepNavigation";
+import { useReorderableList } from "../../hooks/useReorderableList";
 import { ExerciseLayout } from "../../shared/ExerciseLayout";
 import {
   ConnectionList,
@@ -185,10 +187,32 @@ export const DragAndDropExercise: FC<ExerciseComponentProps> = ({
     });
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    // A press without a move is a click, which opens the handle's menu.
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: REORDER_KEYBOARD_CODES
     })
+  );
+  const leftList = useReorderableList(
+    formData.left || [],
+    (item) => item.id,
+    (item) => item.label,
+    "source item",
+    (next) => {
+      updateFormData("left", next);
+      setTimeout(triggerConnectionsRedraw, 100);
+    }
+  );
+  const rightList = useReorderableList(
+    formData.right || [],
+    (item) => item.id,
+    (item) => item.label,
+    "target match",
+    (next) => {
+      updateFormData("right", next);
+      setTimeout(triggerConnectionsRedraw, 100);
+    }
   );
 
   const {
@@ -480,12 +504,13 @@ export const DragAndDropExercise: FC<ExerciseComponentProps> = ({
               <div className={styles.columnHeader}>
                 <h3>Source items</h3>
               </div>
-              <div className={styles.blocksContainer}>
+              <div className={styles.blocksContainer} ref={leftList.containerRef}>
                 <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
                   onDragEnd={handleLeftDragEnd}
                   modifiers={[restrictToVerticalAxis]}
+                  accessibility={leftList.accessibility}
                 >
                   <SortableContext
                     items={(formData.left || []).map((item) => item.id)}
@@ -504,6 +529,8 @@ export const DragAndDropExercise: FC<ExerciseComponentProps> = ({
                         activeSource={activeSource}
                         connections={formData.correctAnswers}
                         index={index}
+                        count={leftList.ids.length}
+                        onMove={(toIndex) => leftList.move(item.id, toIndex)}
                       />
                     ))}
                   </SortableContext>
@@ -523,12 +550,13 @@ export const DragAndDropExercise: FC<ExerciseComponentProps> = ({
               <div className={styles.columnHeader}>
                 <h3>Target matches</h3>
               </div>
-              <div className={styles.blocksContainer}>
+              <div className={styles.blocksContainer} ref={rightList.containerRef}>
                 <DndContext
                   sensors={sensors}
                   collisionDetection={closestCenter}
                   onDragEnd={handleRightDragEnd}
                   modifiers={[restrictToVerticalAxis]}
+                  accessibility={rightList.accessibility}
                 >
                   <SortableContext
                     items={(formData.right || []).map((item) => item.id)}
@@ -554,6 +582,8 @@ export const DragAndDropExercise: FC<ExerciseComponentProps> = ({
                         activeSource={activeSource}
                         connections={formData.correctAnswers}
                         index={index}
+                        count={rightList.ids.length}
+                        onMove={(toIndex) => rightList.move(item.id, toIndex)}
                       />
                     ))}
                   </SortableContext>

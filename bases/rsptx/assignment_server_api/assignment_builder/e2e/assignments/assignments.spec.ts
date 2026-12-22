@@ -60,7 +60,7 @@ test(
     );
 
     await assignmentRow(page, scratchAssignment.name)
-      .getByRole("button", { name: "Duplicate", exact: true })
+      .getByRole("button", { name: `Duplicate ${scratchAssignment.name}`, exact: true })
       .click();
 
     const response = await duplicateResponse;
@@ -134,7 +134,9 @@ test(
 
     const row = assignmentRow(page, scratchAssignment.name);
 
-    await row.getByRole("button", { name: "Delete", exact: true }).focus();
+    await row
+      .getByRole("button", { name: `Delete ${scratchAssignment.name}`, exact: true })
+      .focus();
     await page.keyboard.press("Enter");
 
     const confirmDialog = page.getByRole("dialog", { name: "Delete assignment" });

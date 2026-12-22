@@ -26,7 +26,7 @@ export const createAssignmentViaWizard = async (page: Page, name: string): Promi
   await page.goto(appPath("/builder/create"));
   await page.getByRole("textbox", { name: /assignment name/i }).fill(name);
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: /Regular/ }).click();
+  await page.getByRole("radio", { name: /Regular/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
 
   const responsePromise = page.waitForResponse(
@@ -49,6 +49,7 @@ export const setAssignmentVisible = async (page: Page, name: string): Promise<vo
     .getByRole("button", { name: /Change visibility/ })
     .click();
   await page.getByRole("radio", { name: "Visible", exact: true }).click();
+  await page.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Assignment is now visible")).toBeVisible({ timeout: 30_000 });
 };
 

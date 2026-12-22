@@ -2,7 +2,14 @@ import { RefObject, useCallback, useEffect, useState } from "react";
 
 import { notify } from "@/components/ui/notify";
 
-import { CONNECTION_TOAST_COPY, blockSide } from "../../../shared/connections";
+import {
+  CONNECTION_TOAST_COPY,
+  announceConnectionMade,
+  announceConnectionStarted,
+  blockSide,
+  makeConnectionLabelResolver,
+  refocusConnectHandle
+} from "../../../shared/connections";
 import styles from "../MatchingExercise.module.css";
 import { MatchingData } from "../types";
 
@@ -62,10 +69,13 @@ export const useMatchingConnections = ({
     [getScrollableContainer]
   );
 
+  const labelOf = makeConnectionLabelResolver(formData.left || [], formData.right || []);
+
   const handleStartConnection = useCallback(
     (sourceId: string) => {
       setActiveSource(sourceId);
       setHasMovedEnough(false);
+      announceConnectionStarted(labelOf(sourceId));
 
       const isLeftSource =
         blockSide(formData.left || [], formData.right || [], sourceId) === "left";
@@ -75,6 +85,7 @@ export const useMatchingConnections = ({
         setMousePosition(position);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labelOf follows formData
     [formData.left, formData.right, getBlockPosition]
   );
 
@@ -95,6 +106,7 @@ export const useMatchingConnections = ({
           autoClose: 3000
         });
         setActiveSource(null);
+        refocusConnectHandle(containerRef.current, activeSource);
         return;
       }
 
@@ -114,12 +126,16 @@ export const useMatchingConnections = ({
           autoClose: 3000
         });
         setActiveSource(null);
+        refocusConnectHandle(containerRef.current, activeSource);
         return;
       }
 
       updateFormData("correctAnswers", [...(formData.correctAnswers || []), connection]);
       setActiveSource(null);
+      announceConnectionMade(labelOf(connection[0]), labelOf(connection[1]));
+      refocusConnectHandle(containerRef.current, activeSource);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- labelOf follows formData
     [activeSource, formData.left, formData.right, formData.correctAnswers, updateFormData]
   );
 

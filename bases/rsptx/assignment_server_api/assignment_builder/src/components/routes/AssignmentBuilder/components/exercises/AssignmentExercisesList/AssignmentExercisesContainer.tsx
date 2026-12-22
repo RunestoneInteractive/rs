@@ -123,15 +123,17 @@ export const AssignmentExercisesContainer = ({
   };
 
   const handleRemoveSelected = async () => {
-    if (!selectedExercises.length) return;
+    if (!selectedExercises.length) return false;
 
-    await updateAssignmentExercises({
+    const removed = await updateAssignmentExercises({
       idsToRemove: selectedExercises
         .map((x) => x.id)
         .filter((id): id is number => id !== undefined),
       isReading: false
     });
+
     setSelectedExercises([]);
+    return Boolean(removed);
   };
 
   const handleCreateAnother = () => {

@@ -129,7 +129,9 @@ describe("GradebookCellDialog", () => {
   it("links to the student's answers on this assignment in a new tab", () => {
     renderDialog();
 
-    const link = screen.getByRole("link", { name: /See Ada Lovelace's answers/ });
+    const link = screen.getByRole("link", {
+      name: "See Ada Lovelace's answers (opens in a new tab)"
+    });
 
     expect(link).toHaveAttribute(
       "href",

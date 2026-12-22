@@ -1,8 +1,9 @@
 import { RegexEditor } from "@components/ui/Regex/RegexEditor";
-import { Accordion, Alert, Group, Select, Stack, TextInput, Textarea } from "@mantine/core";
+import { Accordion, Alert, Group, Stack, TextInput, Textarea } from "@mantine/core";
 import { FC, useEffect, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { Select } from "@/components/ui/Pickers";
 import { DEFAULT_INCORRECT_FEEDBACK } from "@/utils/questionJson";
 
 import styles from "../../../shared/styles/CreateExercise.module.css";

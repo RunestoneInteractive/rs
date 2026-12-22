@@ -1,6 +1,6 @@
-import { Select } from "@mantine/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { Select } from "@/components/ui/Pickers";
 import { useTableDropdownOptions } from "@/hooks/useTableDropdownOptions";
 import {
   DraggingExerciseDropdownColumns,
@@ -20,6 +20,11 @@ export const EditableTableDropdownCell = ({
   rowLabel
 }: EditableCellProps<DraggingExerciseDropdownColumns>) => {
   const [dropdownValue, setDropdownValue] = useState<string | null>((value as string) ?? null);
+
+  // The value can change from outside the cell, as when a whole column is set.
+  useEffect(() => {
+    setDropdownValue((value as string) ?? null);
+  }, [value]);
   const { [fieldName]: options } = useTableDropdownOptions(questionType);
   const data = options.map((option) => ({ value: option.value, label: option.label }));
 

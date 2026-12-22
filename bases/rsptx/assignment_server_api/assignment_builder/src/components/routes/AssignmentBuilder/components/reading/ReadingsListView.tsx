@@ -1,4 +1,5 @@
 import { useScrollShadow } from "@components/shell/useScrollShadow";
+import { useFocusAfterRemoval } from "@components/ui/EditableTable/useFocusAfterRemoval";
 
 import { DraggingExerciseColumns } from "@/types/components/editableTableCell";
 import { Exercise } from "@/types/exercises";
@@ -13,7 +14,8 @@ interface ReadingsListViewProps {
   setGlobalFilter: (filter: string) => void;
   selectedReadings: Exercise[];
   setSelectedReadings: (readings: Exercise[]) => void;
-  handleRemoveSelected: () => void;
+  /** Resolves to whether the readings were removed. */
+  handleRemoveSelected: () => Promise<boolean>;
   assignmentReadings: Exercise[];
   startItemId: number | null;
   draggingFieldName: DraggingExerciseColumns | null;
@@ -40,6 +42,16 @@ export const ReadingsListView = ({
   handleChange
 }: ReadingsListViewProps) => {
   const { sentinelRef, scrolled } = useScrollShadow();
+  const { selectAllRef, headingRef, focusAfterRemoving } = useFocusAfterRemoval(assignmentReadings);
+
+  const removeSelected = async () => {
+    focusAfterRemoving(
+      selectedReadings.map((x) => x.id).filter((id): id is number => id !== undefined)
+    );
+    if (!(await handleRemoveSelected())) {
+      focusAfterRemoving(null);
+    }
+  };
 
   return (
     <section className={styles.card} aria-label="Sections to read">
@@ -48,8 +60,9 @@ export const ReadingsListView = ({
         setGlobalFilter={setGlobalFilter}
         totalCount={assignmentReadings.length}
         selectedReadings={selectedReadings}
-        handleRemoveSelected={handleRemoveSelected}
+        handleRemoveSelected={removeSelected}
         scrolled={scrolled}
+        headingRef={headingRef}
       />
       <AssignmentReadingsTable
         assignmentReadings={assignmentReadings}
@@ -62,6 +75,7 @@ export const ReadingsListView = ({
         handleMouseUp={handleMouseUp}
         handleChange={handleChange}
         scrollSentinelRef={sentinelRef}
+        selectAllRef={selectAllRef}
       />
     </section>
   );

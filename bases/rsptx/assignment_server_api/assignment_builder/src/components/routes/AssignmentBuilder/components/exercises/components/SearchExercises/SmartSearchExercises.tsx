@@ -1,6 +1,7 @@
 import { ErrorState } from "@components/routes/AssignmentBuilder/components/ErrorState/ErrorState";
 import { ExercisePreviewModal } from "@components/routes/AssignmentBuilder/components/exercises/components/ExercisePreview/ExercisePreviewModal";
 import { useScrollShadow } from "@components/shell/useScrollShadow";
+import { announce } from "@components/ui/Announcer";
 import { DataGrid } from "@components/ui/DataGrid";
 import { ExerciseTypeTag } from "@components/ui/ExerciseTypeTag";
 import { FilterMultiSelect } from "@components/ui/FilterMultiSelect/FilterMultiSelect";
@@ -16,7 +17,8 @@ import {
   Switch,
   TagsInput,
   Text,
-  Tooltip
+  Tooltip,
+  VisuallyHidden
 } from "@mantine/core";
 import { datasetSelectors } from "@store/dataset/dataset.logic";
 import {
@@ -31,11 +33,14 @@ import {
   RowSelectionState,
   SortingState
 } from "@tanstack/react-table";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
+import { useRouteHeadingFocus } from "@/hooks/useRouteHeadingFocus";
+import { useSearchAnnouncement } from "@/hooks/useSearchAnnouncement";
 import { useSmartExerciseSearch } from "@/hooks/useSmartExerciseSearch";
 import { useUpdateAssignmentExercise } from "@/hooks/useUpdateAssignmentExercise";
+import { pickerClearButtonProps } from "@/theme/mantineTheme";
 import { Exercise } from "@/types/exercises";
 
 import { CopyExerciseModal } from "../CopyExercise/CopyExerciseModal";
@@ -54,6 +59,11 @@ const MATCH_IN = "in";
 
 const renderEllipsis = (text?: string | null) => <div className={styles.ellipsisText}>{text}</div>;
 
+// A result can have no name; its number or title says which one it is.
+const exerciseLabel = (exercise: Exercise) => exercise.name || exercise.qnumber || exercise.title;
+
+const SEARCH_HINT_ID = "search-exercises-hint";
+
 export const SmartSearchExercises = ({
   setCurrentEditExercise,
   setViewMode
@@ -61,11 +71,12 @@ export const SmartSearchExercises = ({
   const dispatch = useDispatch();
   const selectedExercises = useSelector(searchExercisesSelectors.getSelectedExercises);
   const exerciseTypes = useSelector(datasetSelectors.getQuestionTypeOptions);
+  const headingRef = useRouteHeadingFocus(window.location.pathname);
   const { updateAssignmentExercises, isUpdating } = useUpdateAssignmentExercise();
   const [copyModalVisible, setCopyModalVisible] = useState(false);
   const [selectedExerciseForCopy, setSelectedExerciseForCopy] = useState<Exercise | null>(null);
   const { sentinelRef, scrolled } = useScrollShadow();
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const {
     exercises,
@@ -99,12 +110,31 @@ export const SmartSearchExercises = ({
         isReading: false
       },
       () => {
-        searchInputRef.current?.focus();
-        setSelectedExercises([]);
+        clearSelection();
         refetch();
       }
     );
   };
+
+  const clearSelection = () => {
+    setSelectedExercises([]);
+    // The bar's buttons go away with the selection, so focus moves to Select
+    // all rather than dropping to the page.
+    window.requestAnimationFrame(() =>
+      sectionRef.current?.querySelector<HTMLInputElement>('input[aria-label="Select all"]')?.focus()
+    );
+  };
+
+  const selectedCount = selectedExercises.length;
+  const countSeen = useRef(selectedCount);
+
+  // The Add button appears and counts up above the table, out of sight of a
+  // screen reader working in a row.
+  useEffect(() => {
+    if (countSeen.current === selectedCount) return;
+    countSeen.current = selectedCount;
+    announce(selectedCount ? `${selectedCount} selected.` : "No exercises selected.");
+  }, [selectedCount]);
 
   const handleBackToList = () => {
     setSelectedExercises([]);
@@ -120,6 +150,20 @@ export const SmartSearchExercises = ({
     setCopyModalVisible(false);
     setSelectedExerciseForCopy(null);
   };
+
+  const resultsMessage = pagination
+    ? pagination.total === 0
+      ? "No exercises match your search."
+      : `${pagination.total} ${pagination.total === 1 ? "exercise" : "exercises"} found${
+          pagination.pages > 1 ? `, page ${searchParams.page + 1} of ${pagination.pages}` : ""
+        }.`
+    : "";
+  // Searching, filtering and paging all change the results out of sight; the
+  // count is spoken once they have settled and loaded.
+  const announcedResults = useSearchAnnouncement(
+    loading ? "" : resultsMessage,
+    JSON.stringify([filters, searchParams])
+  );
 
   const globalValue = (filters.global as FilterMetaValue).value;
   const globalTerms = typeof globalValue === "string" ? globalValue.split(" ").filter(Boolean) : [];
@@ -223,7 +267,7 @@ export const SmartSearchExercises = ({
         cell: ({ row }) => (
           <Checkbox
             size="sm"
-            aria-label={`Select ${row.original.name}`}
+            aria-label={`Select ${exerciseLabel(row.original)}`}
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
           />
@@ -240,7 +284,11 @@ export const SmartSearchExercises = ({
               htmlsrc={row.original.htmlsrc}
               questionName={row.original.name}
               triggerButton={
-                <ActionIcon variant="subtle" color="gray" aria-label="Preview exercise">
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  aria-label={`Preview exercise ${exerciseLabel(row.original)}`}
+                >
                   <Icon name="eye" />
                 </ActionIcon>
               }
@@ -258,7 +306,7 @@ export const SmartSearchExercises = ({
               <ActionIcon
                 variant="subtle"
                 color="gray"
-                aria-label="Copy exercise"
+                aria-label={`Copy exercise ${exerciseLabel(row.original)}`}
                 onClick={() => handleCopyClick(row.original)}
               >
                 <Icon name="copy" />
@@ -355,11 +403,12 @@ export const SmartSearchExercises = ({
   }
 
   return (
-    <section className={styles.card} aria-label="Search exercises">
+    <section ref={sectionRef} className={styles.card} aria-label="Search exercises">
       <TabToolbar
         title="Search exercises"
         count={pagination?.total ?? 0}
         headingLevel={2}
+        headingRef={headingRef}
         scrolled={scrolled}
         leading={
           setViewMode && (
@@ -377,7 +426,6 @@ export const SmartSearchExercises = ({
         }
       >
         <TagsInput
-          ref={searchInputRef}
           className={styles.search}
           aria-label="Search exercises"
           value={globalTerms}
@@ -385,7 +433,12 @@ export const SmartSearchExercises = ({
           placeholder="Search terms…"
           leftSection={<Icon name="search" />}
           clearable
+          clearButtonProps={pickerClearButtonProps("Clear search terms")}
+          aria-describedby={SEARCH_HINT_ID}
         />
+        <VisuallyHidden id={SEARCH_HINT_ID}>
+          Press Enter to add each search term. Backspace removes the last one.
+        </VisuallyHidden>
 
         <Switch
           size="sm"
@@ -418,7 +471,7 @@ export const SmartSearchExercises = ({
                 size="xs"
                 variant="default"
                 leftSection={<Icon name="times" />}
-                onClick={() => setSelectedExercises([])}
+                onClick={clearSelection}
               >
                 Clear selection
               </Button>
@@ -436,6 +489,9 @@ export const SmartSearchExercises = ({
             </span>
           )}
           {loading && !initialLoading && <Loader size="xs" />}
+          <VisuallyHidden role="status" aria-atomic="true">
+            {announcedResults}
+          </VisuallyHidden>
         </div>
       </div>
 

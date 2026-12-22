@@ -1,7 +1,8 @@
-import { Group, Select, Switch, TextInput, Tooltip } from "@mantine/core";
+import { Group, Switch, TextInput, Tooltip } from "@mantine/core";
 import { FC } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { Select } from "@/components/ui/Pickers";
 import { CreateExerciseFormType } from "@/types/exercises";
 
 import {

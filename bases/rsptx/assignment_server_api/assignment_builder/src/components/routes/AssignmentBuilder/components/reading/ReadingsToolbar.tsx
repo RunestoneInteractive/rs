@@ -3,6 +3,7 @@ import { SearchInput } from "@components/ui/SearchInput";
 import { TabToolbar } from "@components/ui/TabToolbar/TabToolbar";
 import { ActionIcon, Button, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
+import { Ref } from "react";
 
 import { Exercise } from "@/types/exercises";
 
@@ -18,6 +19,7 @@ interface ReadingsToolbarProps {
   selectedReadings: Exercise[];
   handleRemoveSelected: () => void;
   scrolled?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 export const ReadingsToolbar = ({
@@ -26,7 +28,8 @@ export const ReadingsToolbar = ({
   totalCount,
   selectedReadings,
   handleRemoveSelected,
-  scrolled = false
+  scrolled = false,
+  headingRef
 }: ReadingsToolbarProps) => {
   const onInfoClick = () => {
     modals.open({
@@ -66,6 +69,7 @@ export const ReadingsToolbar = ({
       count={totalCount}
       headingLevel={2}
       scrolled={scrolled}
+      headingRef={headingRef}
       titleExtra={
         <ActionIcon
           variant="subtle"

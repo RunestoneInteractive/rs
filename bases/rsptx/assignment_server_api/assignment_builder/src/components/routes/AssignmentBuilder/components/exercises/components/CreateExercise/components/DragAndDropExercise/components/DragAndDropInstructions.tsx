@@ -22,7 +22,7 @@ export const DragAndDropInstructions: FC<DragAndDropInstructionsProps> = ({
   return (
     <>
       <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-        <Editor content={instructions} onChange={onChange} />
+        <Editor content={instructions} onChange={onChange} ariaLabel="Statement" />
       </div>
 
       <div className={styles.questionTips}>

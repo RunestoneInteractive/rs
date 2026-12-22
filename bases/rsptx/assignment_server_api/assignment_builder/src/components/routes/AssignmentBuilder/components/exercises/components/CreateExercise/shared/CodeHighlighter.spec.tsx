@@ -1,8 +1,13 @@
 import { fireEvent, screen } from "@testing-library/react";
 
 import { renderWithMantine } from "@/test/renderWithMantine";
+import { detectPlatform } from "@/utils/platform";
 
-import { CodeHighlighter } from "./CodeHighlighter";
+import { CodeHighlighter, codeEditorLabel } from "./CodeHighlighter";
+
+vi.mock("@/utils/platform", () => ({
+  detectPlatform: vi.fn(() => "other")
+}));
 
 vi.mock("@monaco-editor/react", () => ({
   Editor: ({
@@ -75,5 +80,30 @@ describe("CodeHighlighter", () => {
     );
 
     expect(container.querySelector("[data-invalid]")).toBeInTheDocument();
+  });
+
+  describe("the keys that let Tab leave the editor", () => {
+    afterEach(() => {
+      vi.mocked(detectPlatform).mockReturnValue("other");
+    });
+
+    it("are Control+M off a Mac", () => {
+      renderWithMantine(<CodeHighlighter code="" language="python" />);
+
+      expect(codeEditorLabel("Code editor")).toBe(
+        "Code editor. Tab indents. Press Control+M to make Tab move focus out of the editor."
+      );
+      expect(screen.getByText("Ctrl+M: Tab leaves the editor")).toBeInTheDocument();
+    });
+
+    it("are Control+Shift+M on a Mac, where Monaco binds them", () => {
+      vi.mocked(detectPlatform).mockReturnValue("mac");
+      renderWithMantine(<CodeHighlighter code="" language="python" />);
+
+      expect(codeEditorLabel("Code editor")).toBe(
+        "Code editor. Tab indents. Press Control+Shift+M to make Tab move focus out of the editor."
+      );
+      expect(screen.getByText("Ctrl+Shift+M: Tab leaves the editor")).toBeInTheDocument();
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, Ref } from "react";
 
 import { Toolbar } from "../Toolbar/Toolbar";
 
@@ -12,6 +12,8 @@ interface TabToolbarProps {
   leading?: ReactNode;
   titleExtra?: ReactNode;
   children?: ReactNode;
+  /** Makes the heading focusable from script and hands it over. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 export const TabToolbar = ({
@@ -21,7 +23,8 @@ export const TabToolbar = ({
   scrolled = false,
   leading,
   titleExtra,
-  children
+  children,
+  headingRef
 }: TabToolbarProps) => {
   const Heading = headingLevel === 2 ? "h2" : "h3";
 
@@ -32,7 +35,9 @@ export const TabToolbar = ({
       start={
         <div className={styles.titleGroup}>
           {leading}
-          <Heading className={styles.title}>{title}</Heading>
+          <Heading ref={headingRef} className={styles.title} tabIndex={headingRef ? -1 : undefined}>
+            {title}
+          </Heading>
           <span className={styles.countBadge}>{count}</span>
           {titleExtra}
         </div>

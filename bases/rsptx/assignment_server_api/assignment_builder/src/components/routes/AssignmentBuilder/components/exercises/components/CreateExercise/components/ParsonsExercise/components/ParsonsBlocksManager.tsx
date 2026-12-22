@@ -8,6 +8,7 @@ import {
   KeyboardSensor,
   MeasuringStrategy,
   PointerSensor,
+  UniqueIdentifier,
   useSensor,
   useSensors
 } from "@dnd-kit/core";
@@ -20,7 +21,15 @@ import { Button, UnstyledButton } from "@mantine/core";
 import { FC, useCallback, useMemo, useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import {
+  REORDER_KEYBOARD_CODES,
+  reorderInstructions,
+  useReorderMenuMove,
+  useSortableAnnouncements
+} from "@/components/ui/sortable/sortableAccessibility";
 import { ParsonsBlock } from "@/utils/preview/parsonsPreview";
+
+import { itemLabel } from "../../../utils/itemLabel";
 
 import { BlockItem } from "./BlockItem";
 import styles from "./ParsonsExercise.module.css";
@@ -115,7 +124,8 @@ export const ParsonsBlocksManager: FC<ParsonsBlocksManagerProps> = ({
       }
     }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: REORDER_KEYBOARD_CODES
     })
   );
 
@@ -129,11 +139,13 @@ export const ParsonsBlocksManager: FC<ParsonsBlocksManagerProps> = ({
       if (originalEvent) {
         const target = originalEvent.target as HTMLElement;
 
+        // The reorder handle is a button too, but it is what drags a block.
         if (
-          target.tagName.toLowerCase() === "input" ||
-          target.tagName.toLowerCase() === "button" ||
-          target.closest("input") ||
-          target.closest("button")
+          !target.closest("[data-reorder-handle]") &&
+          (target.tagName.toLowerCase() === "input" ||
+            target.tagName.toLowerCase() === "button" ||
+            target.closest("input") ||
+            target.closest("button"))
         ) {
           return;
         }
@@ -743,6 +755,30 @@ export const ParsonsBlocksManager: FC<ParsonsBlocksManagerProps> = ({
     return result;
   }, [blocks]);
 
+  // A line is a block or a group of alternatives, moved together. Its handle
+  // is on its first block, so that block's id stands for the line.
+  const lineIds = organizedBlocks.map((line) => line[0].id);
+  const lineLabelOf = (id: UniqueIdentifier) => {
+    const index = lineIds.indexOf(String(id));
+
+    return itemLabel("line", index, organizedBlocks[index]?.[0].content);
+  };
+  const moveLineWithMenu = useReorderMenuMove(lineIds, lineLabelOf, containerRef);
+  const moveLine = (lineIndex: number, toIndex: number) =>
+    moveLineWithMenu(lineIds[lineIndex], toIndex, (fromIndex) => {
+      const lines = [...organizedBlocks];
+      const [line] = lines.splice(fromIndex, 1);
+
+      lines.splice(toIndex, 0, line);
+      onChange(lines.flat());
+    });
+  const blockIds = blocks.map((block) => block.id);
+  const announcements = useSortableAnnouncements(blockIds, (id) => {
+    const index = blockIds.indexOf(String(id));
+
+    return itemLabel("block", index, blocks[index]?.content);
+  });
+
   // Count stats for the header
   const solutionCount = blocks.filter((b) => !b.isDistractor).length;
   const distractorCount = blocks.filter((b) => b.isDistractor).length;
@@ -798,6 +834,7 @@ export const ParsonsBlocksManager: FC<ParsonsBlocksManagerProps> = ({
             onDragStart={handleDragStart}
             onDragMove={handleDragMove}
             onDragEnd={handleDragEnd}
+            accessibility={{ announcements, screenReaderInstructions: reorderInstructions("line") }}
             measuring={{
               droppable: {
                 strategy: MeasuringStrategy.Always
@@ -841,6 +878,11 @@ export const ParsonsBlocksManager: FC<ParsonsBlocksManagerProps> = ({
                           allTags={allTags}
                           mode={mode}
                           data-tour={groupIndex === 0 ? "first-block" : undefined}
+                          reorder={{
+                            index: groupIndex,
+                            count: organizedBlocks.length,
+                            onMove: (toIndex) => moveLine(groupIndex, toIndex)
+                          }}
                         />
                       );
                     }
@@ -901,6 +943,11 @@ export const ParsonsBlocksManager: FC<ParsonsBlocksManagerProps> = ({
                               orderMode={orderMode}
                               allTags={allTags}
                               mode={mode}
+                              reorder={{
+                                index: groupIndex,
+                                count: organizedBlocks.length,
+                                onMove: (toIndex) => moveLine(groupIndex, toIndex)
+                              }}
                             />
                           );
                         })}

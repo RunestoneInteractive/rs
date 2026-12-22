@@ -39,19 +39,16 @@ npm run test:e2e:smoke         # Playwright, @p0 tests only; see e2e/ below
 | Path | What's there |
 |---|---|
 | `src/components/routes/AssignmentBuilder/`, `src/components/routes/Grader/` | The two main screens, each with its own `components/`, `hooks/` |
+| `src/components/routes/Accommodations/` | The exception scheduler (`/except`) |
 | `src/components/ui/` | Shared UI pieces (DataGrid, notify, pickers, ...) |
-| `src/store/<feature>/` | Current Redux code: `<feature>.logic.ts` (slice) and `<feature>.logic.api.ts` (RTK Query `createApi` using `store/baseQuery.ts`) |
-| `src/state/` | Older slices still in use: `assignSlice` (incl. `selectIsAuthorized`), `ePickerSlice`, `studentSlice` |
-| `src/renderers/` | Older JSX: only the exception scheduler (`/except`) is left |
+| `src/store/<feature>/` | Redux code: `<feature>.logic.ts` (slice) and `<feature>.logic.api.ts` (RTK Query `createApi` using `store/baseQuery.ts`) |
 | `src/utils/`, `src/types/` | Helpers and shared types |
 
-- **The live store is `src/state/store.ts`** (imported by `src/index.tsx`). It
-  combines the old `state/` slices and the `store/` slices and APIs. A new RTK Query
-  API must be added there to **both** the reducer map and the middleware list. Also
-  add it to `src/store/rootReducer.ts` and `src/store/store.ts`, which tests use.
+- **The store is `src/store/store.ts`** (imported by `src/index.tsx`), with its
+  reducers in `src/store/rootReducer.ts`. A new RTK Query API must be added to
+  **both** the reducer map in `rootReducer.ts` and the middleware list in `store.ts`.
 - New server calls go in a `store/<feature>/*.logic.api.ts` file; don't call `fetch`
-  from components. Put new code in TypeScript under `store/` and
-  `components/`, not `state/` or `renderers/`.
+  from components.
 - Import with the path aliases `@/`, `@store/` and `@components/`.
 
 ## Traps

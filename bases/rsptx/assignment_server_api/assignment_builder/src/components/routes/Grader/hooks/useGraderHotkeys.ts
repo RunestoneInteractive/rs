@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { detectPlatform } from "./usePlatform";
+import { detectPlatform } from "@/utils/platform";
 
 export interface GraderHotkeyHandlers {
   next?: () => void;

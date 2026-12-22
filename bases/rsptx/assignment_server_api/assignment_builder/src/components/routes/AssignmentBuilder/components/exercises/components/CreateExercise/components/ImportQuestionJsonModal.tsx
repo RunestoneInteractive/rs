@@ -1,7 +1,8 @@
-import { Alert, Button, Group, Modal, Select, Stack, Text, Textarea } from "@mantine/core";
-import { useEffect, useMemo, useState } from "react";
+import { Button, Group, Modal, Stack, Textarea } from "@mantine/core";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { Select } from "@/components/ui/Pickers";
 import { useExerciseTypes } from "@/hooks/useExerciseTypes";
 import { ExerciseType, QuestionJSON, supportedExerciseTypes } from "@/types/exercises";
 import { parseQuestionJsonInput, validateQuestionJsonForType } from "@/utils/importQuestionJson";
@@ -33,33 +34,47 @@ export const ImportQuestionJsonModal = ({
 
   const [selectedType, setSelectedType] = useState<ExerciseType | null>(lockedType ?? null);
   const [jsonText, setJsonText] = useState(initialJson ?? "");
-  const [errors, setErrors] = useState<string[]>([]);
+  // Each error is shown under the field it is about, which is marked invalid
+  // and takes focus, so a screen reader reads the error with the field.
+  const [typeError, setTypeError] = useState<string | null>(null);
+  const [jsonErrors, setJsonErrors] = useState<string[]>([]);
+  const typeRef = useRef<HTMLInputElement>(null);
+  const jsonRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (opened) {
       setSelectedType(lockedType ?? null);
       setJsonText(initialJson ?? "");
-      setErrors([]);
+      setTypeError(null);
+      setJsonErrors([]);
     }
   }, [opened, lockedType, initialJson]);
 
+  const showJsonErrors = (errors: string[]) => {
+    setTypeError(null);
+    setJsonErrors(errors);
+    jsonRef.current?.focus();
+  };
+
   const handleApply = () => {
     if (!selectedType) {
-      setErrors(["Select a question type first."]);
+      setJsonErrors([]);
+      setTypeError("Select a question type first.");
+      typeRef.current?.focus();
       return;
     }
 
     const { data, error } = parseQuestionJsonInput(jsonText);
 
     if (error || !data) {
-      setErrors([error ?? "The JSON could not be parsed."]);
+      showJsonErrors([error ?? "The JSON could not be parsed."]);
       return;
     }
 
     const validationErrors = validateQuestionJsonForType(selectedType, data);
 
     if (validationErrors.length > 0) {
-      setErrors(validationErrors);
+      showJsonErrors(validationErrors);
       return;
     }
 
@@ -83,8 +98,13 @@ export const ImportQuestionJsonModal = ({
             placeholder="Select a question type"
             data={typeOptions}
             value={selectedType}
-            onChange={(value) => setSelectedType(value as ExerciseType | null)}
+            onChange={(value) => {
+              setSelectedType(value as ExerciseType | null);
+              setTypeError(null);
+            }}
             allowDeselect={false}
+            ref={typeRef}
+            error={typeError}
           />
         )}
 
@@ -95,19 +115,9 @@ export const ImportQuestionJsonModal = ({
           placeholder='{ "statement": "...", "optionList": [ ... ] }'
           rows={12}
           styles={{ input: { fontFamily: "var(--rs-font-mono, monospace)" } }}
+          ref={jsonRef}
+          error={jsonErrors.length > 0 ? jsonErrors.join(" ") : null}
         />
-
-        {errors.length > 0 && (
-          <Alert color="red" variant="light" title="The JSON could not be imported">
-            <Stack gap={4}>
-              {errors.map((error, index) => (
-                <Text key={index} size="sm">
-                  {error}
-                </Text>
-              ))}
-            </Stack>
-          </Alert>
-        )}
 
         <Group justify="flex-end" gap="sm">
           <Button variant="subtle" leftSection={<Icon name="times" size={14} />} onClick={onClose}>

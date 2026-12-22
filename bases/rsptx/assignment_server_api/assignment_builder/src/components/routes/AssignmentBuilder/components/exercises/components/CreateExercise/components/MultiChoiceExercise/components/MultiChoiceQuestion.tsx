@@ -31,7 +31,7 @@ export const MultiChoiceQuestion: FC<MultiChoiceQuestionProps> = ({
       }}
     >
       <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-        <Editor content={content} onChange={onChange} onFocus={onFocus} />
+        <Editor content={content} onChange={onChange} onFocus={onFocus} ariaLabel="Question" />
       </div>
 
       <div className={styles.questionTips}>

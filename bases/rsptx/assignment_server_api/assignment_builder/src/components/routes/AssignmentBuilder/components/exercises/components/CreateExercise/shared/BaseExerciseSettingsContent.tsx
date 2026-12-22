@@ -1,7 +1,8 @@
-import { NumberInput, Select, Switch, TagsInput, TextInput } from "@mantine/core";
+import { NumberInput, Switch, TagsInput, TextInput } from "@mantine/core";
 import { useGetSectionsForChapterQuery } from "@store/dataset/dataset.logic.api";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 
+import { Select } from "@/components/ui/Pickers";
 import { difficultyOptions } from "@/config/exerciseTypes";
 import { useExercisesSelector } from "@/hooks/useExercisesSelector";
 import { createExerciseId } from "@/utils/exercise";
@@ -148,7 +149,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
             id="name"
             label="Exercise name"
             description={NAME_WARNING}
-            withAsterisk
+            required
             styles={NAME_INPUT_STYLES}
             value={settings.name}
             readOnly={isPersistedExercise}
@@ -162,7 +163,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
           <Select
             id="chapter"
             label="Chapter"
-            withAsterisk
+            required
             styles={REQUIRED_LABEL_STYLES}
             value={settings.chapter}
             data={chapters ?? []}
@@ -184,7 +185,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
           <Select
             id="subchapter"
             label="Section"
-            withAsterisk
+            required
             styles={REQUIRED_LABEL_STYLES}
             value={settings.subchapter}
             data={sectionsOptions}
@@ -224,7 +225,7 @@ export const BaseExerciseSettingsContent = <T extends BaseExerciseSettings>({
             <NumberInput
               id="points"
               label="Points"
-              withAsterisk
+              required
               styles={REQUIRED_LABEL_STYLES}
               value={settings.points}
               min={0}

@@ -2,6 +2,7 @@ import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fireEvent, renderWithMantine, screen } from "@/test/renderWithMantine";
+import { holdSearchAnnouncements, settleSearchAnnouncement } from "@/test/searchAnnouncement";
 
 import { GraderAssignmentsPage } from "../GraderAssignmentsPage";
 
@@ -62,7 +63,7 @@ describe("GraderAssignmentsPage table pagination", () => {
 
     expect(screen.getByText("Assignment 11")).toBeInTheDocument();
     expect(screen.queryByText("Assignment 01")).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Rows per page" })).toHaveValue("10");
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveValue("10");
   });
 
   it("persists the page and page size when they change", () => {
@@ -71,7 +72,7 @@ describe("GraderAssignmentsPage table pagination", () => {
     fireEvent.click(screen.getByRole("button", { name: "2" }));
     expect(localStorage.getItem("grader.assignmentsTable_pageIndex")).toBe("1");
 
-    fireEvent.click(screen.getByRole("textbox", { name: "Rows per page" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Rows per page" }));
     fireEvent.click(screen.getByRole("option", { name: "10" }));
 
     expect(localStorage.getItem("grader.assignmentsTable_pageSize")).toBe("10");
@@ -91,17 +92,22 @@ describe("GraderAssignmentsPage table pagination", () => {
     expect(screen.getByText("Assignment 01")).toBeInTheDocument();
   });
 
-  it("announces the number of assignments shown after filtering", () => {
+  it("shows the number of assignments and announces it once filtering pauses", () => {
+    holdSearchAnnouncements();
     renderWithMantine(<GraderAssignmentsPage />);
 
     const status = screen.getByRole("status");
 
-    expect(status).toBeVisible();
-    expect(status).toHaveTextContent("30 of 30 assignments shown.");
+    expect(screen.getByText("30 of 30 assignments shown.")).toBeVisible();
+    expect(status).toBeEmptyDOMElement();
 
     fireEvent.change(screen.getByRole("textbox", { name: "Filter by Name" }), {
       target: { value: "Assignment 01" }
     });
+
+    expect(screen.getByText("1 of 30 assignments shown.")).toBeVisible();
+
+    settleSearchAnnouncement();
 
     expect(status).toHaveTextContent("1 of 30 assignments shown.");
   });

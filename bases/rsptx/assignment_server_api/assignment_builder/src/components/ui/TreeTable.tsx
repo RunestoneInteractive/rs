@@ -30,6 +30,7 @@ const defaultNodeLabel = (node: TreeNode): string => node.label ?? String(node.k
 
 interface FlatRow {
   node: TreeNode;
+  parent?: TreeNode;
   depth: number;
   hasChildren: boolean;
   expanded: boolean;
@@ -80,15 +81,15 @@ export const TreeTable = ({
   const rows = useMemo(() => {
     const flat: FlatRow[] = [];
 
-    const walk = (nodes: TreeNode[], depth: number) => {
+    const walk = (nodes: TreeNode[], depth: number, parent?: TreeNode) => {
       for (const node of nodes) {
         const key = node.key as string;
         const hasChildren = !!node.children?.length;
         const isExpanded = expanded.has(key);
 
-        flat.push({ node, depth, hasChildren, expanded: isExpanded });
+        flat.push({ node, parent, depth, hasChildren, expanded: isExpanded });
         if (hasChildren && isExpanded) {
-          walk(node.children as TreeNode[], depth + 1);
+          walk(node.children as TreeNode[], depth + 1, node);
         }
       }
     };
@@ -115,13 +116,17 @@ export const TreeTable = ({
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {rows.map(({ node, depth, hasChildren, expanded: isExpanded }) => {
+            {rows.map(({ node, parent, depth, hasChildren, expanded: isExpanded }) => {
               const key = node.key as string;
               const selection = selectionKeys[key];
               const checked = !!selection?.checked;
               const indeterminate = !!selection?.partialChecked && !checked;
               const disabled = !!(node as TreeNode & { disabled?: boolean }).disabled;
               const nodeLabel = getNodeLabel(node);
+              // Only the indent shows a row's parent, so its checkbox names it.
+              const selectLabel = parent
+                ? `Select ${nodeLabel} in ${getNodeLabel(parent)}`
+                : `Select ${nodeLabel}`;
 
               return (
                 <Table.Tr key={key}>
@@ -157,13 +162,15 @@ export const TreeTable = ({
                             ) : (
                               <span className={styles.togglePlaceholder} />
                             )}
-                            {!disabled && (
+                            {disabled ? (
+                              <span className={styles.checkboxPlaceholder} />
+                            ) : (
                               <Checkbox
                                 size="sm"
                                 checked={checked}
                                 indeterminate={indeterminate}
                                 onChange={() => (checked ? onUnselect(node) : onSelect(node))}
-                                label={<VisuallyHidden>{`Select ${nodeLabel}`}</VisuallyHidden>}
+                                label={<VisuallyHidden>{selectLabel}</VisuallyHidden>}
                               />
                             )}
                             {col.render(node)}

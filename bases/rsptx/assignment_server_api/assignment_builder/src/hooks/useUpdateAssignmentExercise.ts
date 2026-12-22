@@ -4,16 +4,24 @@ import { useUpdateAssignmentExercisesMutation } from "@store/assignmentExercise/
 import { useSelectedAssignment } from "@/hooks/useSelectedAssignment";
 import { UpdateAssignmentExercisesPayload } from "@/types/exercises";
 
-const exerciseNoun = (count: number) => (count === 1 ? "exercise" : "exercises");
+const itemNoun = (count: number, isReading: boolean) => {
+  const noun = isReading ? "reading" : "exercise";
 
-export const getExercisesUpdateMessage = (addedCount: number, removedCount: number): string => {
+  return count === 1 ? noun : `${noun}s`;
+};
+
+export const getExercisesUpdateMessage = (
+  addedCount: number,
+  removedCount: number,
+  isReading = false
+): string => {
   if (addedCount && removedCount) {
-    return `Added ${addedCount}, removed ${removedCount} ${exerciseNoun(removedCount)}`;
+    return `Added ${addedCount}, removed ${removedCount} ${itemNoun(removedCount, isReading)}`;
   }
   if (addedCount) {
-    return `Added ${addedCount} ${exerciseNoun(addedCount)}`;
+    return `Added ${addedCount} ${itemNoun(addedCount, isReading)}`;
   }
-  return `Removed ${removedCount} ${exerciseNoun(removedCount)}`;
+  return `Removed ${removedCount} ${itemNoun(removedCount, isReading)}`;
 };
 
 export const useUpdateAssignmentExercise = () => {
@@ -41,11 +49,11 @@ export const useUpdateAssignmentExercise = () => {
     });
 
     if (response.error) {
-      notify.error("Couldn't update exercises. Try again.");
+      notify.error(`Couldn't update ${isReading ? "readings" : "exercises"}. Try again.`);
       return;
     }
 
-    notify.success(getExercisesUpdateMessage(idsToAdd.length, idsToRemove.length));
+    notify.success(getExercisesUpdateMessage(idsToAdd.length, idsToRemove.length, isReading));
 
     await onSuccess();
 

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { Icon } from "@/components/ui/Icon";
+import { useRouteHeadingFocus } from "@/hooks/useRouteHeadingFocus";
 import { CreateExerciseFormType, ExerciseType, QuestionJSON } from "@/types/exercises";
 import { isGeneratedExerciseId } from "@/utils/exercise";
 import { buildQuestionJson, mergeQuestionJsonWithDefaults } from "@/utils/questionJson";
@@ -35,6 +36,8 @@ export const CreateExercise = ({
 }: CreateExerciseProps) => {
   const { exerciseType, updateExerciseType, updateExerciseViewMode } = useAssignmentRouting();
   const languageOptions = useSelector(datasetSelectors.getLanguageOptions);
+  // The type picker names the screen; an editor focuses its own title.
+  const typeHeadingRef = useRouteHeadingFocus(window.location.pathname);
 
   // If editing and there's initial data with question_type, use that type
   const [selectedType, setSelectedType] = useState<ExerciseType | null>(
@@ -198,9 +201,11 @@ export const CreateExercise = ({
   if (!selectedType) {
     return (
       <>
-        <Card withBorder radius="md" padding="lg">
+        <Card withBorder radius="md" padding="lg" className={styles.typePicker}>
           <Group justify="space-between" align="center" mb="md">
-            <Title order={4}>{isEdit ? "Edit exercise type" : "Select exercise type"}</Title>
+            <Title order={2} size="h4" ref={typeHeadingRef} tabIndex={-1}>
+              {isEdit ? "Edit exercise type" : "Select exercise type"}
+            </Title>
             <Button
               variant="light"
               leftSection={<Icon name="code" size={16} />}
@@ -209,7 +214,9 @@ export const CreateExercise = ({
               Paste JSON
             </Button>
           </Group>
-          <ExerciseTypeSelect selectedType={selectedType} onSelect={handleTypeSelect} />
+          <div className={styles.typeList}>
+            <ExerciseTypeSelect selectedType={selectedType} onSelect={handleTypeSelect} />
+          </div>
           <Group justify="flex-end" gap="sm" mt="md">
             <Button
               variant="subtle"

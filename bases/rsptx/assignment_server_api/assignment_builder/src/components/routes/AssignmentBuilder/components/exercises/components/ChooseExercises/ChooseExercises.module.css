@@ -33,3 +33,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--rs-text-muted);
 }
+
+.sourceIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--rs-text-muted);
+}

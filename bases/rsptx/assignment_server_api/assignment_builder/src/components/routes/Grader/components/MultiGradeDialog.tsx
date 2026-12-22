@@ -22,6 +22,7 @@ import {
 import React, { useId, useMemo, useState } from "react";
 
 import { Icon } from "@/components/ui/Icon";
+import { inactiveButtonProps } from "@/components/ui/inactiveButtonProps";
 
 import styles from "../Grader.module.css";
 
@@ -49,14 +50,6 @@ const saveReport = (saved: number, total: number, suffix = ""): DialogStatus =>
         text: `Saved ${saved} of ${plural(total, "grade")}${suffix}. ${total - saved} couldn't be saved. Try again.`,
         error: true
       };
-
-// A button that is busy, or has nothing to do, looks disabled but keeps
-// focus: a disabled button would drop keyboard focus out of the dialog the
-// moment it was pressed. Its click handler ignores presses meanwhile.
-const inactiveProps = (inactive: boolean) => ({
-  "data-disabled": inactive || undefined,
-  "aria-disabled": inactive || undefined
-});
 
 const studentLabel = (a: GraderStudentAnswer) => {
   const name = `${a.first_name ?? ""} ${a.last_name ?? ""}`.trim();
@@ -155,7 +148,7 @@ const QuestionGradeSection: React.FC<SectionProps> = ({
         <Button
           leftSection={saving ? <Loader size={14} /> : <Icon name="save" size={14} />}
           size="xs"
-          {...inactiveProps(editedSids.length === 0 || saving)}
+          {...inactiveButtonProps(editedSids.length === 0 || saving)}
           onClick={saveSection}
         >
           {saveLabel}
@@ -393,7 +386,7 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
               </div>
               <Button
                 leftSection={progress ? <Loader size={14} /> : <Icon name="check" size={14} />}
-                {...inactiveProps(sameScore == null || !!progress)}
+                {...inactiveButtonProps(sameScore == null || !!progress)}
                 onClick={applySame}
               >
                 Apply
@@ -444,7 +437,7 @@ export const MultiGradeDialog: React.FC<MultiGradeDialogProps> = ({
                 recomputing ? <Loader size={14} /> : <Icon name="calculator" size={14} />
               }
               variant="outline"
-              {...inactiveProps(affected.size === 0 || recomputing)}
+              {...inactiveButtonProps(affected.size === 0 || recomputing)}
               onClick={recomputeNow}
             >
               Recompute totals{affected.size ? ` (${affected.size})` : ""}

@@ -19,7 +19,7 @@ export const PollQuestionEditor: FC<PollQuestionEditorProps> = ({ question, onCh
   return (
     <>
       <div className={`${styles.questionEditor} ${shouldShowError ? styles.emptyEditor : ""}`}>
-        <Editor content={question} onChange={onChange} />
+        <Editor content={question} onChange={onChange} ariaLabel="Question" />
       </div>
 
       <div className={styles.questionTips}>

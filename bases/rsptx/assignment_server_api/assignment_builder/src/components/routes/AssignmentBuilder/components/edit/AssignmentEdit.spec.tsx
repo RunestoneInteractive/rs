@@ -42,6 +42,7 @@ interface AssignmenTestComponentProps {
   onTabChange?: (tab: "basic" | "readings" | "exercises") => void;
   onCollapse?: () => void;
   onBack?: () => void;
+  nameError?: string | null;
 }
 
 const makeAssignment = (kind: KindOfAssignment, blindGrading = false): Assignment =>
@@ -70,7 +71,8 @@ const AssignmenTestComponent = ({
   activeTab = "basic",
   onTabChange = vi.fn(),
   onCollapse = vi.fn(),
-  onBack = vi.fn()
+  onBack = vi.fn(),
+  nameError = null
 }: AssignmenTestComponentProps) => {
   const assignment = makeAssignment(kind, blindGrading);
   const { control, watch, setValue } = useForm<Assignment>({ defaultValues: assignment });
@@ -87,6 +89,7 @@ const AssignmenTestComponent = ({
       onTypeSelect={vi.fn()}
       watch={watch as (name: string) => unknown}
       setValue={setValue}
+      nameError={nameError}
     />
   );
 };
@@ -195,5 +198,15 @@ describe("AssignmentEdit", () => {
     expect(
       screen.getByRole("heading", { name: "Couldn't load this assignment" })
     ).toBeInTheDocument();
+  });
+
+  it("marks the name required and shows its error", () => {
+    renderWithMantine(<AssignmenTestComponent nameError="Assignment name is required" />);
+
+    const name = screen.getByRole("textbox", { name: /Assignment name/ });
+
+    expect(name).toHaveAttribute("aria-required", "true");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription(/Assignment name is required/);
   });
 });

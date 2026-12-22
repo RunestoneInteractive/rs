@@ -8,6 +8,7 @@ import "@mantine/dropzone/styles.layer.css";
 import "@mantine/notifications/styles.layer.css";
 import "@mantine/tiptap/styles.layer.css";
 import { ModalsProvider } from "@mantine/modals";
+import { Notifications } from "@mantine/notifications";
 import "./styles/utilities.css";
 import "./styles/tokens.css";
 import "./styles/typography.css";
@@ -16,10 +17,10 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { Provider } from "react-redux";
 
+import { Announcer } from "@/components/ui/Announcer";
 import { store } from "@/store/store";
 
 import App from "./App.js";
-import { AccessibleNotifications } from "./components/ui/AccessibleNotifications";
 import reportWebVitals from "./reportWebVitals";
 import { mantineCssVariablesResolver, mantineTheme } from "./theme/mantineTheme";
 
@@ -46,11 +47,8 @@ const main = () => {
         defaultColorScheme="light"
       >
         <ModalsProvider>
-          <AccessibleNotifications
-            position="bottom-right"
-            autoClose={4000}
-            transitionDuration={320}
-          />
+          <Notifications position="bottom-right" autoClose={4000} transitionDuration={320} />
+          <Announcer />
           <App />
         </ModalsProvider>
       </MantineProvider>

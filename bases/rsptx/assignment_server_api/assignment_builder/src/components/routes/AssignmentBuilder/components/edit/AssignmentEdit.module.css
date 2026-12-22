@@ -72,10 +72,13 @@
   background-color: var(--rs-neutral-100);
 }
 
+/* The pale background and brand text alone are too faint against the other
+   items; the bar along the left edge marks the current section at 3:1 or more. */
 .navItemActive,
 .navItemActive:hover {
   background-color: var(--rs-brand-50);
   color: var(--rs-brand-700);
+  box-shadow: inset 3px 0 0 var(--rs-brand-600);
 }
 
 .navItemCollapsed {

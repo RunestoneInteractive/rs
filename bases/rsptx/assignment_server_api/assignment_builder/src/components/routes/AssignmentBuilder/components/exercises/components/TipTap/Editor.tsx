@@ -2,7 +2,7 @@ import { MathExtension } from "@aarkue/tiptap-math-extension";
 import { TipTapImage } from "@components/routes/AssignmentBuilder/components/exercises/components/TipTap/Plugins/Image";
 import { katexMacros } from "@components/routes/AssignmentBuilder/mathMacros";
 import { Icon } from "@components/ui/Icon";
-import { ActionIcon, Tooltip } from "@mantine/core";
+import { ActionIcon, Tooltip, VisuallyHidden } from "@mantine/core";
 import { Editor as TipTapEditor, Range } from "@tiptap/core";
 import FontFamily from "@tiptap/extension-font-family";
 import Highlight from "@tiptap/extension-highlight";
@@ -17,7 +17,7 @@ import Underline from "@tiptap/extension-underline";
 import Youtube from "@tiptap/extension-youtube";
 import { useEditor, EditorContent, BubbleMenu } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 import CodeBlockPrism from "tiptap-extension-code-block-prism";
 
 import "prismjs/plugins/line-numbers/prism-line-numbers.css";
@@ -34,6 +34,7 @@ import { TableColumnMenu } from "./components/TableColumnMenu";
 import { TableRowMenu } from "./components/TableRowMenu";
 import { InsertFormBridge } from "./extensions/InsertFormBridge";
 import { TabIndent } from "./extensions/TabIndent";
+import { focusToolbarOnAltF10, returnToEditorOnEscape } from "./formattingToolbar";
 import { useTableColumnMenu } from "./hooks/useTableColumnMenu";
 import { useTableRowMenu } from "./hooks/useTableRowMenu";
 
@@ -57,7 +58,10 @@ interface PollEditorProps {
   onChange: (content: string) => void;
   onFocus?: () => void;
   enableBlankOption?: boolean;
+  /** Names the field, such as "Question" or "Option 2 text". */
   ariaLabel?: string;
+  /** The id of the field's own instructions, read along with the editor's. */
+  ariaDescribedBy?: string;
 }
 
 interface BubbleMenuButtonProps {
@@ -85,9 +89,12 @@ export const Editor = ({
   onChange,
   onFocus,
   enableBlankOption = false,
-  ariaLabel = "Rich text editor"
+  ariaLabel = "Rich text editor",
+  ariaDescribedBy
 }: PollEditorProps) => {
   const { visible, showModal, hideModal } = useTipTapDocModal();
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const hintId = `${useId()}-hint`;
 
   useEffect(() => {
     const styleElement = document.createElement("style");
@@ -226,9 +233,14 @@ export const Editor = ({
     ],
     content,
     editorProps: {
+      // A name on a div with no role is ignored, so the editor is a textbox.
       attributes: {
-        "aria-label": ariaLabel
-      }
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": ariaLabel,
+        "aria-describedby": [ariaDescribedBy, hintId].filter(Boolean).join(" ")
+      },
+      handleKeyDown: focusToolbarOnAltF10(toolbarRef)
     },
     onUpdate: ({ editor: uEditor }) => {
       onChange(uEditor.getHTML());
@@ -274,7 +286,7 @@ export const Editor = ({
             size="sm"
             onClick={showModal}
             className={styles.helpButton}
-            aria-label="Editor help"
+            aria-label={`Editor help: ${ariaLabel}`}
           >
             <Icon name="question-circle" />
           </ActionIcon>
@@ -289,90 +301,102 @@ export const Editor = ({
         }}
         className={styles.bubbleMenu}
       >
-        <BubbleMenuButton
-          label="Bold"
-          icon="fa-bold"
-          pressed={editor.isActive("bold")}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-        />
-        <BubbleMenuButton
-          label="Italic"
-          icon="fa-italic"
-          pressed={editor.isActive("italic")}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-        />
-        <BubbleMenuButton
-          label="Strikethrough"
-          icon="fa-strikethrough"
-          pressed={editor.isActive("strike")}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-        />
-        <BubbleMenuButton
-          label="Highlight"
-          icon="fa-highlighter"
-          pressed={editor.isActive("highlight")}
-          onClick={() => editor.chain().focus().toggleHighlight().run()}
-        />
-        <BubbleMenuButton
-          label="Code block"
-          icon="fa-code"
-          pressed={editor.isActive("codeBlock")}
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-        />
-        {editor.isActive("table") && (
-          <>
-            <BubbleMenuButton
-              label="Add column left"
-              icon="fa-table-columns"
-              onClick={() => editor.chain().focus().addColumnBefore().run()}
-            />
-            <BubbleMenuButton
-              label="Add column right"
-              icon="fa-table-columns"
-              onClick={() => editor.chain().focus().addColumnAfter().run()}
-            />
-            <BubbleMenuButton
-              label="Delete column"
-              icon="fa-minus"
-              onClick={() => editor.chain().focus().deleteColumn().run()}
-            />
-            <BubbleMenuButton
-              label="Add row above"
-              icon="fa-table-rows"
-              onClick={() => editor.chain().focus().addRowBefore().run()}
-            />
-            <BubbleMenuButton
-              label="Add row below"
-              icon="fa-table-rows"
-              onClick={() => editor.chain().focus().addRowAfter().run()}
-            />
-            <BubbleMenuButton
-              label="Delete row"
-              icon="fa-minus"
-              onClick={() => editor.chain().focus().deleteRow().run()}
-            />
-            <BubbleMenuButton
-              label="Delete table"
-              icon="fa-trash"
-              onClick={() => editor.chain().focus().deleteTable().run()}
-            />
-            <BubbleMenuButton
-              label="Toggle header row"
-              icon="fa-heading"
-              onClick={() => editor.chain().focus().toggleHeaderRow().run()}
-            />
-          </>
-        )}
-        {enableBlankOption && (
+        {/* A named toolbar Alt+F10 reaches; it lays out as if it weren't here. */}
+        <div
+          ref={toolbarRef}
+          role="toolbar"
+          aria-label={`Formatting, ${ariaLabel}`}
+          className={styles.bubbleToolbar}
+          onKeyDown={returnToEditorOnEscape(editor)}
+        >
           <BubbleMenuButton
-            label="Add blank"
-            icon="fa-square-plus"
-            onClick={() => editor.chain().focus().insertContent("{blank}").run()}
+            label="Bold"
+            icon="fa-bold"
+            pressed={editor.isActive("bold")}
+            onClick={() => editor.chain().focus().toggleBold().run()}
           />
-        )}
+          <BubbleMenuButton
+            label="Italic"
+            icon="fa-italic"
+            pressed={editor.isActive("italic")}
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+          />
+          <BubbleMenuButton
+            label="Strikethrough"
+            icon="fa-strikethrough"
+            pressed={editor.isActive("strike")}
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+          />
+          <BubbleMenuButton
+            label="Highlight"
+            icon="fa-highlighter"
+            pressed={editor.isActive("highlight")}
+            onClick={() => editor.chain().focus().toggleHighlight().run()}
+          />
+          <BubbleMenuButton
+            label="Code block"
+            icon="fa-code"
+            pressed={editor.isActive("codeBlock")}
+            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          />
+          {editor.isActive("table") && (
+            <>
+              <BubbleMenuButton
+                label="Add column left"
+                icon="fa-table-columns"
+                onClick={() => editor.chain().focus().addColumnBefore().run()}
+              />
+              <BubbleMenuButton
+                label="Add column right"
+                icon="fa-table-columns"
+                onClick={() => editor.chain().focus().addColumnAfter().run()}
+              />
+              <BubbleMenuButton
+                label="Delete column"
+                icon="fa-minus"
+                onClick={() => editor.chain().focus().deleteColumn().run()}
+              />
+              <BubbleMenuButton
+                label="Add row above"
+                icon="fa-table-rows"
+                onClick={() => editor.chain().focus().addRowBefore().run()}
+              />
+              <BubbleMenuButton
+                label="Add row below"
+                icon="fa-table-rows"
+                onClick={() => editor.chain().focus().addRowAfter().run()}
+              />
+              <BubbleMenuButton
+                label="Delete row"
+                icon="fa-minus"
+                onClick={() => editor.chain().focus().deleteRow().run()}
+              />
+              <BubbleMenuButton
+                label="Delete table"
+                icon="fa-trash"
+                onClick={() => editor.chain().focus().deleteTable().run()}
+              />
+              <BubbleMenuButton
+                label="Toggle header row"
+                icon="fa-heading"
+                onClick={() => editor.chain().focus().toggleHeaderRow().run()}
+              />
+            </>
+          )}
+          {enableBlankOption && (
+            <BubbleMenuButton
+              label="Add blank"
+              icon="fa-square-plus"
+              onClick={() => editor.chain().focus().insertContent("{blank}").run()}
+            />
+          )}
+        </div>
       </BubbleMenu>
 
       <EditorContent editor={editor} className={styles.editor} />
+      <VisuallyHidden id={hintId}>
+        Type / for commands. With text selected, Alt+F10 moves to its formatting buttons.
+      </VisuallyHidden>
 
       <InsertFormPopover editor={editor} request={insertFormRequest} onClose={closeInsertForm} />
 

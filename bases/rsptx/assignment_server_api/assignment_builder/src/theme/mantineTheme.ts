@@ -1,4 +1,5 @@
 import { createTheme, CSSVariablesResolver, MantineColorsTuple } from "@mantine/core";
+import type { MouseEvent } from "react";
 
 const brand: MantineColorsTuple = [
   "#eef2ff",
@@ -36,7 +37,8 @@ const MONO_FONT_STACK = "var(--rs-font-mono)";
  * text color instead, which meets it on the white and slate-50 surfaces. The
  * text of gray "light" badges and buttons (gray-6 on a gray tint) takes a
  * darker slate for the same reason. Blue "light" badges and buttons (blue-6 on
- * a blue tint, 3.2:1) take the app's info text blue.
+ * a blue tint, 3.2:1) take the app's info text blue, and green ones (green-6 on
+ * a green tint, 2.2:1) the app's success text green.
  *
  * Mantine's red (red-6) is 3.3:1 against white, whether it is the text of a
  * subtle, light or outline red button, the fill behind white text on a filled
@@ -51,6 +53,7 @@ export const mantineCssVariablesResolver: CSSVariablesResolver = () => ({
     "--mantine-color-placeholder": "var(--rs-text-muted)",
     "--mantine-color-gray-light-color": "var(--rs-neutral-600)",
     "--mantine-color-blue-light-color": "var(--rs-info-text)",
+    "--mantine-color-green-light-color": "var(--rs-success-text)",
     "--mantine-color-red-filled": "var(--rs-danger)",
     "--mantine-color-red-filled-hover": "var(--rs-danger-text)",
     "--mantine-color-red-outline": "var(--rs-danger)",
@@ -59,6 +62,28 @@ export const mantineCssVariablesResolver: CSSVariablesResolver = () => ({
     "--mantine-color-error": "var(--rs-danger-text)"
   },
   dark: {}
+});
+
+/**
+ * Mantine skips a picker's clear button when tabbing and hides it from screen
+ * readers, so only a mouse could empty a field once a value was chosen. These
+ * props make the button reachable and named. A press from the keyboard leaves
+ * focus on the button, which goes away with the value, so focus goes back to
+ * the field; a click keeps focus where it was.
+ *
+ * Every Select, MultiSelect and TagsInput takes them through the theme with a
+ * general name. A field can name its button more precisely by passing them
+ * with its own name.
+ */
+export const pickerClearButtonProps = (name = "Clear selection") => ({
+  tabIndex: undefined,
+  "aria-hidden": undefined,
+  "aria-label": name,
+  onClick: (event: MouseEvent<HTMLButtonElement>) => {
+    if (document.activeElement === event.currentTarget) {
+      event.currentTarget.closest(".mantine-Input-wrapper")?.querySelector("input")?.focus();
+    }
+  }
 });
 
 export const mantineTheme = createTheme({
@@ -117,6 +142,17 @@ export const mantineTheme = createTheme({
         transitionProps: { duration: 150 }
       }
     },
+    // The app's own Select and MultiSelect, in components/ui/Pickers, also
+    // mark the field as a combobox; a theme default can't.
+    Select: {
+      defaultProps: { clearButtonProps: pickerClearButtonProps() }
+    },
+    MultiSelect: {
+      defaultProps: { clearButtonProps: pickerClearButtonProps() }
+    },
+    TagsInput: {
+      defaultProps: { clearButtonProps: pickerClearButtonProps() }
+    },
     Popover: {
       defaultProps: {
         shadow: "lg",
@@ -127,6 +163,13 @@ export const mantineTheme = createTheme({
       defaultProps: {
         shadow: "lg",
         transitionProps: { duration: 180 }
+      }
+    },
+    // The chosen segment was a white pill on a light grey track, 1.1:1; the
+    // outline in the brand color gives it 3:1 or more, as selected cards have.
+    SegmentedControl: {
+      styles: {
+        indicator: { boxShadow: "inset 0 0 0 1px var(--rs-brand-600), var(--sc-shadow, none)" }
       }
     },
     Notification: {

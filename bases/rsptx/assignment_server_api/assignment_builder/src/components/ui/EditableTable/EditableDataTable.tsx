@@ -4,6 +4,7 @@ import {
   DragEndEvent,
   KeyboardSensor,
   PointerSensor,
+  UniqueIdentifier,
   useSensor,
   useSensors
 } from "@dnd-kit/core";
@@ -18,11 +19,18 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { Checkbox, Table, VisuallyHidden } from "@mantine/core";
 import classNames from "classnames";
-import { ReactNode, RefCallback, useMemo } from "react";
+import { ReactNode, Ref, RefCallback, useMemo, useRef } from "react";
 
 import { DraggingExerciseColumns } from "@/types/components/editableTableCell";
 
 import { Icon } from "../Icon";
+import { ReorderMenu } from "../sortable/ReorderMenu";
+import {
+  REORDER_KEYBOARD_CODES,
+  reorderInstructions,
+  useReorderMenuMove,
+  useSortableAnnouncements
+} from "../sortable/sortableAccessibility";
 
 import styles from "./EditableDataTable.module.css";
 
@@ -54,13 +62,18 @@ interface EditableDataTableProps<T extends RowEntity> {
   flush?: boolean;
   children?: ReactNode;
   getRowLabel?: (row: T) => string;
+  /** The "Select all rows" checkbox, for moving focus to it. */
+  selectAllRef?: Ref<HTMLInputElement>;
 }
 
 interface EditableRowProps<T extends RowEntity> {
   row: T;
+  index: number;
+  rowCount: number;
   columns: EditableColumn<T>[];
   selected: boolean;
   onToggle: (row: T) => void;
+  onMove: (row: T, toIndex: number) => void;
   rowLabel: string;
 }
 
@@ -68,9 +81,12 @@ const SETTLE_DURATION_MS = 200;
 
 const EditableRow = <T extends RowEntity>({
   row,
+  index,
+  rowCount,
   columns,
   selected,
   onToggle,
+  onMove,
   rowLabel
 }: EditableRowProps<T>) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -113,15 +129,17 @@ const EditableRow = <T extends RowEntity>({
         </Table.Td>
       ))}
       <Table.Td className={styles.controlCell}>
-        <button
-          type="button"
+        <ReorderMenu
+          label={`Reorder ${rowLabel}`}
+          itemId={row.id}
+          index={index}
+          count={rowCount}
+          onMove={(toIndex) => onMove(row, toIndex)}
+          handleProps={{ ...attributes, ...listeners }}
           className={styles.dragHandle}
-          aria-label={`Reorder ${rowLabel}`}
-          {...attributes}
-          {...listeners}
         >
           <Icon name="bars" size={16} />
-        </button>
+        </ReorderMenu>
       </Table.Td>
     </Table.Tr>
   );
@@ -139,12 +157,21 @@ export const EditableDataTable = <T extends RowEntity>({
   scrollSentinelRef,
   flush = false,
   children,
-  getRowLabel
+  getRowLabel,
+  selectAllRef
 }: EditableDataTableProps<T>) => {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: REORDER_KEYBOARD_CODES
+    })
   );
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const setWrapRef = (element: HTMLDivElement | null) => {
+    wrapRef.current = element;
+    containerRef?.(element);
+  };
 
   const selectedIds = useMemo(() => new Set(selection.map((row) => row.id)), [selection]);
   const allSelected = data.length > 0 && data.every((row) => selectedIds.has(row.id));
@@ -180,11 +207,25 @@ export const EditableDataTable = <T extends RowEntity>({
   const rowIds = useMemo(() => data.map((row) => row.id), [data]);
   const columnCount = columns.length + 2;
 
+  const rowLabelOf = (row: T) => getRowLabel?.(row) ?? `row ${row.id}`;
+
+  const labelOf = (id: UniqueIdentifier) => {
+    const row = data.find((item) => item.id === id);
+
+    return row ? rowLabelOf(row) : `row ${id}`;
+  };
+  const announcements = useSortableAnnouncements(rowIds, labelOf);
+  const moveWithMenu = useReorderMenuMove(rowIds, labelOf, wrapRef);
+  const moveRow = (row: T, toIndex: number) =>
+    moveWithMenu(row.id, toIndex, (fromIndex) =>
+      onReorder(arrayMove(data, fromIndex, toIndex).map((item) => item.id))
+    );
+
   return (
     <div
       className={classNames(styles.wrap, { [styles.wrapFlush]: flush })}
       data-flush={flush || undefined}
-      ref={containerRef}
+      ref={setWrapRef}
     >
       {scrollSentinelRef && (
         <div ref={scrollSentinelRef} className={styles.scrollSentinel} data-scroll-sentinel="" />
@@ -194,6 +235,7 @@ export const EditableDataTable = <T extends RowEntity>({
         collisionDetection={closestCenter}
         modifiers={[restrictToVerticalAxis]}
         onDragEnd={handleDragEnd}
+        accessibility={{ announcements, screenReaderInstructions: reorderInstructions("row") }}
       >
         <Table stickyHeader verticalSpacing="xs">
           {ariaLabel && (
@@ -205,6 +247,7 @@ export const EditableDataTable = <T extends RowEntity>({
             <Table.Tr>
               <Table.Th className={styles.controlCell}>
                 <Checkbox
+                  ref={selectAllRef}
                   size="sm"
                   checked={allSelected}
                   indeterminate={someSelected && !allSelected}
@@ -238,14 +281,17 @@ export const EditableDataTable = <T extends RowEntity>({
               </Table.Tr>
             ) : (
               <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
-                {data.map((row) => (
+                {data.map((row, index) => (
                   <EditableRow
                     key={row.id}
                     row={row}
+                    index={index}
+                    rowCount={data.length}
                     columns={columns}
                     selected={selectedIds.has(row.id)}
                     onToggle={toggleRow}
-                    rowLabel={getRowLabel?.(row) ?? `row ${row.id}`}
+                    onMove={moveRow}
+                    rowLabel={rowLabelOf(row)}
                   />
                 ))}
               </SortableContext>

@@ -91,9 +91,10 @@ export default class ParsonsLine {
             }
         } else {
             view = document.createElement("code");
-            if (problem.options.prettifyLanguage) {
-                view.classList.add(
-                    ...problem.options.prettifyLanguage.split(" "),
+            if (problem.options.codeLanguage) {
+                view.setAttribute(
+                    "data-syntax-highlight-language",
+                    problem.options.codeLanguage,
                 );
             }
         }

@@ -2,9 +2,9 @@ import {
   withEditAllReadings,
   WithEditAllReadingsProps
 } from "@components/routes/AssignmentBuilder/components/reading/components/EditAllReadings/withEditAllReadings";
-import { Select } from "@mantine/core";
 import { useEffect } from "react";
 
+import { Select } from "@/components/ui/Pickers";
 import { useTableDropdownOptions } from "@/hooks/useTableDropdownOptions";
 import {
   DraggingExerciseDropdownColumns,

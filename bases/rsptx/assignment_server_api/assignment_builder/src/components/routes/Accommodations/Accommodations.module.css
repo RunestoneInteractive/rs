@@ -1,15 +1,18 @@
 .page {
   display: grid;
   gap: 1.5rem;
+  padding: var(--rs-space-5) var(--rs-space-6) var(--rs-space-8);
 }
 
 .heading {
   margin: 0;
 }
 
+/* Body text rather than muted text: the page's tinted background leaves
+   muted text at about 4.2:1, short of 4.5:1. */
 .intro {
   margin: 0.35rem 0 0;
-  color: var(--mantine-color-dimmed);
+  color: var(--rs-text);
 }
 
 .formGrid {
@@ -41,6 +44,10 @@
 }
 
 @media (max-width: 52rem) {
+  .page {
+    padding-inline: var(--rs-space-4);
+  }
+
   .formGrid,
   .numberFields {
     grid-template-columns: 1fr;

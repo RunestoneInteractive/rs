@@ -1,14 +1,10 @@
 import { PARSONS_TOUR_STEPS } from "./parsonsTourConfig";
 
 describe("PARSONS_TOUR_STEPS copy", () => {
-  it("keeps the remove-block step aligned with the button aria-label", () => {
-    const removeStep = PARSONS_TOUR_STEPS.find((step) =>
-      step.element.includes('[aria-label="Remove block"]')
-    );
+  it("anchors the remove-block step to the first block's remove button", () => {
+    const removeStep = PARSONS_TOUR_STEPS.find((step) => step.title === "Remove block");
 
-    expect(removeStep).toBeDefined();
-    expect(removeStep?.title).toBe("Remove block");
-    expect(removeStep?.title).not.toMatch(/delete/i);
+    expect(removeStep?.element).toBe('[data-tour="remove-block"]');
   });
 
   it("describes enhanced mode by its concrete capabilities", () => {

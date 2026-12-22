@@ -35,6 +35,7 @@ export const withCellRangeSelector = <P extends EditableCellFactoryProps>(
       <div className={styles.cell} onMouseEnter={showDragIcon} onMouseLeave={hideDragIcon}>
         <WrappedComponent
           {...(props as P)}
+          fieldName={fieldName}
           handleChange={handleChange}
           hideDragIcon={hideDragIcon}
           itemId={itemId}

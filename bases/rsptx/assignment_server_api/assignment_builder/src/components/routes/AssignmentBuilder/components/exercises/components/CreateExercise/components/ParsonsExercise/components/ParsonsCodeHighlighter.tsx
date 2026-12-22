@@ -3,7 +3,7 @@ import classNames from "classnames";
 import { editor } from "monaco-editor";
 import { FC, useRef, useEffect } from "react";
 
-import { MONACO_FONT_FAMILY } from "../../../shared/CodeHighlighter";
+import { MONACO_FONT_FAMILY, codeEditorLabel } from "../../../shared/CodeHighlighter";
 
 import "../ParsonsStyles.css";
 
@@ -134,7 +134,7 @@ export const ParsonsCodeHighlighter: FC<ParsonsCodeHighlighterProps> = ({
           readOnly,
           tabSize: 4,
           automaticLayout: true,
-          ariaLabel,
+          ariaLabel: readOnly ? ariaLabel : codeEditorLabel(ariaLabel),
           lineNumbers: "off",
           folding: false,
           glyphMargin: false,
