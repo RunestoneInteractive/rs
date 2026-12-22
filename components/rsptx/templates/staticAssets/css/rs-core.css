@@ -87,6 +87,7 @@
     /* Focus ring, drawn with outline-offset so it always sits on the page
        background and keeps this ratio whatever it wraps. */
     --rs-color-focus-ring: #0a4a8f;   /* 8.79 on #fff, 8.34 on #f8f9fa */
+    --rs-color-skip-link: #bf1722;    /* 6.25 under #fff; PreTeXt's color */
 }
 
 /* ---------- Reboot (minimal subset of Bootstrap's) ---------- */
@@ -239,6 +240,37 @@ button, [type="button"], [type="reset"], [type="submit"] {
         outline: 3px solid var(--rs-color-focus-ring);
         outline-offset: 2px;
     }
+}
+
+/* ---------- Skip link (WCAG 2.4.1) ----------
+   Looks like PreTeXt's `body.pretext > a.assistive`, so book pages and
+   application pages match.  Off the top of the page until it has focus. */
+.skip-link {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1031; /* over .sticky-top and the peer pages' fixed navbar */
+    padding: 6px;
+    color: var(--rs-color-white);
+    background-color: var(--rs-color-skip-link);
+    border-right: 1px solid var(--rs-color-white);
+    border-bottom: 1px solid var(--rs-color-white);
+    border-bottom-right-radius: 8px;
+    transform: translateY(-100%);
+}
+
+.skip-link:hover {
+    color: var(--rs-color-white);
+}
+
+.skip-link:focus {
+    transform: none;
+    transition: transform 0.1s ease-in;
+}
+
+/* Keeps the top of the content clear of the sticky navbar. */
+#main-content {
+    scroll-margin-top: 4rem;
 }
 
 /* ---------- Layout: containers and grid ---------- */

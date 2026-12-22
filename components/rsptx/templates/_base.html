@@ -33,11 +33,16 @@
     </head>
 
     <body>
+        {# Matches the skip link PreTeXt puts on book pages.  It must stay the
+           first thing in the body that takes focus, outside the navbar block
+           so that pages with their own navbar have it too. #}
+        <a class="skip-link" href="#main-content">Skip to main content</a>
+
         {% block navbar %}
         {% include "_navbar.html" %}
         {% endblock %}
 
-        <main>
+        <main id="main-content">
             <div class="container-fluid">
                 <!-- child template -->
                 {% block content %}
