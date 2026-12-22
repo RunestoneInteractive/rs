@@ -96,6 +96,11 @@ export interface DataGridProps<T> {
   filterResultsLabel?: string;
   showFilterResultsStatus?: boolean;
   filterResultsTotal?: number;
+  /**
+   * True while the caller has a filter of its own applied to `data`. The grid
+   * can't see that filter, and announces the results only when one is applied.
+   */
+  isDataFiltered?: boolean;
   tableFrameClassName?: string;
   ariaLabel?: string;
   minWidth?: number;
@@ -203,6 +208,7 @@ export function DataGrid<T>({
   showFilterResultsStatus = true,
   filterResultsLabel = "results",
   filterResultsTotal = data.length,
+  isDataFiltered = false,
   tableFrameClassName,
   ariaLabel,
   minWidth = 0,
@@ -266,7 +272,8 @@ export function DataGrid<T>({
   const filterResultsStatus = `${filteredRowCount} of ${filterResultsTotal} ${filterResultsLabel} shown.`;
   // Empty until a filter is applied, so loading the data announces nothing.
   const isFiltered = Boolean(
-    (enableGlobalFilter && globalFilter.trim()) ||
+    isDataFiltered ||
+      (enableGlobalFilter && globalFilter.trim()) ||
       columnFilters.some(({ value }) => value !== undefined && value !== "")
   );
   const announcedFilterResults = useSearchAnnouncement(

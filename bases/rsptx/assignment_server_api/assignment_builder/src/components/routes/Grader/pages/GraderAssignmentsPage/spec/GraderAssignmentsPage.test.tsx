@@ -112,6 +112,34 @@ describe("GraderAssignmentsPage table pagination", () => {
     expect(status).toHaveTextContent("1 of 30 assignments shown.");
   });
 
+  it("announces the number of assignments when only the due date filter is set", () => {
+    const assignments = makeAssignments(3);
+
+    assignments[2].duedate = "2026-09-01T10:00:00";
+    mockUseGetScopedGraderAssignmentsQuery.mockReturnValue({
+      data: { role: "instructor", assignments },
+      isLoading: false
+    });
+    holdSearchAnnouncements();
+    renderWithMantine(<GraderAssignmentsPage />);
+
+    const status = screen.getByRole("status");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter by Due date" }), {
+      target: { value: "Aug 1, 2026" }
+    });
+    settleSearchAnnouncement();
+
+    expect(screen.queryByText("Assignment 01")).not.toBeInTheDocument();
+    expect(status).toHaveTextContent("1 of 3 assignments shown.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear due date filter" }));
+    settleSearchAnnouncement();
+
+    expect(screen.getByText("Assignment 01")).toBeInTheDocument();
+    expect(status).toBeEmptyDOMElement();
+  });
+
   it("does not duplicate visible descriptions in title attributes", () => {
     const assignments = makeAssignments(1);
 
