@@ -25,6 +25,7 @@ import { StudentMultiSelect } from "@/components/routes/Grader/components/Studen
 import { Select } from "@/components/ui/Pickers";
 import { inactiveButtonProps } from "@/components/ui/inactiveButtonProps";
 import { notify } from "@/components/ui/notify";
+import { useRouteHeadingFocus } from "@/hooks/useRouteHeadingFocus";
 import { pickerClearButtonProps } from "@/theme/mantineTheme";
 
 import styles from "./Accommodations.module.css";
@@ -40,6 +41,7 @@ const appliesTo = (accommodation: Accommodation) =>
   accommodation.assignment_id == null ? "every assignment" : accommodation.assignment_id;
 
 export const Accommodations = () => {
+  const headingRef = useRouteHeadingFocus(window.location.pathname);
   const [selectedSids, setSelectedSids] = useState<string[]>([]);
   const [studentError, setStudentError] = useState<string | null>(null);
   const [assignmentId, setAssignmentId] = useState<string | null>(null);
@@ -163,7 +165,13 @@ export const Accommodations = () => {
   return (
     <section className={styles.page} aria-labelledby="accommodations-heading">
       <header>
-        <Title id="accommodations-heading" order={1} className={styles.heading}>
+        <Title
+          id="accommodations-heading"
+          order={1}
+          ref={headingRef}
+          className={styles.heading}
+          tabIndex={-1}
+        >
           {PAGE_TITLE}
         </Title>
         <Text className={styles.intro}>
