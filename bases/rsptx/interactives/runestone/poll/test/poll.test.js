@@ -159,3 +159,54 @@ describe("poll announcements", () => {
         );
     });
 });
+
+describe("poll results after a vote", () => {
+    const checked = () =>
+        document.querySelector("input[type=radio]:checked").value;
+
+    it("asks for the results only once the vote is saved", async () => {
+        let save;
+        RunestoneBase.prototype.logBookEvent.mockReturnValue(
+            new Promise((resolve) => (save = resolve)),
+        );
+        makePoll();
+        await vi.advanceTimersByTimeAsync(100);
+        const fetchResults = answerWith(pollResults({ my_vote: 1 }));
+        vi.stubGlobal("fetch", fetchResults);
+
+        choose(1);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(fetchResults).not.toHaveBeenCalled();
+
+        save({});
+        await vi.advanceTimersByTimeAsync(100);
+        expect(fetchResults).toHaveBeenCalledTimes(1);
+        expect(document.querySelector(".poll-results").textContent).toContain(
+            "4 responses",
+        );
+    });
+
+    it("ignores the results of an earlier vote", async () => {
+        makePoll();
+        await vi.advanceTimersByTimeAsync(100);
+        vi.stubGlobal("fetch", answerWith(pollResults({ my_vote: 0 }), 300));
+        choose(0);
+        await vi.advanceTimersByTimeAsync(100);
+        vi.stubGlobal(
+            "fetch",
+            answerWith(pollResults({ my_vote: 1, total: 5 }), 1000),
+        );
+        choose(1);
+
+        // The first vote's results have arrived by now, the second's have not.
+        await vi.advanceTimersByTimeAsync(800);
+        expect(checked()).toBe("1");
+        expect(status().textContent).toBe(
+            "Only your last response is recorded",
+        );
+
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(checked()).toBe("1");
+        expect(status().textContent).toMatch(/^Results: 5 responses\./);
+    });
+});

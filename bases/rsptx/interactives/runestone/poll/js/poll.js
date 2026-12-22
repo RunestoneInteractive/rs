@@ -158,8 +158,9 @@ export default class Poll extends RunestoneBase {
             act = poll_val;
         }
         var eventInfo = { event: "poll", act: act, div_id: this.divid };
+        this.latestVote = eventInfo;
         // log the response to the database
-        this.logBookEvent(eventInfo); // in runestonebase.js
+        const voteSaved = this.logBookEvent(eventInfo); // in runestonebase.js
         // log the fact that the user has answered the poll to local storage
         let onlineResponse = "Thanks, your response has been recorded";
         let offlineResponse = "Thanks, your answers are not recorded";
@@ -189,11 +190,16 @@ export default class Poll extends RunestoneBase {
             data.div_id = this.divid;
             data.course = eBookConfig.course;
             try {
+                // Results requested before the vote is saved leave it out, and
+                // showing them would select the previous vote again.
+                await voteSaved;
                 const params = new URLSearchParams(data);
                 const resp = await fetch(
                     `${eBookConfig.new_server_prefix}/assessment/getpollresults?${params.toString()}`,
                 );
                 const json = await resp.json();
+                // A newer vote shows its own results.
+                if (this.latestVote !== eventInfo) return;
                 this.showPollResults(json);
                 // Results that arrive late follow a message already spoken.
                 this.announce(
