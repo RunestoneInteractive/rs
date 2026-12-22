@@ -1,5 +1,6 @@
 import { notifications, NotificationData } from "@mantine/notifications";
 
+import { announceNotification } from "./AccessibleNotifications";
 import { Icon } from "./Icon";
 
 type NotifyInput = string | (Omit<NotificationData, "color"> & { color?: string });
@@ -11,16 +12,21 @@ const toData = (input: NotifyInput, defaults: Partial<NotificationData>): Notifi
   return { ...defaults, ...input };
 };
 
-const POLITE = { role: "status" } as const;
+const POLITE_VISUAL_NOTIFICATION = { role: "group" } as const;
+
+const showPolite = (input: NotifyInput, defaults: Partial<NotificationData>): string => {
+  const data = toData(input, { ...defaults, ...POLITE_VISUAL_NOTIFICATION });
+  const id = notifications.show(data) as string;
+
+  announceNotification(data.message);
+  return id;
+};
 
 export const notify = {
-  show: (input: NotifyInput): string =>
-    notifications.show(toData(input, { color: "brand", ...POLITE })) as string,
+  show: (input: NotifyInput): string => showPolite(input, { color: "brand" }),
 
   success: (input: NotifyInput): string =>
-    notifications.show(
-      toData(input, { color: "teal", icon: <Icon name="check" size={16} />, ...POLITE })
-    ) as string,
+    showPolite(input, { color: "teal", icon: <Icon name="check" size={16} /> }),
 
   error: (input: NotifyInput): string =>
     notifications.show(
@@ -32,12 +38,13 @@ export const notify = {
     ) as string,
 
   info: (input: NotifyInput): string =>
-    notifications.show(
-      toData(input, { color: "blue", icon: <Icon name="info-circle" size={16} />, ...POLITE })
-    ) as string,
+    showPolite(input, { color: "blue", icon: <Icon name="info-circle" size={16} /> }),
 
   update: (id: string, input: NotifyInput): void => {
-    notifications.update({ id, ...toData(input, { color: "brand" }) });
+    const data = toData(input, { color: "brand" });
+
+    notifications.update({ id, ...data });
+    announceNotification(data.message);
   },
 
   hide: (id: string): void => {

@@ -20,6 +20,22 @@ const TestPage = () => {
   );
 };
 
+const AsyncTestPage = ({ ready }: { ready: boolean }) => {
+  const location = useLocation();
+  const headingRef = useRouteHeadingFocus(location.pathname, true, ready);
+
+  return (
+    <>
+      {ready && (
+        <h1 ref={headingRef} tabIndex={-1}>
+          Async page
+        </h1>
+      )}
+      <button type="button">Keep focus</button>
+    </>
+  );
+};
+
 describe("useRouteHeadingFocus", () => {
   it("focuses the heading on initial render and after navigation", async () => {
     const user = userEvent.setup();
@@ -49,6 +65,38 @@ describe("useRouteHeadingFocus", () => {
     const button = screen.getByRole("button", { name: "Unrelated action" });
 
     await user.click(button);
+
+    expect(button).toHaveFocus();
+  });
+
+  it("focuses when a route first becomes ready but not after a refetch", () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={["/async"]}>
+        <AsyncTestPage ready={false} />
+      </MemoryRouter>
+    );
+
+    rerender(
+      <MemoryRouter initialEntries={["/async"]}>
+        <AsyncTestPage ready />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("heading", { name: "Async page" })).toHaveFocus();
+
+    const button = screen.getByRole("button", { name: "Keep focus" });
+
+    button.focus();
+    rerender(
+      <MemoryRouter initialEntries={["/async"]}>
+        <AsyncTestPage ready={false} />
+      </MemoryRouter>
+    );
+    rerender(
+      <MemoryRouter initialEntries={["/async"]}>
+        <AsyncTestPage ready />
+      </MemoryRouter>
+    );
 
     expect(button).toHaveFocus();
   });

@@ -72,9 +72,7 @@ export const AssignmentEdit = ({
   setValue
 }: AssignmentEditProps) => {
   const { isExercisesError, isExercisesLoading } = useExercisesSelector();
-  const headingRef = useRouteHeadingFocus(
-    `${window.location.pathname}:${isExercisesLoading ? "loading" : "ready"}`
-  );
+  const headingRef = useRouteHeadingFocus(window.location.pathname, true, !isExercisesLoading);
   // The study setting is meaningless outside a course set up to run one, so it should not confuse instructors
   const { data: { asyncConditionsEnabled = false } = {} } = useHasApiKeyQuery();
 

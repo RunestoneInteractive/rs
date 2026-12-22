@@ -17,21 +17,29 @@ describe("notify", () => {
     vi.clearAllMocks();
   });
 
-  it("show wraps a plain string into a polite brand notification", () => {
+  it("show wraps a plain string into a brand notification", () => {
     const id = notify.show("Saved draft");
 
     expect(id).toBe("toast-id");
     expect(notifications.show).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "Saved draft", color: "brand", role: "status" })
+      expect.objectContaining({
+        message: "Saved draft",
+        color: "brand",
+        role: "group"
+      })
     );
   });
 
-  it("success uses teal, a status icon, and a polite live region", () => {
+  it("success uses teal and a status icon", () => {
     notify.success("Assignment created");
 
     const data = vi.mocked(notifications.show).mock.calls[0][0];
 
-    expect(data).toMatchObject({ message: "Assignment created", color: "teal", role: "status" });
+    expect(data).toMatchObject({
+      message: "Assignment created",
+      color: "teal",
+      role: "group"
+    });
     expect(data.icon).toBeTruthy();
     expect(data.autoClose).toBeUndefined();
   });
@@ -63,7 +71,7 @@ describe("notify", () => {
 
     const data = vi.mocked(notifications.show).mock.calls[0][0];
 
-    expect(data).toMatchObject({ color: "blue", role: "status" });
+    expect(data).toMatchObject({ color: "blue", role: "group" });
     expect(data.icon).toBeTruthy();
   });
 

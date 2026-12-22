@@ -31,7 +31,7 @@ import {
   RowSelectionState,
   SortingState
 } from "@tanstack/react-table";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { useSmartExerciseSearch } from "@/hooks/useSmartExerciseSearch";
@@ -65,6 +65,7 @@ export const SmartSearchExercises = ({
   const [copyModalVisible, setCopyModalVisible] = useState(false);
   const [selectedExerciseForCopy, setSelectedExerciseForCopy] = useState<Exercise | null>(null);
   const { sentinelRef, scrolled } = useScrollShadow();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const {
     exercises,
@@ -98,6 +99,7 @@ export const SmartSearchExercises = ({
         isReading: false
       },
       () => {
+        searchInputRef.current?.focus();
         setSelectedExercises([]);
         refetch();
       }
@@ -375,6 +377,7 @@ export const SmartSearchExercises = ({
         }
       >
         <TagsInput
+          ref={searchInputRef}
           className={styles.search}
           aria-label="Search exercises"
           value={globalTerms}

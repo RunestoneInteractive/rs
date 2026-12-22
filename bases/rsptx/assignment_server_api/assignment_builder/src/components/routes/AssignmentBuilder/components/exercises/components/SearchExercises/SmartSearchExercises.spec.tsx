@@ -136,15 +136,21 @@ describe("SmartSearchExercises", () => {
     });
   });
 
-  it("shows the add action and adds the selected exercises to the assignment", async () => {
+  it("adds selected exercises and moves focus before clearing the disappearing action", async () => {
     selectedHolder.value = [{ id: 1 } as Exercise];
+    updateAssignmentExercisesMock.mockImplementation(async (_payload, onSuccess) => {
+      await onSuccess();
+    });
     renderWithMantine(<SmartSearchExercises />);
 
-    await userEvent.click(screen.getByRole("button", { name: /Add 1 selected/ }));
+    const addButton = screen.getByRole("button", { name: /Add 1 selected/ });
+
+    await userEvent.click(addButton);
     expect(updateAssignmentExercisesMock).toHaveBeenCalledWith(
       { idsToAdd: [1], isReading: false },
       expect.any(Function)
     );
+    expect(screen.getByRole("textbox", { name: "Search exercises" })).toHaveFocus();
   });
 
   it("toggles the base-course filter via the switch", async () => {
