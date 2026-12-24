@@ -1166,8 +1166,13 @@ var ExecutionVisualizer = /** @class */ (function () {
             // super hack by Philip that reverses the direction of the stack so
             // that it grows DOWN and renders the same way as the Python and JS
             // visualizer stacks
-            if (e.stack_to_render !== undefined) {
-                e.stack_to_render.reverse();
+            // The backend numbers frames outward from the current one, so
+            // descending frame_ids mean the stack already grows down (the trace
+            // came that way, or was reversed by an earlier render).
+            var stack = e.stack_to_render;
+            if (stack !== undefined && stack.length > 1 &&
+                !(stack[0].frame_id > stack[stack.length - 1].frame_id)) {
+                stack.reverse();
             }
             prevLine = e.line;
         });
