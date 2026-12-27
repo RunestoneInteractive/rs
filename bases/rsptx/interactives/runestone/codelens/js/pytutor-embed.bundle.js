@@ -1163,17 +1163,9 @@ var ExecutionVisualizer = /** @class */ (function () {
             if (e.event === 'exception' && !e.line) {
                 e.line = prevLine;
             }
-            // super hack by Philip that reverses the direction of the stack so
-            // that it grows DOWN and renders the same way as the Python and JS
-            // visualizer stacks
-            // The backend numbers frames outward from the current one, so
-            // descending frame_ids mean the stack already grows down (the trace
-            // came that way, or was reversed by an earlier render).
-            var stack = e.stack_to_render;
-            if (stack !== undefined && stack.length > 1 &&
-                !(stack[0].frame_id > stack[stack.length - 1].frame_id)) {
-                stack.reverse();
-            }
+            // The trace server lists the current frame last, like the Python
+            // and JS backends, so stack_to_render must not be reversed here:
+            // the stack grows DOWN and current_frame questions read its last frame.
             prevLine = e.line;
         });
         this.add_pytutor_hook("renderPrimitiveObject", function (args) {
