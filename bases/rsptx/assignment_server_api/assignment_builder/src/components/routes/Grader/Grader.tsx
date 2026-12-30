@@ -24,7 +24,7 @@ import { useGraderTour } from "./hooks/useGraderTour";
 import { usePlatform } from "./hooks/usePlatform";
 import { useTourFocusReturn } from "./hooks/useTourFocusReturn";
 import { GraderPrivacyProvider, useGraderPrivacy } from "./privacy/GraderPrivacyContext";
-import { getQuestionProgress } from "./state/graderSelectors";
+import { getQuestionProgress, questionDisplayName } from "./state/graderSelectors";
 import { GraderTourProvider, useGraderTourContext } from "./tour/GraderTourContext";
 import { DEMO_ASSIGNMENTS, getDemoAnswersFor, getDemoQuestionsFor } from "./tour/graderDemoData";
 
@@ -91,7 +91,7 @@ const GraderShell: React.FC = () => {
   const pageHeading = isGradebook
     ? "Gradebook"
     : questionId
-      ? questionMeta?.name || `Question #${questionId}`
+      ? (questionMeta && questionDisplayName(questionMeta)) || `Question #${questionId}`
       : assignment?.name || "Assignments";
 
   // The server's page title is shared by every screen of this app, so each

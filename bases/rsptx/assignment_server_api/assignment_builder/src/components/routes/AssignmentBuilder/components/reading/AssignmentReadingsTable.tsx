@@ -168,7 +168,7 @@ export const AssignmentReadingsTable = ({
             value={row.points}
             questionType={row.question_type}
             isDragging={startItemId !== null}
-            rowLabel={row.name || row.title}
+            rowLabel={row.sub_chapter_name || row.title || row.name}
           />
         )
       }
@@ -194,7 +194,7 @@ export const AssignmentReadingsTable = ({
           )
         }
         ariaLabel="Assignment readings"
-        getRowLabel={(row) => row.name || row.title || `row ${row.id}`}
+        getRowLabel={(row) => row.sub_chapter_name || row.title || row.name || `row ${row.id}`}
         containerRef={setContainerEl}
         scrollSentinelRef={scrollSentinelRef}
         selectAllRef={selectAllRef}

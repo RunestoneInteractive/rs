@@ -72,6 +72,17 @@ def page_db():
     )
     meta.create_all(engine)
     sess = sessionmaker(bind=engine)()
+    # What a renamed page's reading grades are found through.
+    for ddl in [
+        "create table courses (id integer primary key, course_name text, "
+        "base_course text)",
+        "create table question_grades (id integer primary key, sid text, "
+        "course_name text, div_id text, score float, "
+        "unique (div_id, course_name, sid))",
+        "insert into courses (course_name, base_course) values "
+        "('book_s26', 'book'), ('other_s26', 'other')",
+    ]:
+        sess.execute(text(ddl))
     yield sess, {"questions": questions, "author": "a", "owner": "o"}
     sess.close()
 
@@ -90,90 +101,136 @@ def _pages(sess, db_context):
     return sess.execute(q.select().order_by(q.c.id)).fetchall()
 
 
-def test_add_page_question_full_title(page_db):
+def _add_row(sess, db_context, name, subchapter="ch1_sub1", **extra):
+    q = db_context["questions"]
+    values = dict(
+        base_course="book",
+        name=name,
+        question_type="page",
+        chapter="ch1",
+        subchapter=subchapter,
+    )
+    return sess.execute(q.insert().values(**{**values, **extra})).inserted_primary_key[
+        0
+    ]
+
+
+def _grades(sess):
+    return {
+        (r.sid, r.course_name): (r.div_id, r.score)
+        for r in sess.execute(text("select * from question_grades"))
+    }
+
+
+def test_add_page_question_named_by_id(page_db):
     sess, db_context = page_db
     chapter, sub = _chapter_xml("The <code>Node</code> Class")
     core._add_page_question(sess, db_context, chapter, sub, "book")
     rows = _pages(sess, db_context)
     assert [(r.name, r.chapter, r.subchapter) for r in rows] == [
-        ("Linked Lists/The Node Class", "ch1", "ch1_sub1")
+        ("book/ch1_sub1", "ch1", "ch1_sub1")
     ]
 
 
-def test_add_page_question_renames_truncated_row(page_db):
-    """A row named by an older, truncating build is renamed, not orphaned."""
+def test_add_page_question_same_titles_in_two_books(page_db):
     sess, db_context = page_db
-    q = db_context["questions"]
+    chapter, sub = _chapter_xml("Objectives")
+    core._add_page_question(sess, db_context, chapter, sub, "book")
+    core._add_page_question(sess, db_context, chapter, sub, "other")
+    names = [r.name for r in _pages(sess, db_context)]
+    assert names == ["book/ch1_sub1", "other/ch1_sub1"]
+
+
+def test_add_page_question_renames_old_row_with_its_grades(page_db):
+    """A page named by title is renamed, and its grades follow it -- but only
+    in this book's courses."""
+    sess, db_context = page_db
+    old_id = _add_row(sess, db_context, "Linked Lists/Intro")
     sess.execute(
-        q.insert().values(
-            base_course="book",
-            name="Linked /The ",
-            question_type="page",
-            chapter="ch1",
-            subchapter="ch1_sub1",
+        text(
+            "insert into question_grades (sid, course_name, div_id, score) values "
+            "('alice', 'book_s26', 'Linked Lists/Intro', 1), "
+            "('carol', 'other_s26', 'Linked Lists/Intro', 3)"
         )
     )
-    old_id = _pages(sess, db_context)[0].id
-    chapter, sub = _chapter_xml("The <code>Node</code> Class")
+    chapter, sub = _chapter_xml("Intro")
     core._add_page_question(sess, db_context, chapter, sub, "book")
     rows = _pages(sess, db_context)
-    assert [(r.id, r.name) for r in rows] == [(old_id, "Linked Lists/The Node Class")]
+    assert [(r.id, r.name) for r in rows] == [(old_id, "book/ch1_sub1")]
+    assert _grades(sess) == {
+        ("alice", "book_s26"): ("book/ch1_sub1", 1),
+        ("carol", "other_s26"): ("Linked Lists/Intro", 3),
+    }
 
 
-def test_add_page_question_distinct_subchapters_dont_collide(page_db):
+def test_add_page_question_retitled_page_keeps_row_and_grades(page_db):
     sess, db_context = page_db
-    for label, title in [
-        ("ch1_node", "The <code>Node</code> Class"),
-        ("ch1_list", "The <code>Unordered Linked List</code> Class"),
-    ]:
-        chapter, sub = _chapter_xml(title, label)
-        core._add_page_question(sess, db_context, chapter, sub, "book")
-    rows = _pages(sess, db_context)
-    assert [(r.name, r.subchapter) for r in rows] == [
-        ("Linked Lists/The Node Class", "ch1_node"),
-        ("Linked Lists/The Unordered Linked List Class", "ch1_list"),
-    ]
-
-
-def test_add_page_question_relabelled_page_matches_by_name(page_db):
-    """A page whose labels changed but title didn't keeps its row."""
-    sess, db_context = page_db
-    chapter, sub = _chapter_xml("Intro", "old_label")
+    chapter, sub = _chapter_xml("Intro")
     core._add_page_question(sess, db_context, chapter, sub, "book")
+    before = _pages(sess, db_context)[0]
+    sess.execute(
+        text(
+            "insert into question_grades (sid, course_name, div_id, score) "
+            "values ('alice', 'book_s26', 'book/ch1_sub1', 1)"
+        )
+    )
+    chapter, sub = _chapter_xml("A Better Title")
+    core._add_page_question(sess, db_context, chapter, sub, "book")
+    rows = _pages(sess, db_context)
+    assert [(r.id, r.name) for r in rows] == [(before.id, "book/ch1_sub1")]
+    assert _grades(sess) == {("alice", "book_s26"): ("book/ch1_sub1", 1)}
+
+
+def test_add_page_question_relabelled_page_matches_by_title(page_db):
+    """A page named by title whose id has since changed keeps its row."""
+    sess, db_context = page_db
+    old_id = _add_row(sess, db_context, "Linked Lists/Intro", "old_label")
     chapter, sub = _chapter_xml("Intro", "new_label")
     core._add_page_question(sess, db_context, chapter, sub, "book")
     rows = _pages(sess, db_context)
-    assert [(r.name, r.subchapter) for r in rows] == [
-        ("Linked Lists/Intro", "new_label")
+    assert [(r.id, r.name, r.subchapter) for r in rows] == [
+        (old_id, "book/new_label", "new_label")
     ]
+
+
+def test_add_page_question_same_title_twice_in_one_chapter(page_db):
+    """The one old row belongs to the section it is labelled with, not to
+    whichever section with that title is processed first."""
+    sess, db_context = page_db
+    old_id = _add_row(sess, db_context, "Lists/Exercises", "ex_b")
+    chapter = ET.fromstring(
+        "<chapter><id>ch1</id><title>Lists</title>"
+        "<subchapter><id>ex_a</id><title>Exercises</title></subchapter>"
+        "<subchapter><id>ex_b</id><title>Exercises</title></subchapter>"
+        "</chapter>"
+    )
+    for sub in chapter.findall("./subchapter"):
+        core._add_page_question(sess, db_context, chapter, sub, "book")
+    rows = {r.name: r.id for r in _pages(sess, db_context)}
+    assert set(rows) == {"book/ex_a", "book/ex_b"}
+    assert rows["book/ex_b"] == old_id
 
 
 def test_add_page_question_duplicate_label_rows(page_db):
     """Older builds left two page rows for one label after a title change.
-
-    The row already carrying the current name must be the one updated;
-    renaming the stale row to that name would violate the unique
-    (name, base_course) constraint.
-    """
+    The one with the current title is the one that becomes the page."""
     sess, db_context = page_db
-    q = db_context["questions"]
-    for name in ["Linked Lists/Unit 2b Projects", "Linked Lists/Unit 2B Projects"]:
-        sess.execute(
-            q.insert().values(
-                base_course="book",
-                name=name,
-                question_type="page",
-                chapter="ch1",
-                subchapter="ch1_sub1",
-            )
-        )
-    before = [(r.id, r.name) for r in _pages(sess, db_context)]
+    stale = _add_row(sess, db_context, "Linked Lists/Unit 2b Projects")
+    current = _add_row(sess, db_context, "Linked Lists/Unit 2B Projects")
     chapter, sub = _chapter_xml("Unit 2B Projects")
     core._add_page_question(sess, db_context, chapter, sub, "book")
-    rows = _pages(sess, db_context)
-    assert [(r.id, r.name) for r in rows] == before
-    assert rows[1].owner == "o"
-    assert rows[0].owner is None
+    rows = {r.id: r.name for r in _pages(sess, db_context)}
+    assert rows == {stale: "Linked Lists/Unit 2b Projects", current: "book/ch1_sub1"}
+
+
+@pytest.mark.parametrize("label, warns", [("ch1-4", True), ("ch1_sub1", False)])
+def test_add_page_question_warns_about_generated_id(page_db, monkeypatch, label, warns):
+    sess, db_context = page_db
+    seen = []
+    monkeypatch.setattr(core.rslogger, "warning", seen.append)
+    chapter, sub = _chapter_xml("Intro", label)
+    core._add_page_question(sess, db_context, chapter, sub, "book")
+    assert bool(seen) is warns
 
 
 @pytest.fixture
@@ -220,6 +277,108 @@ def merge_db():
             conn.execute(text(ddl))
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def rename_db(merge_db):
+    """``merge_db`` with the tables that say which books are PreTeXt and what
+    is in them: 'book' is PreTeXt, 'other' is not."""
+    with merge_db.begin() as conn:
+        for ddl in [
+            "insert into courses (id, course_name, base_course) values "
+            "(20, 'book', 'book'), (21, 'other', 'other')",
+            "create table course_attributes (id integer primary key, "
+            "course_id integer, attr text, value text)",
+            "insert into course_attributes (course_id, attr, value) values "
+            "(20, 'markup_system', 'PreTeXt')",
+            "create table chapters (id integer primary key, course_id text, "
+            "chapter_label text)",
+            "create table sub_chapters (id integer primary key, "
+            "chapter_id integer, sub_chapter_label text)",
+            "insert into chapters values (1, 'book', 'ch1')",
+            "insert into sub_chapters values (1, 1, 'sub1'), (2, 1, 'sub2')",
+            "create table assignments (id integer primary key, course integer)",
+            "insert into assignments values (10, 1), (11, 1), (12, 2)",
+        ]:
+            conn.execute(text(ddl))
+    return merge_db
+
+
+def test_rename_page_questions(rename_db):
+    with rename_db.begin() as conn:
+        report = core.rename_page_questions(conn)
+    assert [(p["id"], p["new_name"], p["error"]) for p in report] == [
+        (2, "book/sub1", None),
+        (3, "book/sub2", None),
+    ]
+    # Assignment 12 is in a course on the other book.
+    assert [p["other_book_courses"] for p in report] == [0, 1]
+    with rename_db.connect() as conn:
+        # The stale duplicate is gone and the RST book is untouched.
+        assert conn.execute(
+            text("select id, name from questions order by id")
+        ).fetchall() == [(2, "book/sub1"), (3, "book/sub2"), (4, "Ch/Old Title")]
+        assert conn.execute(
+            text(
+                "select sid, course_name, div_id, score from question_grades "
+                "order by sid, score"
+            )
+        ).fetchall() == [
+            ("alice", "book_s26", "book/sub1", 1),
+            # bob had a grade under both titles; the current one is kept
+            ("bob", "book_s26", "Ch/Old Title", 1),
+            ("bob", "book_s26", "book/sub1", 2),
+            ("carol", "other_s26", "Ch/Old Title", 3),
+        ]
+        assert conn.execute(text("select question_name from competency")).scalar() == (
+            "book/sub1"
+        )
+
+
+def test_rename_page_questions_twice_and_rollback(rename_db):
+    with rename_db.connect() as conn:
+        trans = conn.begin()
+        assert core.rename_page_questions(conn, "other") == []
+        assert len(core.rename_page_questions(conn, "book")) == 2
+        assert core.rename_page_questions(conn, "book") == []
+        trans.rollback()
+    with rename_db.connect() as conn:
+        assert conn.execute(
+            text("select name from questions where id = 2")
+        ).scalar() == ("Ch/New Title")
+
+
+def test_rename_page_questions_prefers_row_in_toc(rename_db):
+    """After a chapter's id changes, the row under the live chapter is kept
+    even if the stale one is newer."""
+    with rename_db.begin() as conn:
+        conn.execute(
+            text(
+                "insert into questions values (5, 'book', 'Gone/Other', "
+                "'2026-12-01', 'page', 'old_ch', 'sub2')"
+            )
+        )
+        report = core.rename_page_questions(conn)
+        page = next(p for p in report if p["new_name"] == "book/sub2")
+        assert page["id"] == 3
+        assert [d["id"] for d in page["merged"]] == [5]
+
+
+def test_rename_page_questions_name_taken(rename_db):
+    with rename_db.begin() as conn:
+        conn.execute(
+            text(
+                "insert into questions values (5, 'book', 'book/sub2', "
+                "'2026-12-01', 'mchoice', 'ch1', 'sub2')"
+            )
+        )
+        report = core.rename_page_questions(conn)
+        page = next(p for p in report if p["new_name"] == "book/sub2")
+        assert page["error"]
+        assert (
+            conn.execute(text("select name from questions where id = 3")).scalar()
+            == "Ch/Other"
+        )
 
 
 def test_merge_duplicate_page_questions(merge_db):

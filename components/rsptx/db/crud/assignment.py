@@ -40,6 +40,8 @@ from ..models import (
     UserInteraction,
     UserTopicPracticeCompletion,
     UserTopicPracticeLog,
+    Chapter,
+    SubChapter,
 )
 
 from ..async_session import async_session
@@ -338,6 +340,8 @@ async def fetch_student_assignment_scores(
             AssignmentQuestion.reading_assignment,
             QuestionGrade.score,
             QuestionGrade.comment,
+            Chapter.chapter_name,
+            SubChapter.sub_chapter_name,
         )
         .select_from(AssignmentQuestion)
         .join(Question, Question.id == AssignmentQuestion.question_id)
@@ -349,6 +353,20 @@ async def fetch_student_assignment_scores(
                 QuestionGrade.course_name == course_name,
             ),
         )
+        .outerjoin(
+            Chapter,
+            and_(
+                Chapter.chapter_label == Question.chapter,
+                Chapter.course_id == Question.base_course,
+            ),
+        )
+        .outerjoin(
+            SubChapter,
+            and_(
+                SubChapter.sub_chapter_label == Question.subchapter,
+                SubChapter.chapter_id == Chapter.id,
+            ),
+        )
         .where(AssignmentQuestion.assignment_id == assignment_id)
         .order_by(AssignmentQuestion.sorting_priority, AssignmentQuestion.id)
     )
@@ -358,6 +376,12 @@ async def fetch_student_assignment_scores(
             {
                 "id": row.id,
                 "name": row.name,
+                # A reading's name is an identifier; show its titles instead.
+                "title": (
+                    f"{row.chapter_name}/{row.sub_chapter_name}"
+                    if row.question_type == "page" and row.sub_chapter_name
+                    else None
+                ),
                 "qnumber": row.qnumber,
                 "question_type": row.question_type,
                 "chapter": row.chapter,

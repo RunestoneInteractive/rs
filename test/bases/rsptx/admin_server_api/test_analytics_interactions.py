@@ -120,3 +120,64 @@ async def test_student_detail_counts_clicks_per_exercise(reading):
     assert rows["an_q1"]["Clicks"] == 2
     # Loading a video's player is not watching it.
     assert "an_v1" not in rows
+
+
+async def test_assignment_detail_titles_a_reading(reading):
+    """The report shows a reading's titles, not its identifier."""
+    from rsptx.admin_server_api.routers.analytics import (
+        _build_assignment_student_detail,
+    )
+    from rsptx.db.async_session import async_session
+    from rsptx.db.crud import fetch_course
+    from rsptx.db.models import (
+        Assignment,
+        AssignmentQuestion,
+        Chapter,
+        SubChapter,
+    )
+    from rsptx.db.sync_session import engine
+
+    course = await fetch_course(COURSE)
+    async with async_session.begin() as session:
+        chapter = Chapter(
+            course_id=COURSE,
+            chapter_name="Introduction",
+            chapter_label=CHAPTER,
+            chapter_num=71,
+        )
+        assignment = Assignment(
+            course=course.id,
+            name="an_titled_reading",
+            released=False,
+            duedate=t(0),
+            visible=True,
+            from_source=False,
+        )
+        session.add_all([chapter, assignment])
+        await session.flush()
+        session.add_all(
+            [
+                SubChapter(
+                    chapter_id=chapter.id,
+                    sub_chapter_name="Objectives",
+                    sub_chapter_label=SUBCHAPTER,
+                    skipreading=False,
+                    sub_chapter_num=1,
+                ),
+                AssignmentQuestion(
+                    assignment_id=assignment.id,
+                    question_id=reading,
+                    points=1,
+                    autograde="interaction",
+                    which_to_grade="best_answer",
+                    reading_assignment=True,
+                    sorting_priority=1,
+                ),
+            ]
+        )
+        assignment_id = assignment.id
+
+    rows = _build_assignment_student_detail(engine, assignment_id, COURSE, SID, 0)
+    assert [r["Question"] for r in rows] == ["Introduction/Objectives"]
+    # The activity is still found by the reading's own name.
+    assert rows[0]["Interactions"] == 4

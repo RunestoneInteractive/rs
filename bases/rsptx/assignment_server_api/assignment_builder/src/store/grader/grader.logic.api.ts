@@ -27,6 +27,8 @@ export interface ScopedGraderAssignmentsResponse {
 export interface GraderQuestionStats {
   id: number;
   name: string;
+  /** A reading's chapter and section titles; its name is an identifier. */
+  title?: string | null;
   question_type: string;
   htmlsrc?: string;
   points: number;
@@ -102,6 +104,7 @@ export interface GraderAnswersResponse {
   question: {
     id: number;
     name: string;
+    title?: string | null;
     question_type: string;
     htmlsrc?: string;
     max_points: number;
@@ -321,6 +324,8 @@ export interface GradebookResponse {
 export interface StudentAssignmentQuestionScore {
   id: number;
   name: string;
+  /** A reading's chapter and section titles; its name is an identifier. */
+  title?: string | null;
   qnumber?: string | null;
   question_type?: string;
   chapter?: string | null;

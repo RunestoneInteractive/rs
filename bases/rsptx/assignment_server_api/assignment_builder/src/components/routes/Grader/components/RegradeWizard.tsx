@@ -14,7 +14,7 @@ import stepperStyles from "@/components/ui/WizardStepper.module.css";
 import { notify } from "@/components/ui/notify";
 
 import styles from "../Grader.module.css";
-import { isAutogradeable } from "../state/graderSelectors";
+import { isAutogradeable, questionDisplayName } from "../state/graderSelectors";
 
 import { StudentMultiSelect } from "./StudentMultiSelect";
 
@@ -45,9 +45,17 @@ interface RegradeWizardProps {
   onComplete?: (report: RegradeReport) => void;
 }
 
-const PREVIEW_COLUMNS: ColumnDef<RegradeItem, unknown>[] = [
+const previewColumns = (questions: GraderQuestionStats[]): ColumnDef<RegradeItem, unknown>[] => [
   { accessorKey: "sid", header: "Student" },
-  { accessorKey: "div_id", header: "Question" },
+  {
+    id: "div_id",
+    header: "Question",
+    accessorFn: (item) => {
+      const question = questions.find((q) => q.name === item.div_id);
+
+      return question ? questionDisplayName(question) : item.div_id;
+    }
+  },
   { id: "before", header: "Before", cell: ({ row }) => row.original.old_score ?? "—" },
   { id: "after", header: "After", cell: ({ row }) => row.original.new_score ?? "—" },
   {
@@ -103,6 +111,8 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
     () => questions.filter((q) => selectedQuestionIds.includes(q.id)),
     [questions, selectedQuestionIds]
   );
+
+  const columns = useMemo(() => previewColumns(questions), [questions]);
 
   const autogradeable = useMemo(
     () => selectedQuestions.filter(isAutogradeable),
@@ -216,7 +226,7 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
           {skipped.length > 0 && hasGradeable && (
             <div className={styles.calloutWarning}>
               {skipped.length} question{skipped.length === 1 ? "" : "s"} will be skipped (not
-              auto-gradeable): {skipped.map((q) => q.name).join(", ")}
+              auto-gradeable): {skipped.map(questionDisplayName).join(", ")}
             </div>
           )}
 
@@ -284,7 +294,7 @@ export const RegradeWizard: React.FC<RegradeWizardProps> = ({
               )}
               <DataGrid<RegradeItem>
                 data={previewRows}
-                columns={PREVIEW_COLUMNS}
+                columns={columns}
                 getRowId={(r, i) => `${r.sid}-${r.div_id}-${i}`}
                 initialPageSize={8}
                 pageSizeOptions={[8, 25, 50]}

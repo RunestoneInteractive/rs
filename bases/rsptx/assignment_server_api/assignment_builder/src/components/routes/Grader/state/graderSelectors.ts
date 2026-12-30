@@ -135,3 +135,8 @@ export const statusColor: Record<StudentGradingStatus, string> = {
 };
 
 export type { GraderQuestionStats };
+
+/** What to call a question on screen. A reading's name is an identifier
+ * ("cppds2/introduction_objectives"), so its titles are shown when known. */
+export const questionDisplayName = (question: { name: string; title?: string | null }): string =>
+  question.title || question.name;

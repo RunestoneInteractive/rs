@@ -25,6 +25,7 @@ import { Icon } from "@/components/ui/Icon";
 import { inactiveButtonProps } from "@/components/ui/inactiveButtonProps";
 
 import styles from "../Grader.module.css";
+import { questionDisplayName } from "../state/graderSelectors";
 
 import { StudentMultiSelect } from "./StudentMultiSelect";
 import { CompactAnswerView } from "./questionTypes";
@@ -130,7 +131,7 @@ const QuestionGradeSection: React.FC<SectionProps> = ({
     }
     setEdits({});
     setSaving(false);
-    onReport(saveReport(saved.length, editedSids.length, ` for ${question.name}`));
+    onReport(saveReport(saved.length, editedSids.length, ` for ${questionDisplayName(question)}`));
     if (saved.length) onSaved(saved);
   };
 
@@ -143,7 +144,8 @@ const QuestionGradeSection: React.FC<SectionProps> = ({
       <div className={styles.sectionCardHead}>
         {/* A heading, which also names this question's table and Save button. */}
         <h3 id={headingId} className={styles.sectionCardTitle}>
-          {question.name} <span className={styles.cellSubtle}>/ {maxPoints} pts</span>
+          {questionDisplayName(question)}{" "}
+          <span className={styles.cellSubtle}>/ {maxPoints} pts</span>
         </h3>
         <Button
           leftSection={saving ? <Loader size={14} /> : <Icon name="save" size={14} />}
@@ -152,7 +154,7 @@ const QuestionGradeSection: React.FC<SectionProps> = ({
           onClick={saveSection}
         >
           {saveLabel}
-          <VisuallyHidden> for {question.name}</VisuallyHidden>
+          <VisuallyHidden> for {questionDisplayName(question)}</VisuallyHidden>
         </Button>
       </div>
 

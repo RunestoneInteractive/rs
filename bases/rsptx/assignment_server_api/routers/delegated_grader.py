@@ -95,6 +95,7 @@ class AnonymousAssignmentQuestionResponse(BaseModel):
 
     id: int
     name: str
+    title: Optional[str] = None
     question_type: str
     htmlsrc: Optional[str] = None
     points: int
@@ -126,6 +127,7 @@ class AnonymousQuestionResponse(BaseModel):
 
     id: int
     name: str
+    title: Optional[str] = None
     question_type: str
     htmlsrc: Optional[str] = None
     max_points: int

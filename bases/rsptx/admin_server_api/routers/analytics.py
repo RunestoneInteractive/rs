@@ -1296,9 +1296,16 @@ def _build_assignment_student_detail(
     questions = pd.read_sql_query(
         """
         SELECT q.id AS question_id, q.name AS div_id, q.question_type,
-               aq.points AS max_points, aq.sorting_priority
+               aq.points AS max_points, aq.sorting_priority,
+               CASE WHEN q.question_type = 'page' AND sc.id IS NOT NULL
+                    THEN c.chapter_name || '/' || sc.sub_chapter_name
+                    ELSE q.name END AS label
         FROM assignment_questions aq
         JOIN questions q ON q.id = aq.question_id
+        LEFT JOIN chapters c
+               ON c.course_id = q.base_course AND c.chapter_label = q.chapter
+        LEFT JOIN sub_chapters sc
+               ON sc.chapter_id = c.id AND sc.sub_chapter_label = q.subchapter
         WHERE aq.assignment_id = %(assignment_id)s
         ORDER BY aq.sorting_priority
         """,
@@ -1347,7 +1354,7 @@ def _build_assignment_student_detail(
     )
 
     result = questions[
-        ["div_id", "question_type", "max_points", "sorting_priority"]
+        ["div_id", "label", "question_type", "max_points", "sorting_priority"]
     ].copy()
     if not interactions.empty:
         result = result.merge(interactions, on="div_id", how="left")
@@ -1376,7 +1383,7 @@ def _build_assignment_student_detail(
     result = result.sort_values("sorting_priority")
     result = result.rename(
         columns={
-            "div_id": "Question",
+            "label": "Question",
             "question_type": "Type",
             "max_points": "Max Points",
             "interactions": "Interactions",

@@ -7,6 +7,7 @@ import {
   getQuestionProgress,
   getStudentStatus,
   isAutogradeable,
+  questionDisplayName,
   statusColor,
   statusIcon,
   statusLabel
@@ -384,5 +385,18 @@ describe("effectiveViewMode", () => {
   it("returns the stored mode when the demo tour is not running", () => {
     expect(effectiveViewMode<ViewMode>(false, "table", "cards")).toBe("table");
     expect(effectiveViewMode<ViewMode>(false, "cards", "cards")).toBe("cards");
+  });
+});
+
+describe("questionDisplayName", () => {
+  it("shows a reading's titles instead of its identifier", () => {
+    expect(
+      questionDisplayName({ name: "book/intro_objectives", title: "Introduction/Objectives" })
+    ).toBe("Introduction/Objectives");
+  });
+
+  it("falls back to the name when there is no title", () => {
+    expect(questionDisplayName({ name: "q1", title: null })).toBe("q1");
+    expect(questionDisplayName({ name: "q1" })).toBe("q1");
   });
 });

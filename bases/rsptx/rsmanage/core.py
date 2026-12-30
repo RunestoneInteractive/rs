@@ -12,6 +12,7 @@
 # Standard library imports
 
 import asyncclick as click
+from collections import Counter
 import csv
 import datetime
 from datetime import timezone
@@ -1442,6 +1443,91 @@ def dedup_page_questions(config, basecourse, dry_run, yes):
                 )
         dropped = sum(len(g["dropped"]) for g in report)
         click.echo(f"{len(report)} subchapter(s), {dropped} duplicate row(s).")
+        if dry_run:
+            trans.rollback()
+            click.echo("Dry run -- nothing was written. Re-run without --dry-run.")
+        else:
+            trans.commit()
+    engine.dispose()
+
+
+@cli.command()
+@click.option("--basecourse", default=None, help="Limit to one book")
+@click.option(
+    "--dry-run", is_flag=True, help="Report what would change without writing"
+)
+@click.option("--yes", is_flag=True, help="Do not ask for confirmation")
+@click.option("--verbose", is_flag=True, help="List every page, not just the unusual")
+@pass_config
+def rename_page_questions(config, basecourse, dry_run, yes, verbose):
+    """Give PreTeXt reading pages globally unique names.
+
+    Pages used to be named by title ("Introduction/Objectives"), which other
+    books can share.  This renames them to document-id/section-id
+    ("cppds2/introduction_objectives") and moves their reading grades to the new
+    names.  Everything runs in one transaction; --dry-run rolls it back.  RST
+    books are left alone.
+
+    \b
+        rsmanage rename-page-questions --dry-run
+        rsmanage rename-page-questions --basecourse csawesome2
+    """
+    from rsptx.build_tools.core import rename_page_questions as rename_pages
+
+    if not dry_run and not yes:
+        scope = basecourse or "ALL PreTeXt books"
+        if not click.confirm(f"Rename page questions for {scope}?"):
+            return
+    engine = create_engine(config.dburl.replace("+asyncpg", ""))
+    with engine.connect() as conn:
+        trans = conn.begin()
+        try:
+            report = rename_pages(conn, basecourse)
+        except Exception:
+            trans.rollback()
+            raise
+        totals = {}
+        for p in report:
+            t = totals.setdefault(p["base_course"], Counter())
+            conflicts = p["grades_conflict"] + sum(
+                d["grades_conflict"] for d in p["merged"]
+            )
+            t["skipped" if p["error"] else "pages"] += 1
+            t["merged"] += len(p["merged"])
+            t["moved"] += p["grades_moved"] + sum(
+                d["grades_moved"] for d in p["merged"]
+            )
+            t["left"] += conflicts
+            unusual = p["error"] or p["merged"] or conflicts or p["other_book_courses"]
+            if not (verbose or unusual):
+                continue
+            click.echo(f"{p['id']} {p['old_name']!r} -> {p['new_name']!r}")
+            if p["error"]:
+                click.echo(f"    NOT RENAMED: {p['error']}")
+            for d in p["merged"]:
+                click.echo(
+                    f"    merged duplicate {d['id']} {d['name']!r}: "
+                    f"{d['assignment_questions_moved']} assignment(s) moved, "
+                    f"{d['grades_moved']} grade(s) moved"
+                )
+            if conflicts:
+                click.echo(
+                    f"    {conflicts} grade(s) LEFT (student already graded "
+                    "under the new name)"
+                )
+            if p["other_book_courses"]:
+                click.echo(
+                    f"    assigned in {p['other_book_courses']} course(s) on another "
+                    "book; their grades were NOT moved"
+                )
+        for book, t in totals.items():
+            click.echo(
+                f"{book}: {t['pages']} page(s) renamed, {t['merged']} duplicate(s) "
+                f"merged, {t['moved']} grade(s) moved, {t['left']} grade(s) left, "
+                f"{t['skipped']} page(s) skipped"
+            )
+        if not report:
+            click.echo("Nothing to rename.")
         if dry_run:
             trans.rollback()
             click.echo("Dry run -- nothing was written. Re-run without --dry-run.")

@@ -24,7 +24,7 @@ export const ActivitiesRequiredCell = ({
   const savedValue = value || MIN_ACTIVITIES;
   const [currentValue, setCurrentValue] = useState<number | string>(savedValue);
   const [isTooMany, setIsTooMany] = useState(false);
-  const label = exercise.name || exercise.title;
+  const label = exercise.sub_chapter_name || exercise.title || exercise.name;
 
   const handleValueChange = (next: number | string) => {
     const numValue = typeof next === "number" ? next : parseInt(next, 10) || MIN_ACTIVITIES;

@@ -90,9 +90,23 @@ def _answer_text(raw_answer: Any) -> str:
     return str(raw_answer or "")
 
 
+def reading_title(row) -> Optional[str]:
+    """What to call a reading: its chapter and section titles.
+
+    A page question's name is an identifier ("cppds2/introduction_objectives").
+    None for an exercise, or a reading whose section is no longer in the book.
+
+    :param row: a row from ``fetch_assignment_questions``.
+    """
+    if row.Question.question_type != "page" or not (row.Chapter and row.SubChapter):
+        return None
+    return f"{row.Chapter.chapter_name}/{row.SubChapter.sub_chapter_name}"
+
+
 class GraderQuestionStats(BaseModel):
     id: int
     name: str
+    title: Optional[str] = None
     question_type: str
     htmlsrc: Optional[str] = None
     points: int
@@ -495,6 +509,7 @@ async def load_assignment_questions(course, assignment_id: int):
             GraderQuestionStats(
                 id=q.id,
                 name=q.name,
+                title=reading_title(row),
                 question_type=q.question_type,
                 htmlsrc=q.htmlsrc,
                 points=tally.max_points,
@@ -576,10 +591,12 @@ async def load_question_answers(course, assignment_id: int, question_id: int):
 
     rows = await fetch_assignment_questions(assignment_id)
     question = None
+    title = None
     max_points = 0
     for row in rows:
         if row.Question.id == question_id:
             question = row.Question
+            title = reading_title(row)
             max_points = row.AssignmentQuestion.points or 0
             break
     if question is None:
@@ -746,6 +763,7 @@ async def load_question_answers(course, assignment_id: int, question_id: int):
         "question": {
             "id": question.id,
             "name": question.name,
+            "title": title,
             "question_type": question.question_type,
             "htmlsrc": question.htmlsrc,
             "max_points": max_points,

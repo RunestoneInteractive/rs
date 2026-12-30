@@ -1335,6 +1335,58 @@ async def _add_reading_question(
         return page.id
 
 
+async def test_reading_is_titled_by_chapter_and_section(auth_instructor_client):
+    """A reading's name is an identifier, so the grader and the gradebook
+    breakdown also send its titles.  A section missing from the book's table
+    of contents has none."""
+    from rsptx.db.async_session import async_session
+    from rsptx.db.crud import fetch_student_assignment_scores
+    from rsptx.db.models import Chapter, SubChapter
+
+    async with async_session.begin() as session:
+        chapter = Chapter(
+            course_id=COURSE_NAME,
+            chapter_name="Introduction",
+            chapter_label="title_ch",
+            chapter_num=70,
+        )
+        session.add(chapter)
+        await session.flush()
+        session.add(
+            SubChapter(
+                chapter_id=chapter.id,
+                sub_chapter_name="Objectives",
+                sub_chapter_label="title_sub",
+                skipreading=False,
+                sub_chapter_num=1,
+            )
+        )
+    assignment_id = await _create_assignment(auth_instructor_client, "titled_reading")
+    question_id = await _add_reading_question(assignment_id, "title_ch", "title_sub")
+    await _add_reading_question(assignment_id, "title_ch", "gone_sub")
+    expected = {
+        "title_ch/title_sub": "Introduction/Objectives",
+        "title_ch/gone_sub": None,
+    }
+
+    resp = await auth_instructor_client.get(
+        f"/instructor/grader/assignments/{assignment_id}/questions"
+    )
+    questions = resp.json()["detail"]["questions"]
+    assert {q["name"]: q["title"] for q in questions} == expected
+
+    resp = await auth_instructor_client.get(
+        "/instructor/grader/questions/answers",
+        params={"assignment_id": assignment_id, "question_id": question_id},
+    )
+    assert resp.json()["detail"]["question"]["title"] == "Introduction/Objectives"
+
+    scores = await fetch_student_assignment_scores(
+        assignment_id, "testuser1", COURSE_NAME
+    )
+    assert {q["name"]: q["title"] for q in scores} == expected
+
+
 async def _set_duedate(assignment_id, duedate):
     from sqlalchemy import update as sa_update
 

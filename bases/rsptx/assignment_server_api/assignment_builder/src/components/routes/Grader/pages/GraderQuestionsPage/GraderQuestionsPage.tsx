@@ -22,7 +22,11 @@ import { ReleaseGradesControl } from "../../components/ReleaseGradesControl";
 import { ThresholdControl } from "../../components/ThresholdControl";
 import { GraderViewMode, ViewModeToggle } from "../../components/ViewModeToggle";
 import { useViewModeStorage } from "../../hooks/useViewModeStorage";
-import { effectiveViewMode, isAutogradeable } from "../../state/graderSelectors";
+import {
+  effectiveViewMode,
+  isAutogradeable,
+  questionDisplayName
+} from "../../state/graderSelectors";
 import { useGraderTourContext } from "../../tour/GraderTourContext";
 import { getDemoQuestionsFor } from "../../tour/graderDemoData";
 
@@ -250,7 +254,7 @@ export const GraderQuestionsPage: React.FC = () => {
           !anonymous && (
             <span data-tour="grader-question-select" style={{ display: "inline-flex" }}>
               <Checkbox
-                aria-label={`Select ${row.original.name}`}
+                aria-label={`Select ${questionDisplayName(row.original)}`}
                 checked={selectedQuestionIds.includes(row.original.id)}
                 onChange={() => toggleSelected(row.original.id)}
                 onClick={(event) => event.stopPropagation()}
@@ -259,7 +263,8 @@ export const GraderQuestionsPage: React.FC = () => {
           )
       },
       {
-        accessorKey: "name",
+        id: "name",
+        accessorFn: questionDisplayName,
         header: "Name",
         filterFn: "includesString",
         meta: { filter: { variant: "text", placeholder: "Search name" } },
@@ -270,7 +275,7 @@ export const GraderQuestionsPage: React.FC = () => {
             to={`/grader/${id}/questions/${row.original.id}`}
             className={`${styles.cellName} ${styles.rowLink}`}
           >
-            {row.original.name}
+            {questionDisplayName(row.original)}
           </Link>
         )
       },
@@ -591,7 +596,7 @@ export const GraderQuestionsPage: React.FC = () => {
               {!anonymous && (
                 <span className={styles.cardCheckbox} data-tour="grader-question-select">
                   <Checkbox
-                    aria-label={`Select ${q.name}`}
+                    aria-label={`Select ${questionDisplayName(q)}`}
                     checked={selected}
                     onChange={() => toggleSelected(q.id)}
                     onClick={(event) => event.stopPropagation()}
@@ -602,14 +607,14 @@ export const GraderQuestionsPage: React.FC = () => {
                 data-tour="grader-question-card"
                 className={styles.card}
                 onClick={() => navigate(`/grader/${id}/questions/${q.id}`)}
-                aria-label={`Grade ${q.name}`}
+                aria-label={`Grade ${questionDisplayName(q)}`}
                 // The label replaces the card's contents, so the type and the
                 // numbers are read as its description instead.
                 aria-describedby={`${cardId}-type ${cardId}-counts ${cardId}-scores`}
               >
                 <div className={`${styles.cardTitle} ${styles.cardTitleSpread}`}>
-                  <span className={styles.cardTitleText} title={q.name}>
-                    {q.name}
+                  <span className={styles.cardTitleText} title={questionDisplayName(q)}>
+                    {questionDisplayName(q)}
                   </span>
                   <span
                     id={`${cardId}-type`}

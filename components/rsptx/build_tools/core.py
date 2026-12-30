@@ -1037,39 +1037,118 @@ def _process_single_timed_assignment(
         _upsert_assignment_question(sess, db_context, assignment_id, qid, qnum)
 
 
+def page_question_name(base_course, subchapter_id):
+    """The globally unique name of a PreTeXt page (reading) question.
+
+    A PreTeXt book's document-id, which is its base course name, is unique on
+    Runestone, and a section's id is unique within its book. Titles are
+    neither: two books can both have an "Introduction/Objectives", and reading
+    grades are keyed by course and question name only.
+    """
+    return f"{base_course}/{subchapter_id}"
+
+
+def _move_page_grades(conn, base_course, old_name, new_name):
+    """Refile a page's reading grades under its new name.
+
+    ``question_grades`` has no book column, so only courses on ``base_course``
+    are touched: the same old name may belong to another book elsewhere.  A
+    student who already has a grade under the new name keeps it, and their old
+    row is left alone.
+
+    Returns ``(moved, left_behind)``.
+    """
+    params = dict(old=old_name, new=new_name, base_course=base_course)
+    in_book = (
+        "course_name in (select course_name from courses "
+        "where base_course = :base_course)"
+    )
+    moved = conn.execute(
+        text(
+            "update question_grades set div_id = :new "
+            f"where div_id = :old and {in_book} "
+            "and not exists (select 1 from question_grades g2 "
+            "where g2.div_id = :new "
+            "and g2.course_name = question_grades.course_name "
+            "and g2.sid = question_grades.sid)"
+        ),
+        params,
+    ).rowcount
+    left = conn.execute(
+        text(f"select count(*) from question_grades where div_id = :old and {in_book}"),
+        params,
+    ).scalar()
+    return moved, left
+
+
+def _find_page_question(
+    sess, course_name, name, old_name, subchap_label, current_labels
+):
+    """The existing row for a page, or None if the page is new to the database.
+
+    A row that already has the page's name wins: (name, base_course) is
+    unique, so renaming any other row to it would fail.  The rest finds rows
+    from builds that named pages by title, ``old_name``.  Several can share a
+    label (a title change used to insert a new row), so the one with the
+    current title is preferred, then the newest.  Last is a row with the same
+    title under another label: a section whose id changed since then.  That
+    label must be gone from the book (``current_labels``), or the row belongs to
+    another section that happens to have the same title.
+    """
+    rows = sess.execute(
+        text(
+            "select id, name, subchapter from questions "
+            "where base_course = :course_name and (name = :name or "
+            "(question_type = 'page' and "
+            "(subchapter = :subchapter or name = :old_name))) "
+            "order by timestamp desc, id desc"
+        ),
+        dict(
+            course_name=course_name,
+            name=name,
+            old_name=old_name,
+            subchapter=subchap_label,
+        ),
+    ).fetchall()
+
+    def rank(row):
+        if row.name == name:
+            return 0
+        if row.subchapter == subchap_label:
+            return 1 if row.name == old_name else 2
+        return 3 if row.subchapter not in current_labels else None
+
+    ranked = [(rank(row), row) for row in rows]
+    ranked = [pair for pair in ranked if pair[0] is not None]
+    return min(ranked, key=lambda pair: pair[0], default=(None, None))[1]
+
+
 def _add_page_question(sess, db_context, chapter, subchapter, course_name):
-    """Add a page entry to the questions table for this chapter/subchapter."""
-    name = (
+    """Add a page entry to the questions table for this chapter/subchapter.
+
+    A row named by an older build is renamed, and its reading grades move with
+    it in the same transaction, so a rebuild never strands them.
+    """
+    chap_label = chapter.find("./id").text
+    subchap_label = subchapter.find("./id").text
+    name = page_question_name(course_name, subchap_label)
+    old_name = (
         f"{_title_text(chapter.find('./title'))}/"
         f"{_title_text(subchapter.find('./title'))}"
     )
-    chap_label = chapter.find("./id").text
-    subchap_label = subchapter.find("./id").text
+    # PreTeXt gives a section with no xml:id or label an id made from its
+    # position, so adding a section before it hands the id to another section.
+    if re.fullmatch(re.escape(chap_label) + r"-\d+", subchap_label):
+        rslogger.warning(
+            f"Section '{old_name}' has a generated id ({subchap_label}). Give it an "
+            "xml:id, or its reading grades may move to another section when the "
+            "chapter changes."
+        )
 
-    # Match on the name first: (name, base_course) is unique, so any other
-    # row we picked would collide with this one when renamed.  Otherwise fall
-    # back to the chapter/subchapter labels, so a changed title renames the
-    # existing row instead of orphaning it (and any reading assignments that
-    # point at it).  This also repairs rows named by older builds that
-    # truncated titles containing markup, e.g. "Linear Linked Structures/The".
-    # Older builds could leave several page rows for one label (a title change
-    # inserted a new row), which is why the label lookup can't go first.
-    res = sess.execute(
-        text(
-            "select id from questions where name = :name "
-            "and base_course = :course_name order by id limit 1"
-        ),
-        dict(name=name, course_name=course_name),
-    ).first()
-    if not res:
-        res = sess.execute(
-            text(
-                "select id from questions where base_course = :course_name "
-                "and question_type = 'page' and chapter = :chapter "
-                "and subchapter = :subchapter order by id limit 1"
-            ),
-            dict(course_name=course_name, chapter=chap_label, subchapter=subchap_label),
-        ).first()
+    current_labels = set(chapter.xpath("//subchapter/id/text()"))
+    res = _find_page_question(
+        sess, course_name, name, old_name, subchap_label, current_labels
+    )
 
     valudict = dict(
         base_course=course_name,
@@ -1095,6 +1174,71 @@ def _add_page_question(sess, db_context, chapter, subchapter, course_name):
         ins = db_context["questions"].insert().values(**valudict)
 
     sess.execute(ins)
+    if res and res.name != name:
+        _move_page_grades(sess, course_name, res.name, name)
+
+
+def _merge_page_question(conn, base_course, keep, drop):
+    """Point everything that refers to page row ``drop`` at ``keep``, then
+    delete ``drop``.  Returns what was moved."""
+    ids = dict(keep=keep.id, drop=drop.id)
+    # An assignment holding both rows keeps only the kept one.
+    aq_dup = conn.execute(
+        text(
+            "delete from assignment_questions where question_id = :drop "
+            "and assignment_id in (select assignment_id from "
+            "assignment_questions where question_id = :keep)"
+        ),
+        ids,
+    ).rowcount
+    aq_moved = conn.execute(
+        text(
+            "update assignment_questions set question_id = :keep "
+            "where question_id = :drop"
+        ),
+        ids,
+    ).rowcount
+    conn.execute(
+        text(
+            "delete from question_tags where question_id = :drop "
+            "and tag_id in (select tag_id from question_tags "
+            "where question_id = :keep)"
+        ),
+        ids,
+    )
+    tags_moved = conn.execute(
+        text("update question_tags set question_id = :keep where question_id = :drop"),
+        ids,
+    ).rowcount
+    conn.execute(
+        text(
+            "delete from competency where question = :drop "
+            "and competency in (select competency from competency "
+            "where question = :keep)"
+        ),
+        ids,
+    )
+    comp_moved = conn.execute(
+        text(
+            "update competency set question = :keep, "
+            "question_name = :keep_name where question = :drop"
+        ),
+        dict(ids, keep_name=keep.name),
+    ).rowcount
+    grades_moved, grades_conflict = _move_page_grades(
+        conn, base_course, drop.name, keep.name
+    )
+    conn.execute(text("delete from questions where id = :drop"), ids)
+    return dict(
+        id=drop.id,
+        name=drop.name,
+        assignment_questions_moved=aq_moved,
+        assignment_questions_deduped=aq_dup,
+        tags_moved=tags_moved,
+        competencies_moved=comp_moved,
+        grades_moved=grades_moved,
+        grades_conflict=grades_conflict,
+    )
 
 
 def merge_duplicate_page_questions(conn, base_course=None):
@@ -1161,90 +1305,139 @@ def merge_duplicate_page_questions(conn, base_course=None):
             dropped=[],
         )
         for drop in drops:
-            ids = dict(keep=keep.id, drop=drop.id)
-            # An assignment holding both rows keeps only the kept one.
-            aq_dup = conn.execute(
-                text(
-                    "delete from assignment_questions where question_id = :drop "
-                    "and assignment_id in (select assignment_id from "
-                    "assignment_questions where question_id = :keep)"
-                ),
-                ids,
-            ).rowcount
-            aq_moved = conn.execute(
-                text(
-                    "update assignment_questions set question_id = :keep "
-                    "where question_id = :drop"
-                ),
-                ids,
-            ).rowcount
-            conn.execute(
-                text(
-                    "delete from question_tags where question_id = :drop "
-                    "and tag_id in (select tag_id from question_tags "
-                    "where question_id = :keep)"
-                ),
-                ids,
-            )
-            tags_moved = conn.execute(
-                text(
-                    "update question_tags set question_id = :keep "
-                    "where question_id = :drop"
-                ),
-                ids,
-            ).rowcount
-            conn.execute(
-                text(
-                    "delete from competency where question = :drop "
-                    "and competency in (select competency from competency "
-                    "where question = :keep)"
-                ),
-                ids,
-            )
-            comp_moved = conn.execute(
-                text(
-                    "update competency set question = :keep, "
-                    "question_name = :keep_name where question = :drop"
-                ),
-                dict(ids, keep_name=keep.name),
-            ).rowcount
-            gparams = dict(old=drop.name, new=keep.name, base_course=group.base_course)
-            in_book = (
-                "course_name in (select course_name from courses "
-                "where base_course = :base_course)"
-            )
-            grades_moved = conn.execute(
-                text(
-                    "update question_grades set div_id = :new "
-                    f"where div_id = :old and {in_book} "
-                    "and not exists (select 1 from question_grades g2 "
-                    "where g2.div_id = :new "
-                    "and g2.course_name = question_grades.course_name "
-                    "and g2.sid = question_grades.sid)"
-                ),
-                gparams,
-            ).rowcount
-            grades_conflict = conn.execute(
-                text(
-                    "select count(*) from question_grades "
-                    f"where div_id = :old and {in_book}"
-                ),
-                gparams,
-            ).scalar()
-            conn.execute(text("delete from questions where id = :drop"), ids)
             entry["dropped"].append(
-                dict(
-                    id=drop.id,
-                    name=drop.name,
-                    assignment_questions_moved=aq_moved,
-                    assignment_questions_deduped=aq_dup,
-                    tags_moved=tags_moved,
-                    competencies_moved=comp_moved,
-                    grades_moved=grades_moved,
-                    grades_conflict=grades_conflict,
-                )
+                _merge_page_question(conn, group.base_course, keep, drop)
             )
         report.append(entry)
+    return report
+
+
+def rename_page_questions(conn, base_course=None):
+    """Give every PreTeXt page question its globally unique name.
+
+    Older builds named pages by title ("Chapter/Section").  This renames them
+    to ``page_question_name`` along with everything keyed by the name: reading
+    grades and competencies.  RST books are not touched.
+
+    A book can hold several page rows for one section, left behind when its
+    chapter's id changed.  They would all get the same name, so they are merged
+    first, keeping the row that matches the current table of contents.
+
+    This has to run while every course still has a single book, since that book
+    is the only thing that says which page an old grade belongs to.
+
+    Runs inside the caller's transaction and does not commit, so a dry run is
+    just a rollback.  It is safe to run again.  Returns one dict per page that
+    was changed or could not be.
+    """
+    book_filter = "and c.course_name = :base_course " if base_course else ""
+    books = conn.execute(
+        text(
+            "select distinct c.course_name from courses c "
+            "join course_attributes a on a.course_id = c.id "
+            "where c.course_name = c.base_course "
+            "and a.attr = 'markup_system' and a.value = 'PreTeXt' "
+            f"{book_filter}order by c.course_name"
+        ),
+        dict(base_course=base_course) if base_course else {},
+    ).scalars()
+    report = []
+    for book in books.fetchall():
+        report.extend(_rename_book_pages(conn, book))
+    return report
+
+
+def _rename_book_pages(conn, book):
+    """``rename_page_questions`` for one book."""
+    in_toc = {
+        tuple(row)
+        for row in conn.execute(
+            text(
+                "select c.chapter_label, s.sub_chapter_label from chapters c "
+                "join sub_chapters s on s.chapter_id = c.id "
+                "where c.course_id = :book"
+            ),
+            dict(book=book),
+        )
+    }
+    sections = {}
+    for row in conn.execute(
+        text(
+            "select id, name, chapter, subchapter, timestamp from questions "
+            "where question_type = 'page' and base_course = :book "
+            "order by chapter, subchapter, id"
+        ),
+        dict(book=book),
+    ).fetchall():
+        sections.setdefault(row.subchapter, []).append(row)
+    # Exercises that already hold a name a page would need.
+    taken = set(
+        conn.execute(
+            text(
+                "select name from questions "
+                "where base_course = :book and question_type <> 'page'"
+            ),
+            dict(book=book),
+        ).scalars()
+    )
+
+    report = []
+    for subchapter, rows in sections.items():
+        new_name = page_question_name(book, subchapter)
+        rows.sort(
+            key=lambda r: (
+                (r.chapter, r.subchapter) in in_toc,
+                r.timestamp or datetime.datetime.min,
+                r.id,
+            ),
+            reverse=True,
+        )
+        keep, drops = rows[0], rows[1:]
+        if keep.name == new_name and not drops:
+            continue
+        entry = dict(
+            base_course=book,
+            id=keep.id,
+            old_name=keep.name,
+            new_name=new_name,
+            error=None,
+            merged=[],
+            grades_moved=0,
+            grades_conflict=0,
+            other_book_courses=0,
+        )
+        report.append(entry)
+        if not subchapter or new_name in taken:
+            entry["error"] = (
+                "name is used by an exercise" if subchapter else "no section id"
+            )
+            continue
+        for drop in drops:
+            entry["merged"].append(_merge_page_question(conn, book, keep, drop))
+        if keep.name == new_name:
+            continue
+        conn.execute(
+            text("update questions set name = :name where id = :id"),
+            dict(name=new_name, id=keep.id),
+        )
+        conn.execute(
+            text("update competency set question_name = :name where question = :id"),
+            dict(name=new_name, id=keep.id),
+        )
+        entry["grades_moved"], entry["grades_conflict"] = _move_page_grades(
+            conn, book, keep.name, new_name
+        )
+        # Grades in a course on another book can't be attributed safely, so
+        # they stay put; say so if such a course assigns this reading.
+        entry["other_book_courses"] = conn.execute(
+            text(
+                "select count(distinct c.id) from assignment_questions aq "
+                "join assignments a on a.id = aq.assignment_id "
+                "join courses c on c.id = a.course "
+                "where aq.question_id = :id and c.base_course <> :book"
+            ),
+            dict(id=keep.id, book=book),
+        ).scalar()
     return report
 
 

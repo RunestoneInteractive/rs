@@ -29,6 +29,7 @@ import { notify } from "@/components/ui/notify";
 
 import styles from "../Grader.module.css";
 import { formatScore, isTotalStale, questionScoreSum } from "../state/gradebookSelectors";
+import { questionDisplayName } from "../state/graderSelectors";
 
 import { ManualTotalForm } from "./ManualTotalForm";
 
@@ -43,9 +44,9 @@ interface GradebookCellDialogProps {
 }
 
 /** The question number is what the student sees in the book; fall back to the
- * div_id for a question that has no number. */
+ * titles of a reading, or the div_id of a question that has no number. */
 const questionLabel = (q: StudentAssignmentQuestionScore): string =>
-  (q.qnumber ?? "").trim() || q.name;
+  (q.qnumber ?? "").trim() || questionDisplayName(q);
 
 /** Where this question, for this student, is graded. */
 const questionGradingPath = (assignmentId: number, questionId: number, sid: string): string =>
@@ -228,7 +229,7 @@ export const GradebookCellDialog: React.FC<GradebookCellDialogProps> = ({
                         rel="noopener"
                         size="sm"
                         title={
-                          label === q.name
+                          label === questionDisplayName(q)
                             ? "Grade this question in a new tab"
                             : `${q.name} — grade this question in a new tab`
                         }
