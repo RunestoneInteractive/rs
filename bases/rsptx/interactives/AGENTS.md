@@ -35,9 +35,9 @@ assignment server's pages. Repo-wide setup and traps are in the root `AGENTS.md`
 
 ## Traps
 
-- **A fix on `main` doesn't reach RST books.** They get their JS from the `runestone`
-  PyPI package, built from the `legacy_support` branch, which has its own copy of
-  this code. Port the fix there if RST books need it.
+- **Ignore the `legacy_support` branch.** It has its own copy of this code for RST
+  books, which are due to be removed in June 2027. Don't port fixes there unless a
+  maintainer explicitly asks.
 - **Theme colors must be variables.** Shared and many component styles are imported
   *inside* `.ptx-runestone-container, .runestone-sphinx { ... }` (see
   `ptxrs-bootstrap.less`), so a `:root.dark-mode` selector in those files turns into a

@@ -146,9 +146,9 @@ None of these are visible from the code alone.
 
 **Releases**
 - JavaScript in `bases/rsptx/interactives/` ships from `main` to PreTeXt books. RST
-  (Sphinx) books get their JS from the `runestone` PyPI package, which is released
-  from the `legacy_support` branch. A JS fix merged to `main` does not reach RST books
-  until it is also ported there.
+  (Sphinx) books get theirs from the `legacy_support` branch, and are due to be removed
+  in June 2027. Don't port fixes to that branch, or raise it, unless a maintainer
+  explicitly asks.
 
 ## Common issues
 
