@@ -986,12 +986,25 @@ export class MatchingProblem extends RunestoneBase {
             });
         });
 
-        window.addEventListener("resize", () => {
-            this.connections.forEach((conn) => {
-                const from = this.getRightBoxCenter(conn.fromBox);
-                const to = this.getLeftBoxCenter(conn.toBox);
-                this.setLineEndpoints(conn.line, from, to);
-            });
+        window.addEventListener("resize", () => this.redrawLines());
+
+        // Column widths depend on their content, so boxes also move when that
+        // content changes size, e.g. when MathJax finishes after saved
+        // connections have been drawn.
+        if (typeof ResizeObserver !== "undefined") {
+            this.boxResizeObserver = new ResizeObserver(() =>
+                this.redrawLines(),
+            );
+            this.boxResizeObserver.observe(this.workspace);
+            this.allBoxes.forEach((box) => this.boxResizeObserver.observe(box));
+        }
+    }
+
+    redrawLines() {
+        this.connections.forEach((conn) => {
+            const from = this.getRightBoxCenter(conn.fromBox);
+            const to = this.getLeftBoxCenter(conn.toBox);
+            this.setLineEndpoints(conn.line, from, to);
         });
     }
 
