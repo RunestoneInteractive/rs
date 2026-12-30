@@ -1,5 +1,11 @@
 # ChangeLog
 
+## Unreleased (after 9.4.8)
+
+### Action required for self-hosted servers
+
+- **Reading pages in PreTeXt books have new names.** If you run your own server with PreTeXt books and existing courses, run `rsmanage rename-page-questions` once after updating **all** of your services, including the author server. It renames existing pages and moves their reading grades. Back up first, and don't build books with an older version afterwards. Steps: "Updating Runestone" in `docs/source/running.rst` (01c620fa).
+
 ## Updates since last changelog entry (2026-10-07 → 2026-10-16)
 
 Coverage: changes landed after the previous changelog update on **2026-10-07**, through **2026-10-16**.

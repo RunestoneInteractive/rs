@@ -221,6 +221,80 @@ If you used the automated setup script (``init_runestone.sh``), check the ``init
 
 For database issues, you can reset the database by running ``docker compose down -v`` to remove all volumes, then re-run the initialization steps (either manually or via ``./init_runestone.sh``).
 
+One-time step: rename reading pages (upgrading from 9.4.8 or earlier)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Who needs this:** anyone running their own server with PreTeXt books and
+existing courses. RST books are not affected, and a new installation has nothing
+to rename.
+
+Reading pages used to be named by their titles, such as
+``Introduction/Objectives``, which two books can share. Releases after 9.4.8 name
+them by book and section, such as ``cppds2/introduction_objectives``. The command
+below renames your existing pages and moves students' reading grades with them. It
+is not a database migration, so ``./init_runestone.sh update`` does not run it for
+you.
+
+Your server keeps working until you run it, so you can wait for a quiet time. Do
+not build books with an older version afterwards: that puts the old names back and
+separates the pages from their grades.
+
+#. **Update everything first.** Run ``./init_runestone.sh update``. If you also run
+   the author server, update it and its worker too:
+
+   .. code-block:: bash
+
+      docker compose --profile author pull author worker
+      docker compose --profile author up -d author worker
+
+   If you run Runestone on several hosts, or build books with ``rsmanage`` or
+   ``rsadmin`` installed outside Docker, update all of those as well.
+
+#. **Back up your database.** If you use the ``db`` container that comes with
+   Runestone:
+
+   .. code-block:: bash
+
+      docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > before_rename.sql
+
+   Otherwise run ``pg_dump`` against your own database server. The backup contains
+   student data, so store it accordingly.
+
+#. **Preview the changes.** This writes nothing:
+
+   .. code-block:: bash
+
+      docker compose run --rm rsmanage rsmanage rename-page-questions --dry-run
+
+   You get one summary line per book, plus details for pages that need attention:
+
+   - ``merged duplicate``: the book had more than one entry for a section. They are
+     combined, and their assignments and grades are kept. No action needed.
+   - ``grade(s) LEFT``: the student already has a grade under the new name. That
+     grade is kept and the old one stays under the old name.
+   - ``their grades were NOT moved``: a course based on a different book assigned
+     this page. Check those courses' reading grades by hand.
+   - ``NOT RENAMED``: the page was skipped, for the reason shown. Please ask us
+     about it before you continue.
+
+#. **Rename the pages** when students are unlikely to be reading. A page that is
+   open in a browser during the rename can save its score under the old name.
+
+   .. code-block:: bash
+
+      docker compose run --rm rsmanage rsmanage rename-page-questions
+
+   It asks for confirmation. All the changes are made together, so if it fails,
+   nothing is changed and you can run it again.
+
+#. **Check the result.** Run the ``--dry-run`` command again; it should say
+   ``Nothing to rename.`` Then open an assignment with readings in the grader. The
+   readings should appear with their chapter and section titles, and with their
+   grades.
+
+To go back to an older release after renaming, restore the backup from step 2.
+Anything saved since the backup will be lost.
+
 Developer Setup (From Cloned Repository)
 -----------------------------------------
 
