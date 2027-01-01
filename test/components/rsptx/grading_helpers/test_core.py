@@ -199,7 +199,7 @@ async def test_total_score_response_includes_reading_points_without_rounding():
         (SimpleNamespace(score=3, comment="autograded"), 3),
         (SimpleNamespace(score=1.24, comment="autograded"), 2),
     ]
-    grade = SimpleNamespace(score=0)
+    grade = SimpleNamespace(score=0, manual_total=False)
     with (
         patch.object(
             core, "fetch_assignment_scores_with_points", AsyncMock(return_value=rows)
@@ -216,6 +216,32 @@ async def test_total_score_response_includes_reading_points_without_rounding():
     assert grade.score == 4.24
     assert upsert.await_args.args[0] is grade
     assert spec.model_dump()["total_score"] == 4.24
+
+
+async def test_total_an_instructor_pinned_survives_a_new_answer():
+    # "Set total" in the gradebook pins the assignment total. The batch regrade
+    # already leaves a pinned total alone; a student's next answer used to
+    # replace it with the sum of the question grades.
+    spec = _score_spec()
+    rows = [(SimpleNamespace(score=3, comment="autograded"), 3)]
+    grade = SimpleNamespace(score=42, manual_total=True)
+    with (
+        patch.object(
+            core, "fetch_assignment_scores_with_points", AsyncMock(return_value=rows)
+        ),
+        patch.object(core, "fetch_grade", AsyncMock(return_value=grade)),
+        patch.object(core, "upsert_grade", AsyncMock()) as upsert,
+        patch.object(core, "attempt_lti1p3_score_update", AsyncMock()) as lti1p3,
+        patch.object(core, "schedule_lti1p1_score_push", AsyncMock()) as lti1p1,
+    ):
+        total = await core.compute_total_score(spec, _student())
+
+    assert grade.score == 42
+    # The assignment page shows the student the sum of their question scores.
+    assert total == spec.total_score == 3
+    upsert.assert_not_called()
+    lti1p3.assert_not_called()
+    lti1p1.assert_not_called()
 
 
 async def test_last_answer_selectquestion_grade_is_stored_under_the_selector():

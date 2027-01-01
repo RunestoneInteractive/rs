@@ -255,6 +255,17 @@ async def compute_total_score(
     # Now update the grade table with the new total
 
     grade = await fetch_grade(user.id, scoreSpec.assignment_id)
+    if grade and grade.manual_total:
+        # An instructor pinned this total with "Set total" in the gradebook.
+        # Keep it, and don't send the computed sum to the LMS. The student still
+        # sees the sum of their question scores, which is what the assignment
+        # page shows.
+        rslogger.debug(
+            f"Leaving manual total for {user.username} assignment "
+            f"{scoreSpec.assignment_id} at {grade.score}"
+        )
+        scoreSpec.total_score = total
+        return total
     if grade:
         grade.score = total
         newGrade = grade
