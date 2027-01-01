@@ -407,6 +407,8 @@ from rsptx.db.crud import (  # noqa: E402
     create_assignment_question,
     create_question,
     create_useinfo_entry,
+    create_deadline_exception,
+    fetch_all_deadline_exceptions,
     fetch_assigned_question_ids,
     fetch_assignment_questions,
     fetch_course,
@@ -1659,3 +1661,103 @@ async def test_question_can_be_created_and_copied_into_own_assignment(
 
     attached = {row[0] for row in (await _rows(exercise_target.id)).values()}
     assert {created.id, copied_id} <= attached
+
+
+# ---------------------------------------------------------------------------
+# Accommodations in another course
+# ---------------------------------------------------------------------------
+
+
+async def _accommodations(course_id):
+    """A course's accommodations as they are in the database, keyed by id."""
+    return {r["row_id"]: r for r in await fetch_all_deadline_exceptions(course_id)}
+
+
+@pytest.fixture(scope="session")
+async def foreign_accommodation(foreign_private_assignment):
+    """An extension in a course the caller does not teach."""
+    return await create_deadline_exception(
+        foreign_private_assignment.course,
+        "testuser1",
+        None,
+        3,
+        None,
+        foreign_private_assignment.id,
+    )
+
+
+@pytest.mark.parametrize("method, body", [("PUT", {"duedate": 99}), ("DELETE", None)])
+async def test_another_courses_accommodation_cannot_be_changed(
+    auth_instructor_client, foreign_accommodation, method, body
+):
+    before = await _accommodations(foreign_accommodation.course_id)
+    assert foreign_accommodation.id in before
+
+    resp = await auth_instructor_client.request(
+        method, f"/instructor/accommodation/{foreign_accommodation.id}", json=body
+    )
+
+    assert resp.status_code == 404
+    assert await _accommodations(foreign_accommodation.course_id) == before
+
+
+@pytest.mark.parametrize(
+    "path, build",
+    [
+        (
+            "accommodation",
+            lambda aid: {"sids": ["testuser1"], "assignment_id": aid, "duedate": 2},
+        ),
+        (
+            "save_exception",
+            lambda aid: {
+                "sid": "testuser1",
+                "time_limit": "",
+                "due_date": 2,
+                "visible": None,
+                "assignment_id": aid,
+                "allowLink": None,
+            },
+        ),
+    ],
+)
+async def test_accommodation_cannot_name_another_courses_assignment(
+    auth_instructor_client, foreign_private_assignment, path, build
+):
+    """The accommodations list shows assignment names, so this would reveal the
+    name of a private assignment."""
+    course = await fetch_course(LATE_COURSE)
+    before = await _accommodations(course.id)
+
+    resp = await auth_instructor_client.post(
+        f"/instructor/{path}", json=build(foreign_private_assignment.id)
+    )
+
+    assert resp.status_code == 404
+    assert await _accommodations(course.id) == before
+
+
+@pytest.mark.parametrize("every_assignment", [True, False])
+async def test_own_accommodation_can_be_created_updated_and_deleted(
+    auth_instructor_client, exercise_target, every_assignment
+):
+    course = await fetch_course(LATE_COURSE)
+    resp = await auth_instructor_client.post(
+        "/instructor/accommodation",
+        json={
+            "sids": ["testuser1"],
+            "assignment_id": None if every_assignment else exercise_target.id,
+            "duedate": 2,
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    row_id = resp.json()["detail"]["accommodations"][0]["id"]
+    url = f"/instructor/accommodation/{row_id}"
+
+    resp = await auth_instructor_client.put(url, json={"duedate": 5})
+    assert resp.status_code == 200, resp.text
+    assert (await _accommodations(course.id))[row_id]["duedate"] == 5
+
+    resp = await auth_instructor_client.delete(url)
+    assert resp.status_code == 200, resp.text
+    assert row_id not in await _accommodations(course.id)

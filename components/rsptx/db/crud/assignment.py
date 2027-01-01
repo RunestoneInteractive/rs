@@ -476,15 +476,20 @@ async def fetch_all_deadline_exceptions(
         ]
 
 
-async def delete_deadline_exception(entry_id: int) -> None:
+async def delete_deadline_exception(entry_id: int, course_id: int) -> int:
     """
-    Delete a deadline exception by its ID.
+    Delete a deadline exception by its ID, if it belongs to the given course.
 
     :param entry_id: int, the ID of the deadline exception to delete
+    :param course_id: int, the course the exception must belong to
+    :return: int, the number of rows deleted (0 if the course has no such row)
     """
-    stmt = delete(DeadlineException).where(DeadlineException.id == entry_id)
+    stmt = delete(DeadlineException).where(
+        (DeadlineException.id == entry_id) & (DeadlineException.course_id == course_id)
+    )
     async with async_session.begin() as session:
-        await session.execute(stmt)
+        res = await session.execute(stmt)
+        return res.rowcount
 
 
 async def upsert_deadline_exception(
@@ -549,6 +554,7 @@ async def upsert_deadline_exception(
 
 async def update_deadline_exception(
     entry_id: int,
+    course_id: int,
     time_limit: Optional[float] = None,
     deadline: Optional[int] = None,
     visible: Optional[bool] = None,
@@ -558,11 +564,16 @@ async def update_deadline_exception(
     Update an existing deadline exception identified by its primary key.
 
     :param entry_id: int, the id of the deadline exception row
-    :return: the updated DeadlineExceptionValidator or None when not found
+    :param course_id: int, the course the exception must belong to
+    :return: the updated DeadlineExceptionValidator, or None when the course has
+        no such row
     """
     async with async_session.begin() as session:
         res = await session.execute(
-            select(DeadlineException).where(DeadlineException.id == entry_id)
+            select(DeadlineException).where(
+                (DeadlineException.id == entry_id)
+                & (DeadlineException.course_id == course_id)
+            )
         )
         existing = res.scalars().first()
         if existing is None:

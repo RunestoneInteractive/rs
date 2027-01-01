@@ -1452,6 +1452,12 @@ async def save_exception(
             status=status.HTTP_401_UNAUTHORIZED, detail="not an instructor"
         )
 
+    refusal = await _outside_course_refusal(
+        course, assignment_ids=[request_data["assignment_id"]]
+    )
+    if refusal:
+        return refusal
+
     # Blank time_limit / due_date fields from the form mean "no change" --
     # store NULL, not an empty string, which the numeric columns reject.
     def blank_to_none(value):
@@ -1963,7 +1969,11 @@ async def delete_accommodations(request: Request, accommodation_id: int, course=
     """
     rslogger.debug(f"Got a request to delete accommodation {accommodation_id}")
     try:
-        await delete_deadline_exception(accommodation_id)
+        if not await delete_deadline_exception(accommodation_id, course.id):
+            return make_json_response(
+                status=status.HTTP_404_NOT_FOUND,
+                detail=f"Accommodation {accommodation_id} not found",
+            )
         return make_json_response(
             status=status.HTTP_200_OK,
             detail={
@@ -2006,6 +2016,12 @@ async def create_or_update_accommodation(
     more students. A NULL assignment_id applies the exception to every
     assignment for the student.
     """
+    refusal = await _outside_course_refusal(
+        course, assignment_ids=[payload.assignment_id]
+    )
+    if refusal:
+        return refusal
+
     try:
         results = []
         for sid in payload.sids:
@@ -2045,6 +2061,7 @@ async def update_accommodation(
     try:
         entry = await update_deadline_exception(
             entry_id=accommodation_id,
+            course_id=course.id,
             time_limit=payload.time_limit,
             deadline=payload.duedate,
             visible=payload.visible,
