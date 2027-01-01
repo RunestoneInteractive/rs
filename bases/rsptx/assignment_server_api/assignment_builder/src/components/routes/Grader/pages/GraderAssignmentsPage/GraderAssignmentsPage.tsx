@@ -264,6 +264,7 @@ export const GraderAssignmentsPage: React.FC = () => {
           enableColumnFilters
           filterResultsLabel="assignments"
           filterResultsTotal={allRows.length}
+          isDataFiltered={dateRange !== null}
           tableFrameClassName={styles.tableWrap}
           enableSortingRemoval={false}
           initialSorting={[{ id: "duedate", desc: false }]}

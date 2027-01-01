@@ -272,6 +272,15 @@ describe("DataGrid", () => {
     expect(status).toHaveTextContent("1 of 5 assignments shown.");
   });
 
+  it("announces the results of a filter the caller applied to the data", () => {
+    holdSearchAnnouncements();
+    renderGrid({ enableColumnFilters: true, filterResultsTotal: 5, isDataFiltered: true });
+
+    settleSearchAnnouncement();
+
+    expect(screen.getByRole("status")).toHaveTextContent("3 of 5 results shown.");
+  });
+
   it("can render the filter status outside the framed table content", () => {
     renderGrid({
       enableGlobalFilter: true,

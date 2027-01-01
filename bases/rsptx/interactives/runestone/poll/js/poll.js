@@ -4,7 +4,12 @@ __date__ = 6/12/2015  */
 "use strict";
 
 import RunestoneBase from "../../common/js/runestonebase.js";
+import { getAccessibleElementText } from "../../common/js/mathjax-a11y.js";
 import "../css/poll.css";
+
+// How long to wait before announcing a vote. An arrow key both moves focus to
+// the next choice and votes for it, and a focus move cuts off speech.
+const ANNOUNCEMENT_DELAY = 500;
 
 export default class Poll extends RunestoneBase {
     constructor(opts) {
@@ -101,6 +106,13 @@ export default class Poll extends RunestoneBase {
         this.resultsDiv.id = this.divid + "_results";
         this.containerDiv.appendChild(this.pollForm);
         this.containerDiv.appendChild(this.resultsDiv);
+        // A separate live region, because the results are also shown when the
+        // page loads, and that should not be announced.
+        this.liveRegion = document.createElement("div");
+        this.liveRegion.classList.add("visuallyhidden");
+        this.liveRegion.setAttribute("role", "status");
+        this.liveRegion.setAttribute("aria-live", "polite");
+        this.containerDiv.appendChild(this.liveRegion);
         this.origElem.replaceWith(this.containerDiv);
         this.queueMathJax(this.containerDiv);
     }
@@ -113,6 +125,17 @@ export default class Poll extends RunestoneBase {
         this.textfield.placeholder = "Any comments?";
         this.pollForm.appendChild(this.textfield);
         this.pollForm.appendChild(document.createElement("br"));
+    }
+    // Replaces any announcement still waiting, so voting for several choices in
+    // a row announces only the last. Emptying the region first makes a repeated
+    // message count as a change.
+    announce(message) {
+        clearTimeout(this.announcementTimeout);
+        this.liveRegion.textContent = "";
+        this.announcementTimeout = setTimeout(() => {
+            this.announcementTimeout = null;
+            this.liveRegion.textContent = message;
+        }, ANNOUNCEMENT_DELAY);
     }
     async submitPoll() {
         //checks the poll, sets localstorage and submits to the server
@@ -135,35 +158,55 @@ export default class Poll extends RunestoneBase {
             act = poll_val;
         }
         var eventInfo = { event: "poll", act: act, div_id: this.divid };
+        this.latestVote = eventInfo;
         // log the response to the database
-        this.logBookEvent(eventInfo); // in runestonebase.js
+        const voteSaved = this.logBookEvent(eventInfo); // in runestonebase.js
         // log the fact that the user has answered the poll to local storage
         let onlineResponse = "Thanks, your response has been recorded";
         let offlineResponse = "Thanks, your answers are not recorded";
-        let onlineUpdate = "Only Your last reponse is recorded";
+        let onlineUpdate = "Only your last response is recorded";
         let offlineUpdate = "Thanks, your answers are not recorded";
         localStorage.setItem(this.divid, "true");
+        let message;
         if (!document.getElementById(`${this.divid}_sent`)) {
+            message = eBookConfig.useRunestoneServices
+                ? onlineResponse
+                : offlineResponse;
             const span = document.createElement("span");
             span.id = `${this.divid}_sent`;
-            span.innerHTML = `<strong>${eBookConfig.useRunestoneServices ? onlineResponse : offlineResponse}</strong>`;
+            span.innerHTML = `<strong>${message}</strong>`;
             this.pollForm.appendChild(span);
         } else {
+            message = eBookConfig.useRunestoneServices
+                ? onlineUpdate
+                : offlineUpdate;
             const sentEl = document.getElementById(`${this.divid}_sent`);
-            sentEl.innerHTML = `<strong>${eBookConfig.useRunestoneServices ? onlineUpdate : offlineUpdate}</strong>`;
+            sentEl.innerHTML = `<strong>${message}</strong>`;
         }
+        this.announce(message);
         // show the results of the poll
         if (this.resultsViewer === "all") {
             var data = {};
             data.div_id = this.divid;
             data.course = eBookConfig.course;
             try {
+                // Results requested before the vote is saved leave it out, and
+                // showing them would select the previous vote again.
+                await voteSaved;
                 const params = new URLSearchParams(data);
                 const resp = await fetch(
                     `${eBookConfig.new_server_prefix}/assessment/getpollresults?${params.toString()}`,
                 );
                 const json = await resp.json();
+                // A newer vote shows its own results.
+                if (this.latestVote !== eventInfo) return;
                 this.showPollResults(json);
+                // Results that arrive late follow a message already spoken.
+                this.announce(
+                    this.announcementTimeout
+                        ? `${message}. ${this.resultsSummary}`
+                        : this.resultsSummary,
+                );
             } catch (e) {
                 this.indicate_component_ready();
             }
@@ -189,6 +232,7 @@ export default class Poll extends RunestoneBase {
             this.resultsDiv.innerHTML = `<b>Results:</b> ${total} responses <br><br>`;
             var list = document.createElement("div");
             list.classList.add("results-container");
+            const spokenResults = [];
             for (var i = 0; i < this.optionList.length; i++) {
                 var count;
                 var percent;
@@ -200,6 +244,10 @@ export default class Poll extends RunestoneBase {
                     percent = 0;
                 }
                 var text = count + " (" + Math.round(10 * percent) / 10 + "%)"; // round percent to 10ths
+                const choice = getAccessibleElementText(
+                    this.optsArray[i].parentElement,
+                );
+                spokenResults.push(`${choice}: ${text}.`);
                 let progressCounterEl = document.createElement("div");
                 progressCounterEl.className = "progresscounter";
                 progressCounterEl.innerText = `${i + 1}. `;
@@ -227,6 +275,9 @@ export default class Poll extends RunestoneBase {
                 list.appendChild(progressBarEl);
             }
             this.resultsDiv.appendChild(list);
+            // The results on the page only number the choices, so the
+            // announcement names them.
+            this.resultsSummary = `Results: ${total} responses. ${spokenResults.join(" ")}`;
         }
         this.indicate_component_ready();
     }

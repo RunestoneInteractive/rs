@@ -91,6 +91,11 @@ describe("Accommodations", () => {
     expect(document.title).toBe("Manage accommodations — Runestone Academy");
   });
 
+  it("focuses its heading when the page opens", () => {
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1, name: "Manage accommodations" })).toHaveFocus();
+  });
+
   it("saves an all-assignment accommodation through the unified API", async () => {
     renderPage();
 
