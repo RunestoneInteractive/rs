@@ -21,6 +21,7 @@ from rsptx.db.crud import (  # noqa: E402
     fetch_assignment_by_name,
     fetch_course,
     fetch_question,
+    fetch_qualified_questions,
     search_exercises,
     unretire_question_by_name,
     update_question,
@@ -537,6 +538,33 @@ async def test_retired_question_drops_out_of_search(auth_editor_client):
 
     after = await search_exercises(criteria, owner="test_editor")
     assert after["exercises"] == []
+
+
+async def test_retired_question_stays_out_of_practice(auth_editor_client):
+    """A flagged question is kept out of the practice tool. Retiring clears the
+    flag, which must not make the question eligible for new flashcards."""
+    name = "editor_test_retire_practice"
+    topic = ("retire_practice_chap", "retire_practice_sub")
+    question = await _make_question(name, flagged=False)
+    question.practice = True
+    question.topic = "/".join(topic)
+    await update_question(question)
+    await _assign_question(question)
+
+    live = await fetch_qualified_questions(EDITED_BASE_COURSE, *topic)
+    assert [q.name for q in live] == [name]
+
+    question.review_flag = True
+    await update_question(question)
+    assert await fetch_qualified_questions(EDITED_BASE_COURSE, *topic) == []
+
+    resp = await auth_editor_client.post(
+        "/editor/retire_question",
+        json={"name": name, "base_course": EDITED_BASE_COURSE},
+    )
+
+    assert resp.status_code == 200
+    assert await fetch_qualified_questions(EDITED_BASE_COURSE, *topic) == []
 
 
 async def test_retire_unassigned_question_is_rejected(auth_editor_client):
