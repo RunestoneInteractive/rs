@@ -3070,14 +3070,17 @@ wheels = [
 
 [[package]]
 name = "pdfcropmargins"
-version = "1.0.9"
+version = "2.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pillow" },
-    { name = "pypdf2" },
+    { name = "pymupdf" },
     { name = "wheel" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/24/d9/d9bb0286d9c8e0aa2a752c7bad654f6491daefaab6b1737544ab62caf0db/pdfCropMargins-1.0.9.tar.gz", hash = "sha256:e9b1304e07955eeb0a3b440534f5ee8c0d849ff98dd433db0cee1346be4a05e2", size = 1843993, upload-time = "2022-07-15T01:27:20.105Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/57/67/b543a3f76b4033ed463da776f35df9b18cba6b58c6706d67ee1b0b57d7bf/pdfcropmargins-2.2.1.tar.gz", hash = "sha256:163385c3ad5f19707633c2da754126d292a7daf525d5292006cc4e981ad7b484", size = 842201, upload-time = "2025-04-20T20:59:18.489Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/46/c93c4e41cc7a36212ffec96373091bd2d95ceef7bdc8526498af59b4efc1/pdfcropmargins-2.2.1-py3-none-any.whl", hash = "sha256:42730dde4f500a32380c0e34631eb2ac00bf627c91c2aa9eb8554faef128f502", size = 808514, upload-time = "2025-04-20T20:59:16.217Z" },
+]
 
 [[package]]
 name = "pexpect"
@@ -3282,7 +3285,7 @@ wheels = [
 
 [[package]]
 name = "prefig"
-version = "0.7.9"
+version = "0.8.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -3291,11 +3294,12 @@ dependencies = [
     { name = "networkx" },
     { name = "numpy" },
     { name = "scipy" },
+    { name = "segno" },
     { name = "shapely" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/35/4b/d2a0f1c0c5be2147a0821bca5958c17e45fbd169bfdc8dd532fdf8f49ffa/prefig-0.7.9.tar.gz", hash = "sha256:0a1a1d9ebe31f20a6766e3b3ccb66cc3a996440883b64b6fc21c7c74a6171b69", size = 155069, upload-time = "2026-09-27T22:44:07.166Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/9b/08a404663cbf7d7044901cd3d3e3a4c6c452709c27ef8880ac09c5e42749/prefig-0.8.2.tar.gz", hash = "sha256:91ca0bb5b38c0b84884b722d9ec8471d122b8ca2598563812ba601a929a49098", size = 165699, upload-time = "2026-12-29T18:01:48.137Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ed/36/b118654f1b1e3e4c942624e8e6daf5e69da8bb57d0d9baf747fa11ac8304/prefig-0.7.9-py3-none-any.whl", hash = "sha256:2f62f74b04dd85f5c2358e59dc7cc0f68b93648f7d676c2c4c5d8f98ccd06702", size = 181858, upload-time = "2026-09-27T22:44:05.761Z" },
+    { url = "https://files.pythonhosted.org/packages/5d/0c/dab48ec5c9a37e78b6757d01452bde5997e868f29b973d09e97548fb12e2/prefig-0.8.2-py3-none-any.whl", hash = "sha256:486e533d56ecaa20fc7a45f3de5707b687d8c7a085ff2d9c17beab0424227ca1", size = 193183, upload-time = "2026-12-29T18:01:46.65Z" },
 ]
 
 [package.optional-dependencies]
@@ -3305,7 +3309,7 @@ text = [
 
 [[package]]
 name = "pretext"
-version = "2.59.0"
+version = "2.61.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "citeproc-py" },
@@ -3321,14 +3325,13 @@ dependencies = [
     { name = "psutil" },
     { name = "pydantic-xml" },
     { name = "pymupdf" },
-    { name = "pypdf2" },
     { name = "qrcode" },
     { name = "requests" },
     { name = "single-version" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/ec/42d91ed1c9c57746493357af7c1a45c71c50a8b94eee412ee3747d750a43/pretext-2.59.0.tar.gz", hash = "sha256:02ef7d24c8ac6c9eac300e52c936df543975f91cbf2cb10cb344249cf92d4a28", size = 15663769, upload-time = "2026-12-09T15:17:40.653Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ac/0b/bac07d2e70c182e42c80331749f9477faeecbd3d23a503bb05bef9e9b376/pretext-2.61.0.tar.gz", hash = "sha256:29a2698b6e8dfbc740a00fa6749a32289a71be2d2905528bd557f1d645e82824", size = 18292800, upload-time = "2026-12-31T21:04:13.059Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/02/df/5258e8b1db3cf5c1953914cf9a3a4cc65d642f24eadc9abab92da9ebe33a/pretext-2.59.0-py3-none-any.whl", hash = "sha256:e51d59052e53575f76eb3085ef92b2caf770b01b98c6e2d30fa6f674c6c7cbaa", size = 14870886, upload-time = "2026-12-09T15:17:37.254Z" },
+    { url = "https://files.pythonhosted.org/packages/14/5c/6fabfd9f76c8fcbd8edbf9d1283a78101bc389ee60aa60d459a5dbef3d2b/pretext-2.61.0-py3-none-any.whl", hash = "sha256:1ce4ac2e620e3014aa33e515de8df9642f24ed52c81ee2cc8330f46d2a555656", size = 17485854, upload-time = "2026-12-31T21:04:09.308Z" },
 ]
 
 [package.optional-dependencies]
@@ -3906,15 +3909,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e4/11/b213bebff182584360cb8d17c72c1677fec5c5c228de439e63bcf8ab1c8f/pyparsing-3.3.3.tar.gz", hash = "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36", size = 1050487, upload-time = "2026-09-20T20:59:05.609Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/38/bb/d215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5/pyparsing-3.3.3-py3-none-any.whl", hash = "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4", size = 126420, upload-time = "2026-09-20T20:59:04.025Z" },
-]
-
-[[package]]
-name = "pypdf2"
-version = "2.5.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f2/bb/c493d1b2b5a00fc81618e955c35079c5e3f6df80c8a1e656c781710a8fac/PyPDF2-2.5.0.tar.gz", hash = "sha256:5802b1f40fa79be1b5ab9edc95a4e7f7e73399589db4f0e66ca831f449e7a2cd", size = 192290, upload-time = "2022-07-10T14:17:51.016Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b2/54/14f9ce3287c995e290206c1a75287aa308e961109fe6a3fb2a91b01a67e3/PyPDF2-2.5.0-py3-none-any.whl", hash = "sha256:72212067234907341df620e59d6713ec702fa3300cda4559175a71f6fcd12a83", size = 200357, upload-time = "2022-07-10T14:17:48.907Z" },
 ]
 
 [[package]]
@@ -4723,6 +4717,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/cf/d9/135be205d9de8783193aff9cc3bf483a03a38e4b29432c954e8cb66ac14e/scipy-1.18.1-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:179ce34a8d0fe273d8883ba59e17e052247d08973dfcb743ca52bb1cce2d60b0", size = 37521946, upload-time = "2026-08-21T23:28:35.245Z" },
     { url = "https://files.pythonhosted.org/packages/5c/a2/5b7d5270621ab7cfa3f7766067bf95dc360b5efb6394694e8143b4156e2b/scipy-1.18.1-cp315-cp315t-win_amd64.whl", hash = "sha256:5632e3ae3d09197c446310cd5187de63e28448ce22f0f67b2b93d97503c0c230", size = 37408295, upload-time = "2026-08-21T23:28:40.724Z" },
     { url = "https://files.pythonhosted.org/packages/63/ad/741c19fcb66755ff953daf9243af8480e4bf3d7fbe57583c178c7d2b6b51/scipy-1.18.1-cp315-cp315t-win_arm64.whl", hash = "sha256:eda632a7981f69730d6281f451db9c1c370993a2c0d7ddb43e2a809a2862b83a", size = 25319710, upload-time = "2026-08-21T23:28:45.713Z" },
+]
+
+[[package]]
+name = "segno"
+version = "1.6.6"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1c/2e/b396f750c53f570055bf5a9fc1ace09bed2dff013c73b7afec5702a581ba/segno-1.6.6.tar.gz", hash = "sha256:e60933afc4b52137d323a4434c8340e0ce1e58cec71439e46680d4db188f11b3", size = 1628586, upload-time = "2025-03-12T22:12:53.324Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/02/12c73fd423eb9577b97fc1924966b929eff7074ae6b2e15dd3d30cb9e4ae/segno-1.6.6-py3-none-any.whl", hash = "sha256:28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7", size = 76503, upload-time = "2025-03-12T22:12:48.106Z" },
 ]
 
 [[package]]
