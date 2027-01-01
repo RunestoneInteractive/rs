@@ -1,5 +1,5 @@
 import datetime
-from typing import List, NamedTuple, Optional, TypedDict
+from typing import List, NamedTuple, Optional, TypedDict, Iterable, Set
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import HTTPException, status
 from asyncpg.exceptions import UniqueViolationError
@@ -1147,6 +1147,42 @@ async def add_assignment_question(
         assignment.updated_date = canonical_utcnow()
 
         await session.commit()
+
+
+async def fetch_assignment_ids_in_course(
+    assignment_ids: Iterable[int], course_id: int
+) -> Set[int]:
+    """Return the ids, out of ``assignment_ids``, of assignments in a course."""
+    ids = set(assignment_ids)
+    if not ids:
+        return set()
+
+    query = select(Assignment.id).where(
+        Assignment.id.in_(ids) & (Assignment.course == course_id)
+    )
+    async with async_session() as session:
+        return set((await session.execute(query)).scalars().all())
+
+
+async def fetch_assignment_question_ids_outside_course(
+    assignment_question_ids: Iterable[int], course_id: int
+) -> Set[int]:
+    """Return the assignment_questions ids that belong to some other course.
+
+    An id with no row is not reported: a page can hold the id of a row that has
+    since been removed, and acting on it changes nothing.
+    """
+    ids = set(assignment_question_ids)
+    if not ids:
+        return set()
+
+    query = (
+        select(AssignmentQuestion.id)
+        .join(Assignment, Assignment.id == AssignmentQuestion.assignment_id)
+        .where(AssignmentQuestion.id.in_(ids) & (Assignment.course != course_id))
+    )
+    async with async_session() as session:
+        return set((await session.execute(query)).scalars().all())
 
 
 async def reorder_assignment_questions(question_ids: List[int]):

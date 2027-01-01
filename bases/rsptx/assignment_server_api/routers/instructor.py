@@ -21,7 +21,7 @@ from fastapi.responses import (
     StreamingResponse,
 )
 from pydantic import BaseModel
-from typing import List, Optional, Annotated
+from typing import List, Optional, Annotated, Iterable
 
 # Local application imports
 # -------------------------
@@ -31,6 +31,8 @@ from rsptx.db.crud import (
     create_invoice_request,
     delete_lti_course,
     duplicate_assignment,
+    fetch_assignment_ids_in_course,
+    fetch_assignment_question_ids_outside_course,
     fetch_assignment_questions,
     fetch_assignments,
     fetch_problem_data,
@@ -662,6 +664,38 @@ async def do_update_question(
     )
 
 
+async def _outside_course_refusal(
+    course,
+    assignment_ids: Iterable[Optional[int]] = (),
+    assignment_question_ids: Iterable[Optional[int]] = (),
+):
+    """Refuse a request that would change another course's assignments.
+
+    Return a 404 response to refuse, or ``None`` to let the request through.
+    The CRUD functions key off ids from the request, and the role check only
+    says the caller instructs *their own* course, so any route that changes an
+    assignment has to check both the assignments and the assignment_questions
+    rows it was given. One bad id refuses the whole request.
+
+    Rows that no longer exist are let through; see
+    ``fetch_assignment_question_ids_outside_course``.
+    """
+    wanted = {i for i in assignment_ids if i is not None}
+    row_ids = {i for i in assignment_question_ids if i is not None}
+    if wanted == await fetch_assignment_ids_in_course(
+        wanted, course.id
+    ) and not await fetch_assignment_question_ids_outside_course(row_ids, course.id):
+        return None
+
+    rslogger.error(
+        f"Refused a change outside {course.course_name}: "
+        f"assignments {wanted}, assignment questions {row_ids}"
+    )
+    return make_json_response(
+        status=status.HTTP_404_NOT_FOUND, detail="Assignment not found"
+    )
+
+
 async def _retired_question_refusal(question_ids: List[int]):
     """Decide whether ``question_ids`` may be newly attached to an assignment.
 
@@ -853,6 +887,16 @@ async def assignment_questions_batch(
     The request_data is validated to ensure it contains required fields from both
     AssignmentQuestionValidator and QuestionValidator.
     """
+    # Check assignment_id too: it is written to the row, so it could otherwise
+    # move one of the caller's own rows into another course's assignment.
+    refusal = await _outside_course_refusal(
+        course,
+        assignment_ids=[aq.get("assignment_id") for aq in request_data],
+        assignment_question_ids=[aq.get("id") for aq in request_data],
+    )
+    if refusal:
+        return refusal
+
     try:
         await update_multiple_assignment_questions(request_data)
     except Exception as e:
@@ -874,6 +918,14 @@ async def up_assignment_question(
     response_class=JSONResponse,
     course=None,
 ):
+    refusal = await _outside_course_refusal(
+        course,
+        assignment_ids=[request_data.assignment_id],
+        assignment_question_ids=[request_data.id],
+    )
+    if refusal:
+        return refusal
+
     try:
         await update_assignment_question(
             AssignmentQuestionValidator(**request_data.model_dump())
@@ -889,11 +941,19 @@ async def up_assignment_question(
 
 @router.put("/assignment_exercises")
 @instructor_role_required()
+@with_course()
 async def put_assignment_exercises(
     request: Request,
     request_data: UpdateAssignmentExercisesPayload,
+    course=None,
 ):
     rslogger.debug(f"Received payload: {request_data.dict()}")
+    refusal = await _outside_course_refusal(
+        course, assignment_ids=[request_data.assignmentId]
+    )
+    if refusal:
+        return refusal
+
     refusal = await _retired_question_refusal(request_data.idsToAdd or [])
     if refusal:
         return refusal
@@ -924,6 +984,13 @@ async def remove_assignment_questions_ep(
         return make_json_response(
             status=status.HTTP_401_UNAUTHORIZED, detail="not an instructor"
         )
+    course = await fetch_course(user.course_name)
+    refusal = await _outside_course_refusal(
+        course, assignment_question_ids=request_data
+    )
+    if refusal:
+        return refusal
+
     rslogger.debug(f"Removing assignment questions: {request_data}")
     try:
         await remove_assignment_questions(request_data)
@@ -948,6 +1015,13 @@ async def reorder_assignment_questions_ep(
         return make_json_response(
             status=status.HTTP_401_UNAUTHORIZED, detail="not an instructor"
         )
+
+    course = await fetch_course(user.course_name)
+    refusal = await _outside_course_refusal(
+        course, assignment_question_ids=request_data
+    )
+    if refusal:
+        return refusal
 
     try:
         await reorder_assignment_questions(request_data)
@@ -1516,6 +1590,12 @@ async def question_creation(
         request_data.author = user.first_name + " " + user.last_name
 
     course = await fetch_course(user.course_name)
+    # Before creating anything, or a refusal would leave a stray question.
+    refusal = await _outside_course_refusal(
+        course, assignment_ids=[request_data.assignment_id]
+    )
+    if refusal:
+        return refusal
 
     # Exclude assignment_id and is_reading parameters
     question_data = {
@@ -1823,6 +1903,11 @@ async def copy_question_endpoint(
         assignment_id = None
         if request_data.copy_to_assignment and request_data.assignment_id:
             assignment_id = request_data.assignment_id
+            refusal = await _outside_course_refusal(
+                course, assignment_ids=[assignment_id]
+            )
+            if refusal:
+                return refusal
 
         new_question = await copy_question(
             original_question_id=request_data.original_question_id,

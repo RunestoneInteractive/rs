@@ -408,7 +408,9 @@ from rsptx.db.crud import (  # noqa: E402
     create_question,
     create_useinfo_entry,
     fetch_assigned_question_ids,
+    fetch_assignment_questions,
     fetch_course,
+    fetch_question,
     retire_question_by_name,
 )
 from rsptx.db.models import (  # noqa: E402
@@ -1417,3 +1419,243 @@ async def test_assignment_exercises_can_remove_a_retired_question(
 
     assert resp.status_code == 200
     assert question.id not in await fetch_assigned_question_ids([question.id])
+
+
+# ---------------------------------------------------------------------------
+# Changing an assignment in another course
+# ---------------------------------------------------------------------------
+
+
+async def _make_row(assignment_id, question_id, priority=7):
+    return await create_assignment_question(
+        AssignmentQuestionValidator(
+            assignment_id=assignment_id,
+            question_id=question_id,
+            points=10,
+            activities_required=0,
+            reading_assignment=False,
+            sorting_priority=priority,
+            which_to_grade="best_answer",
+            autograde="pct_correct",
+        )
+    )
+
+
+async def _rows(assignment_id):
+    """The assignment's rows as they are in the database, keyed by id."""
+    return {
+        r.AssignmentQuestion.id: (
+            r.AssignmentQuestion.question_id,
+            r.AssignmentQuestion.points,
+            r.AssignmentQuestion.sorting_priority,
+        )
+        for r in await fetch_assignment_questions(assignment_id)
+    }
+
+
+@pytest.fixture(scope="session")
+async def foreign_row(foreign_private_assignment):
+    """A question in an assignment of a course the caller does not teach."""
+    question = await _add_question("foreign_row_q")
+    return await _make_row(foreign_private_assignment.id, question.id)
+
+
+@pytest.fixture(scope="session")
+async def own_row(exercise_target):
+    """A question in an assignment of the caller's own course."""
+    question = await _add_question("own_row_q")
+    return await _make_row(exercise_target.id, question.id)
+
+
+def _row_payload(row, **changes):
+    return {**row.model_dump(), "points": 99, **changes}
+
+
+def _new_question_payload(name, assignment_id):
+    return {
+        "name": name,
+        "source": "src",
+        "question_type": "mchoice",
+        "htmlsrc": "<p>q</p>",
+        "question_json": "{}",
+        "chapter": "ch1",
+        "subchapter": "sub1",
+        "points": 1,
+        "is_reading": False,
+        "assignment_id": assignment_id,
+    }
+
+
+@pytest.mark.parametrize(
+    "method, path, build",
+    [
+        pytest.param(
+            "PUT",
+            "assignment_question",
+            lambda own, foreign: _row_payload(foreign),
+            id="update-row",
+        ),
+        pytest.param(
+            "PUT",
+            "assignment_question",
+            lambda own, foreign: _row_payload(foreign, assignment_id=own.assignment_id),
+            id="steal-row",
+        ),
+        pytest.param(
+            "PUT",
+            "assignment_question",
+            lambda own, foreign: _row_payload(own, assignment_id=foreign.assignment_id),
+            id="move-own-row-out",
+        ),
+        pytest.param(
+            "PUT",
+            "assignment_question/batch",
+            lambda own, foreign: [_row_payload(own), _row_payload(foreign)],
+            id="batch-update",
+        ),
+        pytest.param(
+            "PUT",
+            "assignment_question/batch",
+            lambda own, foreign: [
+                {"id": foreign.id, "question_id": foreign.question_id, "points": 99}
+            ],
+            id="batch-update-without-assignment-id",
+        ),
+        pytest.param(
+            "PUT",
+            "assignment_question/batch",
+            lambda own, foreign: [
+                _row_payload(own, assignment_id=foreign.assignment_id)
+            ],
+            id="batch-move-own-row-out",
+        ),
+        pytest.param(
+            "PUT",
+            "assignment_exercises",
+            lambda own, foreign: {
+                "isReading": False,
+                "assignmentId": foreign.assignment_id,
+                "idsToAdd": [own.question_id],
+            },
+            id="add-exercises",
+        ),
+        pytest.param(
+            "PUT",
+            "assignment_exercises",
+            lambda own, foreign: {
+                "isReading": False,
+                "assignmentId": foreign.assignment_id,
+                "idsToRemove": [foreign.id],
+            },
+            id="remove-exercises",
+        ),
+        pytest.param(
+            "POST",
+            "remove_assignment_questions",
+            lambda own, foreign: [own.id, foreign.id],
+            id="remove-rows",
+        ),
+        pytest.param(
+            "POST",
+            "reorder_assignment_questions",
+            lambda own, foreign: [foreign.id, own.id],
+            id="reorder-rows",
+        ),
+        pytest.param(
+            "POST",
+            "question",
+            lambda own, foreign: _new_question_payload(
+                "stray_question", foreign.assignment_id
+            ),
+            id="create-question",
+        ),
+        pytest.param(
+            "POST",
+            "copy_question",
+            lambda own, foreign: {
+                "original_question_id": own.question_id,
+                "new_name": "stray_question",
+                "copy_to_assignment": True,
+                "assignment_id": foreign.assignment_id,
+            },
+            id="copy-question",
+        ),
+    ],
+)
+async def test_another_courses_assignment_cannot_be_changed(
+    auth_instructor_client, own_row, foreign_row, method, path, build
+):
+    """Refused outright: neither course's assignment changes, even when part of
+    the request was the caller's own to make."""
+    before = [
+        await _rows(own_row.assignment_id),
+        await _rows(foreign_row.assignment_id),
+    ]
+
+    resp = await auth_instructor_client.request(
+        method, f"/instructor/{path}", json=build(own_row, foreign_row)
+    )
+
+    assert resp.status_code == 404
+    assert [
+        await _rows(own_row.assignment_id),
+        await _rows(foreign_row.assignment_id),
+    ] == before
+    assert await fetch_question("stray_question", basecourse=LATE_COURSE) is None
+
+
+async def test_own_rows_can_be_updated_reordered_and_removed(
+    auth_instructor_client, exercise_target
+):
+    """The course check lets an instructor's ordinary edits through, including
+    a list that still names a row removed a moment ago."""
+    first = await _make_row(exercise_target.id, (await _add_question("own_edit_q1")).id)
+    second = await _make_row(
+        exercise_target.id, (await _add_question("own_edit_q2")).id
+    )
+
+    async def send(method, path, body):
+        resp = await auth_instructor_client.request(
+            method, f"/instructor/{path}", json=body
+        )
+        assert resp.status_code == 200, resp.text
+        return await _rows(exercise_target.id)
+
+    rows = await send("PUT", "assignment_question", _row_payload(first, points=3))
+    assert rows[first.id][1] == 3
+    rows = await send(
+        "PUT", "assignment_question/batch", [_row_payload(second, points=4)]
+    )
+    assert rows[second.id][1] == 4
+    rows = await send("POST", "reorder_assignment_questions", [second.id, first.id])
+    assert (rows[second.id][2], rows[first.id][2]) == (0, 1)
+    rows = await send("POST", "remove_assignment_questions", [first.id])
+    assert first.id not in rows
+    rows = await send("POST", "remove_assignment_questions", [first.id, second.id])
+    assert second.id not in rows
+
+
+async def test_question_can_be_created_and_copied_into_own_assignment(
+    auth_instructor_client, exercise_target
+):
+    resp = await auth_instructor_client.post(
+        "/instructor/question",
+        json=_new_question_payload("own_created_q", exercise_target.id),
+    )
+    assert resp.status_code == 201, resp.text
+    created = await fetch_question("own_created_q", basecourse=LATE_COURSE)
+
+    resp = await auth_instructor_client.post(
+        "/instructor/copy_question",
+        json={
+            "original_question_id": created.id,
+            "new_name": "own_copied_q",
+            "copy_to_assignment": True,
+            "assignment_id": exercise_target.id,
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    copied_id = resp.json()["detail"]["question_id"]
+
+    attached = {row[0] for row in (await _rows(exercise_target.id)).values()}
+    assert {created.id, copied_id} <= attached
