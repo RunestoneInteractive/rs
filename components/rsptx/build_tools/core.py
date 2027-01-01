@@ -223,7 +223,9 @@ def _build_ptx_book(config, gen, manifest, course, click=click, target="runeston
                 click.echo("Generating assets")
                 rs.generate_assets(only_changed=False, skip_cache=True)
 
-            rs.build()  # build the book, generating assets as needed
+            rs.build(
+                latest_runestone=True
+            )  # build the book, generating assets as needed
         finally:
             # Books are built one after another in the same process, so leaving
             # the handler attached would make later builds feed dead buffers.
