@@ -4360,7 +4360,7 @@ wheels = [
 
 [[package]]
 name = "rs"
-version = "9.4.8"
+version = "9.4.9"
 source = { editable = "." }
 default-groups = ["dev", "docs"]
 dependencies = [
