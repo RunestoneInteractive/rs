@@ -146,6 +146,9 @@ async def fetch_qualified_questions(
         )
         & (Question.practice == True)  # noqa: E712
         & (Question.review_flag == False)  # noqa: E712
+        # Retiring clears review_flag, so that test alone would let a retired
+        # question back in.
+        & Question.retired_on.is_(None)
     )
     async with async_session() as session:
         res = await session.execute(query)

@@ -50,6 +50,8 @@ from rsptx.db.crud import (
     create_user_course_entry,
     delete_course_completely,
     delete_user,
+    fetch_retired_questions,
+    unretire_question_by_name,
     fetch_all_course_attributes,
     fetch_assignments,
     fetch_assignment_by_name,
@@ -2399,6 +2401,52 @@ def backfill_question_json(config, basecourse, question_types, name, dry_run, ve
     with engine.begin() as conn:
         conn.execute(update, updates)
     click.echo(f"Wrote question_json for {len(updates)} questions.")
+
+
+# command group for managing the questions (exercise) table
+
+
+@cli.group()
+@click.pass_context
+def questions(ctx):
+    """subcommands for managing retired exercises"""
+    pass
+
+
+@questions.command("listretired")
+@click.pass_context
+@click.option("--base-course", default=None, help="Limit to one base course")
+async def questions_listretired(ctx, base_course):
+    """
+    List exercises editors have retired, newest retirement last.
+    """
+    retired = await fetch_retired_questions(canonical_utcnow(), base_course)
+    if not retired:
+        click.echo("No exercises are retired.")
+        return
+
+    for q in retired:
+        click.echo(
+            f"{q.retired_on:%Y-%m-%d}  {q.base_course:30} {q.name:40} "
+            f"retired by {q.retired_by or 'unknown'}"
+        )
+    click.echo(f"\n{len(retired)} retired exercise(s).")
+
+
+@questions.command("unretire")
+@click.pass_context
+@click.argument("name")
+@click.argument("base_course")
+async def questions_unretire(ctx, name, base_course):
+    """
+    Put retired exercise NAME in BASE_COURSE back into circulation.
+    """
+    count = await unretire_question_by_name(name, base_course)
+    if count:
+        click.echo(f"{name} is searchable again.")
+    else:
+        click.echo(f"No exercise named {name} in {base_course}.")
+        sys.exit(-1)
 
 
 if __name__ == "__main__":
