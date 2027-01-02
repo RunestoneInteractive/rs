@@ -632,6 +632,13 @@ async def do_update_question(
         return make_json_response(
             status=status.HTTP_404_NOT_FOUND, detail="Question not found"
         )
+    # Every course using the book shares its questions, so only the question's
+    # owner may change one. Anyone else can copy it and edit the copy.
+    if existing.owner is None or existing.owner != user.username:
+        return make_json_response(
+            status=status.HTTP_403_FORBIDDEN,
+            detail="You are not the owner of this question and cannot edit it",
+        )
     rslogger.debug(f"Updating question: {request_data}")
     if request_data.author is None:
         request_data.author = user.first_name + " " + user.last_name
@@ -898,7 +905,7 @@ async def assignment_questions_batch(
         return refusal
 
     try:
-        await update_multiple_assignment_questions(request_data)
+        await update_multiple_assignment_questions(request_data, user.username)
     except Exception as e:
         rslogger.error(f"Error updating assignment questions: {e}")
         return make_json_response(

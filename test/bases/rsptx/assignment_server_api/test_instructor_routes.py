@@ -1664,6 +1664,105 @@ async def test_question_can_be_created_and_copied_into_own_assignment(
 
 
 # ---------------------------------------------------------------------------
+# Only a question's owner may change the question itself
+# ---------------------------------------------------------------------------
+
+
+async def _add_owned_question(name, owner):
+    return await create_question(
+        QuestionValidator(
+            base_course=LATE_COURSE,
+            name=name,
+            chapter="ch1",
+            subchapter="sub1",
+            author="original author",
+            htmlsrc="<p>original</p>",
+            question="original source",
+            timestamp=canonical_utcnow(),
+            question_type="mchoice",
+            is_private=False,
+            from_source=False,
+            review_flag=False,
+            owner=owner,
+        )
+    )
+
+
+def _update_question_payload(question):
+    return {
+        "id": question.id,
+        "name": question.name,
+        "source": "changed source",
+        "question_type": "mchoice",
+        "htmlsrc": "<p>changed</p>",
+        "question_json": "{}",
+    }
+
+
+NOT_MINE = pytest.mark.parametrize(
+    "stored_owner", [None, "", "someone_else"], ids=["unowned", "blank", "other"]
+)
+
+
+@NOT_MINE
+@pytest.mark.parametrize("claim", ["stored", "me", "omitted"])
+async def test_claiming_to_own_a_question_does_not_let_you_edit_it(
+    auth_instructor_client, exercise_target, stored_owner, claim
+):
+    """The owner in the request proves nothing. The assignment's own settings
+    are still saved: anyone may set the points for their own assignment."""
+    question = await _add_owned_question(
+        f"not_mine_{stored_owner}_{claim}", stored_owner
+    )
+    row = await _make_row(exercise_target.id, question.id)
+    payload = _row_payload(
+        row, points=4, htmlsrc="<p>changed</p>", author="me", tags="t", is_private=True
+    )
+    if claim != "omitted":
+        payload["owner"] = {"stored": stored_owner, "me": "test_instructor"}[claim]
+
+    resp = await auth_instructor_client.put(
+        "/instructor/assignment_question/batch", json=[payload]
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert (await _rows(exercise_target.id))[row.id][1] == 4
+    assert await fetch_question(question.name, basecourse=LATE_COURSE) == question
+
+
+@pytest.mark.parametrize("claim", ["test_instructor", "someone_else", None])
+async def test_owner_can_edit_their_question_from_the_builder(
+    auth_instructor_client, exercise_target, claim
+):
+    question = await _add_owned_question(f"mine_batch_{claim}", "test_instructor")
+    row = await _make_row(exercise_target.id, question.id)
+
+    resp = await auth_instructor_client.put(
+        "/instructor/assignment_question/batch",
+        json=[_row_payload(row, points=4, htmlsrc="<p>changed</p>", owner=claim)],
+    )
+
+    assert resp.status_code == 200, resp.text
+    after = await fetch_question(question.name, basecourse=LATE_COURSE)
+    assert after.htmlsrc == "<p>changed</p>"
+    assert after.owner == "test_instructor"
+
+
+@NOT_MINE
+async def test_update_question_refuses_anyone_but_the_owner(
+    auth_instructor_client, stored_owner
+):
+    question = await _add_owned_question(f"not_mine_upd_{stored_owner}", stored_owner)
+
+    resp = await auth_instructor_client.post(
+        "/instructor/update_question", json=_update_question_payload(question)
+    )
+
+    assert resp.status_code == 403
+    assert await fetch_question(question.name, basecourse=LATE_COURSE) == question
+
+
+# ---------------------------------------------------------------------------
 # Accommodations in another course
 # ---------------------------------------------------------------------------
 

@@ -398,7 +398,8 @@ class AssignmentQuestionUpdateDict(TypedDict, total=False):
     tags: Optional[str]
     is_private: Optional[bool]
 
-    # Owner field for permission checking
+    # Sent back by the client along with the rest of the row, and ignored: the
+    # server checks the question's stored owner against the logged-in user.
     owner: Optional[str]
 
 

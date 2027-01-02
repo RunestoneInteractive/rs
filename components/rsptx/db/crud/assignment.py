@@ -868,13 +868,16 @@ async def create_assignment_question(
 
 async def update_multiple_assignment_questions(
     exercises: List[AssignmentQuestionUpdateDict],
+    username: str,
 ) -> list[AssignmentQuestionValidator]:
     """
     Update multiple AssignmentQuestion objects with the given data (exercises).
-    Also updates the Question table for fields like question_json, htmlsrc, chapter, subchapter,
-    author, autograde, topic, feedback, name, difficulty, and tags if the user is the owner.
+    Also updates the question itself (``EDITABLE_QUESTION_FIELDS``) if ``username`` owns it.
+    Other courses may use the same question, so for anyone else those fields are ignored and
+    only the assignment's own settings, such as points, are saved.
 
     :param exercises: List of dictionaries with fields from both AssignmentQuestionValidator and QuestionValidator
+    :param username: str, the logged-in user. Never take this, or the owner, from the request.
     :return: List of updated AssignmentQuestionValidator objects
     """
 
@@ -953,8 +956,9 @@ async def update_multiple_assignment_questions(
             # Add the updated question to the session
             session.add(existing_question)
 
-            # Update the Question table if the user is the owner
-            if exercise.get("owner") == question.owner:
+            # Update the Question table if the user is the owner. The ``owner`` in
+            # ``exercise`` came from the client, so it proves nothing.
+            if question.owner is not None and question.owner == username:
                 question_updates = {}
 
                 # The question name is intentionally absent: it is a stable identifier.
