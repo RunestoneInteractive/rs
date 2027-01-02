@@ -28,6 +28,13 @@ variable "VERSION" {
     default = "latest"
 }
 
+# The release version baked into rs-book and rs-rsmanage, which telemetry reports.
+# It is separate from VERSION, which is only the image tag. `uv run build bake` sets
+# it from pyproject.toml; set it yourself when running docker buildx bake directly.
+variable "RUNESTONE_VERSION" {
+    default = "unknown"
+}
+
 group "default" {
     targets = [
     "rs-jobe",
@@ -53,6 +60,9 @@ target "rs-jobe" {
 target "rs-book" {
     context    = "./projects/book_server"
     platforms  = ["linux/amd64", "linux/arm64"]
+    args       = {
+        runestone_version = RUNESTONE_VERSION
+    }
     tags       = ["ghcr.io/runestoneinteractive/rs-book:latest", "ghcr.io/runestoneinteractive/rs-book:${VERSION}"]
     push       = true
 }
@@ -92,6 +102,9 @@ target "rs-rsmanage" {
     context    = "./"
     dockerfile = "projects/rsmanage/Dockerfile"
     platforms  = ["linux/amd64", "linux/arm64"]
+    args       = {
+        runestone_version = RUNESTONE_VERSION
+    }
     tags       = ["ghcr.io/runestoneinteractive/rs-rsmanage:latest", "ghcr.io/runestoneinteractive/rs-rsmanage:${VERSION}"]
     push       = true
 }

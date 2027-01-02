@@ -1067,6 +1067,9 @@ def bake(ctx, config, version):
         os.environ["VERSION"] = version
         with open(".last_version", "w") as f:
             f.write(version)
+    # docker-bake.hcl bakes this into the images that report their version. It
+    # comes from pyproject.toml, not the tag typed above, as in ``image``.
+    os.environ["RUNESTONE_VERSION"] = config.version
     # we need to build the wheels first
 
     ctx.invoke(test)
